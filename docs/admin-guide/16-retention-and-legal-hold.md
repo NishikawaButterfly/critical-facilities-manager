@@ -9,16 +9,19 @@ it is acceptable to your installation before you put real records in it.
 
 ## What is append-only, and how hard
 
-Four tables, protected by database triggers since migration `0004`:
+Five tables, protected by database triggers, the first four since migration
+`0004` and the last since `0006`:
 
 - `audit_entries`
 - `commissioning_evidence`
 - `evidence_attachments`
 - `evidence_objects`
+- `site_attributions`, which says how the [upgrade to
+  0.3.1](13-upgrades.md#upgrading-to-031) chose the site of each older record
 
 The API exposes no update or delete path for any of them. Neither does a direct
 database connection, and an insert cannot take a stored row's place either.
-Verified on a database at `0005`, on an ordinary connection:
+Verified on a database at `0006`, on an ordinary connection:
 
 ```
 UPDATE audit_entries SET actor='someone-else'
@@ -31,8 +34,8 @@ INSERT OR REPLACE INTO audit_entries (id, occurred_at, actor, entity_type, entit
   -> IntegrityError: audit_entries is append-only: an INSERT colliding with an existing row is not allowed
 ```
 
-Twelve triggers on SQLite: an `UPDATE` and a `DELETE` guard per table, and from
-`0005` a guard per table against an `INSERT` that names a stored key, because
+Fifteen triggers on SQLite, three per table: a guard against an `UPDATE`, one
+against a `DELETE`, and one against an `INSERT` that names a stored key, because
 `INSERT OR REPLACE` deletes the row it collides with. On PostgreSQL, one
 statement-level trigger per table over a `plpgsql` function, which also covers
 `TRUNCATE`. They come back with the schema on a restore — verified
@@ -77,40 +80,65 @@ operation on the database.
 
 ## The route that exists today
 
-Exactly one, and it is deliberately expensive: **a migration that drops the
-trigger, deletes, and recreates it.** The full cycle was executed on a copy of
-a real database.
+Exactly one, and it is deliberately expensive: **a migration of your own that
+drops the trigger, deletes, and puts the trigger back.** Downgrading is not a
+way round: since `0006` it is refused on a database that holds work
+([Migrations](04-migrations.md#downgrades-and-why-they-are-not-a-rollback)).
 
-At head, with 12 triggers and 68 audit entries, the delete is refused. Then:
+This one was executed on a copy of an SQLite database with 68 audit entries, 4
+of them about tokens. It goes in `src/cfm/migrations/versions/`:
 
+```python
+"""Remove the audit entries about API tokens.
+
+Write here who decided it, when and why: this file is the record.
+
+Revision ID: retention_0001
+Revises: 0006
+"""
+
+from alembic import op
+
+revision = "retention_0001"
+down_revision = "0006"
+branch_labels = None
+depends_on = None
+
+GUARD = "trg_audit_entries_no_delete"
+
+
+def upgrade() -> None:
+    connection = op.get_bind()
+    definition = connection.exec_driver_sql(
+        f"SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = '{GUARD}'"
+    ).scalar_one()
+    connection.exec_driver_sql(f"DROP TRIGGER {GUARD}")
+    connection.exec_driver_sql("DELETE FROM audit_entries WHERE entity_type = 'api_token'")
+    connection.exec_driver_sql(definition)
+
+
+def downgrade() -> None:
+    raise NotImplementedError("what this revision deleted cannot be brought back")
 ```
-$ alembic downgrade 0003
-INFO  [alembic.runtime.migration] Running downgrade 0005 -> 0004, Refuse, on SQLite, an insert that names the key of an append-only row.
-INFO  [alembic.runtime.migration] Running downgrade 0004 -> 0003, Database-level append-only enforcement for audit and evidence tables.
-```
-
-Triggers: 0. Audit rows: still 68 — the downgrade removes the protection, not
-the data. The delete now succeeds:
-
-```
-DELETE FROM audit_entries WHERE entity_type='api_token'
-deleted rows: 4
-```
-
-And the protection goes back on:
 
 ```
 $ alembic upgrade head
-INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, Database-level append-only enforcement for audit and evidence tables.
-INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, Refuse, on SQLite, an insert that names the key of an append-only row.
+INFO  [alembic.runtime.migration] Running upgrade 0006 -> retention_0001, Remove the audit entries about API tokens.
 ```
 
-Triggers: 12 again. Audit rows: 64.
+Afterwards there were 64 audit entries and the same 15 triggers, word for word,
+and a `DELETE` by hand was refused again. The run is one transaction, so if a
+step fails nothing has been deleted and the trigger was never away
+([Migrations](04-migrations.md#a-failed-run-changes-nothing)). PostgreSQL has a
+single trigger per table, `trg_<table>_append_only`; the example was not
+executed there.
 
-For a real deletion you would write your own migration rather than riding
-these downgrades — one that drops the trigger, performs exactly the deletion
-you intend, recreates the trigger, and lands in the repository where it is
-reviewed and kept. Evidence *files* are a second, separate step: delete the
+A later release that adds a revision puts it after `0006` as well. The chain then
+has two ends, and `alembic upgrade head` stops with `Multiple head revisions are
+present`. Run `alembic merge heads` once, when you install that release, and
+then the upgrade. That was executed too, with a made-up next revision.
+
+Evidence *files* are a second, separate step: delete the
 object at `objects/<first 2>/<next 2>/<hash>` yourself, after the rows that
 reference it are gone, or you will have created the `500 evidence.corrupted`
 case on purpose.

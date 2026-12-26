@@ -59,9 +59,10 @@ Building and installing the wheel (`pip install .`) puts this into
   `migrate.py`, `evidence.py`, `ratelimit.py`, `bodylimit.py`, `bootstrap.py`,
   `demo.py`, the `api/` routers, and the `services/` layer.
 - **The migration chain**: `migrations/env.py`, the
-  `migrations/transaction.py` it imports, `migrations/script.py.mako`, and
+  `migrations/transaction.py` it imports, `migrations/script.py.mako`,
   `migrations/versions/0001_baseline.py` through
-  `0005_replace_guards.py`.
+  `0006_record_sites.py`, and the `migrations/support/record_sites.py` that
+  the last one imports.
 - **The web frontend**: `web/index.html`, `web/app.css`, `web/app.js`,
   `web/api.js`, `web/dom.js`, `web/order-actions.json`, and
   `web/views/{tree,board,audit}.js`. There is no build step; the files in the
@@ -73,6 +74,7 @@ What it does **not** ship, and what that costs you:
 | Not packaged | Consequence |
 |--------------|-------------|
 | `scripts/bootstrap_admin.py`, `scripts/seed_demo.py` | No command exists to create the first admin on a host that only has the wheel |
+| `scripts/preflight_upgrade_0_3_1.py` | No command exists to look at a database before the [upgrade to 0.3.1](13-upgrades.md#upgrading-to-031) |
 | `alembic.ini` | The `alembic` CLI has no configuration to find |
 | `.env.example`, `tests/`, `docs/` | No reference configuration, no self-test, no documentation on the host |
 
@@ -104,7 +106,7 @@ from cfm.bootstrap import bootstrap_admin
 result = bootstrap_admin('installed-admin', 'Installed Admin')
 print('bootstrapped:', result.username, '| token length:', len(result.token))
 "
-head revision: 0005 | database now at: 0005
+head revision: 0006 | database now at: 0006
 bootstrapped: installed-admin | token length: 43
 ```
 

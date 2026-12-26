@@ -140,6 +140,7 @@ notification of anything; the executor types their username.
 | An order after completion or cancellation | None. Terminal. Raise a new order. |
 | An incident after resolution or dismissal | None. Terminal. |
 | An asset's status past a terminal state | None. `decommissioned` is final. |
+| The site of an order, permit, incident, test, or punch item | None. It is where the asset or location was when the record was made, even if the asset had been entered on the wrong site. |
 | A procedure after approval | New version. |
 | A user's role | None. Deactivate and create a new account. |
 | Evidence attached to the wrong record | None. There is no delete. Attach to the right one and explain in a note. |

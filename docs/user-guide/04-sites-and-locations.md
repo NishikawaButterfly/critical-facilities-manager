@@ -174,7 +174,7 @@ $ curl -X DELETE -H "Authorization: Bearer $TOKEN" $API/locations/5b369b10-...
 ```
 
 Deletion is the one genuinely destructive operation in the product, and it is
-hedged with four guards. A location cannot be deleted while anything still
+hedged with five guards. A location cannot be deleted while anything still
 depends on it:
 
 ```
@@ -190,6 +190,10 @@ Punch items raised on it:
 {"status":409,"error_code":"location.has_punch_items",
  "detail":"Location 'L1-DH1' is still referenced by punch items; those are never deleted, so it stays."}
 
+Work recorded on it, if it is a site:
+{"status":409,"error_code":"location.has_records",
+ "detail":"Location 'TEMP-X' is the site of maintenance or commissioning records; those are never deleted, so it stays."}
+
 Site grants pointing at it:
 {"status":409,"error_code":"location.has_site_grants",
  "detail":"Location 'TEMP-X' is still referenced by site grants; delete those grants first."}
@@ -197,8 +201,10 @@ Site grants pointing at it:
 
 So a subtree must be dismantled from the leaves upwards, and a location that has
 ever had a punch item raised on it stays, whether or not the item is closed.
-Deleting a site requires an installation-wide grant *and* that every grant
-referencing it be removed first.
+So does a site where an order, permit, incident, test or punch item was ever
+recorded, even after its assets have moved away. Deleting any other site
+requires an installation-wide grant *and* that every grant referencing it be
+removed first.
 
 The deletion itself is audited — the entry records the location as it was in
 its `before` payload — but the location row is gone. Everything else in this
@@ -212,8 +218,9 @@ authority:
 
 - An asset records its site when it is created, and re-records it if it is
   moved to a location under a different site.
-- Orders, permits, incidents, tests, and punch items inherit the site of the
-  asset or location they concern.
+- Orders, permits, incidents, tests, and punch items take the site of the
+  asset or location they concern when they are created, and keep it if the
+  asset moves.
 - A write is allowed only if you hold a grant on that site, or an
   installation-wide grant, and a read only returns what those same grants
   cover: a location under a site you hold no grant on is not in your tree and

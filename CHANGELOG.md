@@ -8,6 +8,22 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Work stays on the site where it was done. An order, permit, incident,
+  commissioning test or punch item used to be read with its asset, so moving an
+  asset to another site showed the new site its past work, and the names in it,
+  and hid it from the old one. Each of these records now keeps the site where it
+  was recorded: who can read, list, count and change it, and the evidence
+  attached to it, depends on that site alone. An asset with unfinished work
+  cannot leave its site (`409 asset.has_open_work`), a failed test whose asset
+  has left opens no punch item (`409 commissioning_test.asset_moved`), and a site
+  with such records cannot be deleted (`409 location.has_records`). Migration
+  `0006` gives a site to the records that exist already, worked out from the
+  audit trail, and keeps the grounds of each decision in a new append-only
+  table, `site_attributions`; the upgrade chapter explains the rules.
+  Compatibility: finished work on an asset that has moved between sites goes back
+  to the site that wrote on it last, and the site where the asset is now no
+  longer reads it, while unfinished work stays with the asset. Once a database
+  holds one of these records, `0006` refuses to be downgraded. (#66)
 - With no trusted proxy declared, sending a forwarded header on some
   attempts and not on others no longer buys a second authentication budget,
   except where uvicorn itself rewrites the address: an attempt carrying an
@@ -70,7 +86,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   because its code is checked against those of all the sites. A punch item that
   names both an asset and a location is refused before either is looked up. A
   punch item that SQLite had left without its location, which any engineer could
-  change, takes an installation-wide grant. Compatibility: a client that looked
+  change, takes a grant like the rest. Compatibility: a client that looked
   for `403 auth.scope_forbidden` on these writes gets the `404` or the `422`, and
   a grant on one site no longer lets its holder rename that site. The audit
   entry of such a renaming says `installation`, so readers of the site alone no
@@ -99,8 +115,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `build` install by themselves unless build isolation is turned off; a build
   without isolation also needs `packaging` 24.2 or later.
 
+### Added
+
+- The answers for maintenance orders, work permits, incidents, commissioning
+  tests and punch items carry the `site_id` of the record. (#66)
+- `scripts/preflight_upgrade_0_3_1.py` shows what migration `0006` would do to a
+  database of 0.2.0 or 0.3.0, and writes nothing. (#66)
+
 ### Fixed
 
+- Two moves of one asset at the same time can no longer leave its location on
+  one site and its `site_id` on another. A request that edits an asset waits for
+  the one before it and works on what that one left, and nobody can create work
+  on an asset while it is being moved. Compatibility: on SQLite, these requests
+  now take the database's write lock before they check anything. (#81)
 - A location that a punch item was raised on can no longer be deleted: the
   request answers `409 location.has_punch_items`. On SQLite it went through and
   left the punch item pointing at nothing; on PostgreSQL it failed with a 500.
@@ -108,7 +136,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the child location, asset, punch item or grant at the same moment. One waits
   for the other: the deletion then finds the new record, or the new record finds
   the location gone. Punch items that a deletion on SQLite already left behind
-  are not repaired. Compatibility: on SQLite these requests take the database's
+  still name a location that is not there; the upgrade puts them on the site it
+  belonged to. Compatibility: on SQLite these requests take the database's
   write lock before they check anything, so one that is going to be refused waits
   for another writer too, and gives up after about five seconds. (#65)
 - A failed upgrade leaves an SQLite database exactly at the revision it

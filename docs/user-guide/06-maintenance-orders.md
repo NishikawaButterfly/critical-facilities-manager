@@ -167,6 +167,7 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
   "order_type": "preventive",
   "status": "draft",
   "asset_id": "4cd1ad3e-1436-410b-a7ee-f2c86143fd8d",
+  "site_id": "6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf",
   "title": "UPS 1 battery string replacement",
   "description": "Replace battery string A under the approved MOP; UPS 2 carries the load.",
   "due_date": "2026-09-30",
@@ -185,6 +186,8 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
 | `due_date` | Required, `YYYY-MM-DD` |
 
 Every order starts at `draft`. There is no way to create one already scheduled.
+Its `site_id` is the site of the asset at that moment, and it stays with the
+order if the asset [moves](05-assets.md#moving-an-asset).
 
 `due_date` accepts dates in the past without complaint — useful when recording
 work that was already overdue. Nothing in the system acts on a due date: no

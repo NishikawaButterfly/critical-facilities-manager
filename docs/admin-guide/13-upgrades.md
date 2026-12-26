@@ -3,6 +3,7 @@
 [← Restore and disaster recovery](12-restore-and-disaster-recovery.md) · [Guide index](README.md) · [Next: Monitoring and health →](14-monitoring-and-health.md)
 
 An upgrade is four steps in one order: **back up, migrate, restart, verify.**
+Going to 0.3.1 has [one more step](#upgrading-to-031) before the migration.
 The application enforces part of that order for you — it refuses to serve a
 database that is not at the revision it expects — but nothing enforces the
 backup, and that is the step you will want.
@@ -48,7 +49,7 @@ is the whole reason `CFM_DB_AUTO_UPGRADE` defaults to off
 
 ```
 $ alembic current
-0005 (head)
+0006 (head)
 $ alembic check
 No new upgrade operations detected.
 ```
@@ -89,6 +90,117 @@ or the deployment path silently changes where a relative `CFM_EVIDENCE_DIR`
 points ([Installation](01-installation.md)), and the only symptom is a `500` the
 next time somebody opens a file.
 
+## Upgrading to 0.3.1
+
+Until 0.3.0, whoever could read an asset could read all its orders, permits,
+incidents, commissioning tests and punch items, so an asset that moved to
+another site took its past along. From 0.3.1 each of those records keeps the
+site where it was recorded. Migration `0006` gives a site to the ones that exist
+already, worked out from the audit trail. If no asset ever moved between two
+sites, and no location with punch items was deleted, nobody will see a
+difference.
+
+### Look before you migrate
+
+After installing the new code, and before `alembic upgrade head`, run the
+preflight from the checkout. It applies the rules of the migration to the
+database that `CFM_DATABASE_URL` names, writes nothing, and prints where each
+record would go:
+
+```
+$ python scripts/preflight_upgrade_0_3_1.py
+Database at revision 0004. The upgrade gives a site to these records:
+  maintenance_orders: 1 by last_write_authority, 4 by last_write_timeline, 5 by open_work
+  work_permits: 2 by open_work
+  incidents: 1 by last_write_timeline, 2 by open_work
+  commissioning_tests: 2 by last_write_timeline
+  punch_items: 1 by location_tree, 1 by open_work
+
+Sites that would read more or fewer records than now:
+  CAMP-A: 4 more, 0 fewer
+  CAMP-B: 0 more, 4 fewer
+
+spans_transfer (1):
+  maintenance_orders 921fa004-1eb9-4dba-9b15-9096059bb571: CAMP-B (open_work)
+
+Nothing is in the way of the upgrade.
+```
+
+In this one a generator had moved from CAMP-A to CAMP-B. What had been finished
+before the move goes back to CAMP-A. The order that was still open stays with
+the generator, which is where it will be done. The people on both sites should
+hear about it before they miss something.
+
+The command exits with 1 if the upgrade would stop, or if the database is not
+one that it can check. Then try the upgrade itself on a copy:
+
+```
+$ cp cfm.db rehearsal.db
+$ CFM_DATABASE_URL=sqlite:///./rehearsal.db alembic upgrade head
+```
+
+### Where each record goes
+
+| Rule | Records | Site |
+|------|---------|------|
+| `open_work` | Unfinished work, the permits it can still use, and any permit still issued | Where the asset is now |
+| `last_write_authority` | Finished work whose last write was allowed by a grant on one site | That site |
+| `last_write_timeline` | Finished work whose last write was allowed by an installation-wide grant, or whose audit entry names no grant | Where the asset was at that moment, by its own audit entries |
+| `location_tree` | Punch items raised on a location | The site above it |
+| `location_tree_from_trail` | The same, if the location has been deleted | The site that was above it, by the audit entries of the locations |
+| `status_quo` | Whatever the trail does not tell | Where the asset is now, as until 0.3.0 |
+
+Records that are worth a look carry a flag. Both the preflight and the migration
+print them:
+
+| Flag | Why |
+|------|-----|
+| `spans_transfer` | The record was created on one site and goes to another, so part of the work may have been done on the first |
+| `near_transfer` | The last write and a move of the asset are at most a minute apart. On PostgreSQL the trail can list two such writes in the wrong order |
+| `timeline_disagrees` | The grant that allowed the last write is on one site, and the entries of the asset put it on another; the grant decides |
+| `timeline_unverified` | The entries of the asset have a gap, so nothing is concluded from them |
+| `history_unrecorded` | The record has no audit entry |
+| `site_deleted` | The site it points to has been deleted. The record stays with its asset. A punch item on a location of that site is read, as before, with an installation-wide grant |
+| `location_deleted` | The location of the punch item has been deleted, which SQLite allowed until 0.3.0 |
+
+They also name linked records that end up on two sites, such as a permit and its
+order. Each is read on its own.
+
+### If it refuses
+
+A record whose asset is missing cannot be placed, nor one on a location that
+neither the database nor the audit trail knows. The upgrade then stops before it
+changes anything:
+
+```
+$ alembic upgrade head
+FAILED: Refusing to upgrade to 0006: the data names no site for some records (3), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
+incidents fb0976f8-be29-409d-9dfc-0c3d3f880005: asset d51af285-222d-483f-ac38-ec93b43e326a is not there, or not on a site
+```
+
+The application never deletes an asset, so somebody removed the row by hand. Put
+it back from a backup, with the same id, and run the upgrade again.
+
+### Afterwards
+
+Each decision is kept in `site_attributions`, one row per record, with the
+numbers of the audit entries behind it. No row of it can be changed or deleted.
+On SQLite as on PostgreSQL:
+
+```sql
+SELECT table_name, method, count(*) FROM site_attributions GROUP BY 1, 2;
+SELECT table_name, record_id, method, flags FROM site_attributions
+ WHERE CAST(flags AS TEXT) <> '[]';
+```
+
+The application has no way to change the site of a record. If one of them is on
+the wrong site, correct it in the database with the service stopped, and write
+down why, because the audit trail will not show it:
+
+```sql
+UPDATE maintenance_orders SET site_id = '<id of the site>' WHERE id = '<id of the order>';
+```
+
 ## Downtime
 
 There is downtime, and the design assumes it. The service must be stopped while
@@ -107,18 +219,17 @@ models, and the refuse-to-start check only runs at startup.
 
 **Restore the backup. Do not downgrade.**
 
-Alembic's downgrades exist and they run cleanly, but they are schema
-operations, and removing a schema removes the data in it. Executed on a copy of
-a database holding evidence:
+Alembic's downgrades are schema operations, and removing a schema removes the
+data in it. So `0006` refuses to go back once the database holds an order, a
+permit, an incident, a test or a punch item, because the site of each would be
+lost:
 
-| Step | `evidence_objects` | `evidence_attachments` |
-|------|--------------------|------------------------|
-| At head | 3 rows | 4 rows |
-| After `alembic downgrade 0002` | table does not exist | table does not exist |
-| After `alembic upgrade head` again | 0 rows | 0 rows |
+```
+$ alembic downgrade 0005
+FAILED: Refusing to downgrade 0006: the site of every record (16) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+```
 
-The object files were still on disk — all three — but every row that said what
-they were is gone, permanently. `alembic downgrade base` is worse: it leaves
+On a database without any, `alembic downgrade base` runs, and leaves
 `alembic_version` and nothing else.
 
 So the rollback procedure is:
@@ -160,6 +271,7 @@ same four checks.
 [ ] Stop the service
 [ ] Back up the database AND the evidence directory
 [ ] Install the new code
+[ ] Going to 0.3.1: python scripts/preflight_upgrade_0_3_1.py
 [ ] alembic upgrade head        (once, from one host)
 [ ] alembic current             -> expect head
 [ ] alembic check               -> "No new upgrade operations detected."

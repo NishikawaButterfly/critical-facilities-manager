@@ -68,6 +68,7 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
 {
   "id": "e1629c64-f721-4d59-b665-a3f35c2bd2de",
   "asset_id": "6ccedcd6-fa37-4273-b511-b903ebfee630",
+  "site_id": "6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf",
   "severity": "high",
   "status": "open",
   "title": "Generator failed to start on weekly test",
@@ -149,6 +150,7 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
   "order_type": "corrective",
   "status": "draft",
   "asset_id": "6ccedcd6-fa37-4273-b511-b903ebfee630",
+  "site_id": "6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf",
   "title": "Replace generator start battery and charger",
   "description": "Renew the start battery, replace the faulty charger module, retest under load.",
   "due_date": "2026-08-27",

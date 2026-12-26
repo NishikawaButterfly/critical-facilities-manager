@@ -244,6 +244,7 @@ identical one) rather than the intended one.
 | `commissioning_test.not_pending` | Evidence notes only while `pending` |
 | `evidence.target_not_active` | The record has reached a terminal state and takes no more files |
 | `commissioning_test.not_failed` | A punch item can only come from a failed test |
+| `commissioning_test.asset_moved` | The asset has left the site of the test; raise the punch item on the asset |
 | `incident.not_active` | A corrective order can only come from an open or investigating incident |
 | `procedure.not_approved` | Only an approved procedure can start a new version |
 
@@ -254,8 +255,10 @@ identical one) rather than the intended one.
 | `location.has_children` | Delete the child locations first |
 | `location.has_assets` | Move the assets first |
 | `location.has_punch_items` | Nothing to do: punch items are kept, and so is their location |
+| `location.has_records` | Nothing to do: the work recorded on a site is kept, and so is the site |
 | `location.has_site_grants` | Remove the grants that name this site first |
 | `asset.duplicate_tag` | That tag is already used in this site |
+| `asset.has_open_work` | Finish, cancel or close the work it counts, then [move the asset](05-assets.md#moving-an-asset) |
 | `location.duplicate_code` | That code is already used under this parent |
 | `user.last_active_admin` | Create another admin before deactivating this one |
 

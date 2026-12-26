@@ -63,6 +63,7 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
 {
   "id": "b329dbe6-b99f-4d29-b21e-ece7001ce25e",
   "asset_id": "dd7b486d-c66b-471a-9f6e-07bc7145a485",
+  "site_id": "6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf",
   "procedure_id": null,
   "title": "CRAC unit 2 condensate alarm retest",
   "planned_date": "2026-08-20",
@@ -227,6 +228,7 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
   "id": "4bd91116-003f-4d45-9172-e6585d19b5a3",
   "asset_id": "dd7b486d-c66b-471a-9f6e-07bc7145a485",
   "location_id": null,
+  "site_id": "6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf",
   "category": "defect",
   "severity": "major",
   "status": "open",
@@ -256,6 +258,9 @@ The refusals:
 
 {"status":409,"error_code":"commissioning_test.punch_item_exists",
  "detail":"Commissioning test 15a32633-… is already linked to punch item 664c7788-…."}
+
+{"status":409,"error_code":"commissioning_test.asset_moved",
+ "detail":"Commissioning test 89d64d46-… belongs to a site its asset has since left; open the punch item on the asset where it is now."}
 ```
 
 A test that failed for several distinct reasons gets one linked punch item; any

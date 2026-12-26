@@ -36,8 +36,10 @@ with a piece of equipment; use a location when it is with the space — the demo
 campus's blocking item is against Data Hall 1, because a missing as-built cable
 schedule belongs to the room, not to any one cabinet.
 
-The site the item belongs to — and therefore who may work on it — follows
-whichever of the two is set. A location with a punch item on it can no longer be
+The site the item belongs to — and therefore who may work on it — is the one
+that asset or location is on when the item is raised. It is the `site_id` of the
+item, and it stays if the asset later [moves](05-assets.md#moving-an-asset). A
+location with a punch item on it can no longer be
 [deleted](04-sites-and-locations.md#deleting-a-location).
 
 ### Category and severity

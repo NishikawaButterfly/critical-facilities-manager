@@ -192,12 +192,47 @@ different site, the asset's `site_id` follows it, and:
   it arrives at. Without the second, the new location answers
   `asset.location_not_found`. The audit entry records the destination site's
   scope.
+- **No work may be open on it.** The asset cannot leave a site while there is
+  unfinished work on it there.
 - **The tag is re-checked against the destination site.** A move that would
   collide with an existing tag there is refused with `asset.duplicate_tag`.
 
-Moving an asset does not move its history. Orders, incidents, and tests keep
-pointing at the asset, so they follow it to the new site, and the permissions
-needed to work on them change accordingly.
+The refusal counts what is still open:
+
+```
+{"status":409,"error_code":"asset.has_open_work",
+ "detail":"Asset 'UPS-C-01' cannot move to another site while it has open work on its current site (maintenance orders: 1, work permits: 1); finish, cancel or close that work first."}
+```
+
+| Open work | How it ends |
+|-----------|-------------|
+| Order in `draft`, `scheduled` or `in_progress` | Complete it or cancel it |
+| Permit at `issued` | Close it or revoke it |
+| Permit at `requested` | Nothing of its own: it stops counting when its order ends. The site that keeps it can still issue it, even after the asset has left |
+| Incident at `open` or `investigating` | Resolve it or dismiss it |
+| Commissioning test at `pending` | Pass it or fail it — a test cannot be cancelled |
+| Punch item at `open` or `in_progress` | Start it and have somebody else close it |
+
+A move within one site has none of these conditions.
+
+**Moving an asset does not move its history.** Its orders, permits, incidents,
+tests and punch items stay on the site where they were recorded, and so does
+the evidence attached to them. Each carries that site as `site_id`. After a move
+from one site to another:
+
+| Your grants | The asset | Its work before the move | Its work after the move |
+|-------------|-----------|--------------------------|-------------------------|
+| The site it left | 404 | Yes | 404 |
+| The site it reached | Yes | 404 | Yes |
+| Both, or the whole installation | Yes | Yes | Yes |
+
+A failed test that stayed behind can no longer open a punch item, which would
+put the defect on a site where the equipment no longer is
+(`commissioning_test.asset_moved`). Raise it on the asset instead.
+
+Records older than release 0.3.1 did follow their asset. The upgrade gave each
+one a site, worked out from the audit trail; the administrator guide says
+[how](../admin-guide/13-upgrades.md#upgrading-to-031).
 
 ## What an asset does not have
 

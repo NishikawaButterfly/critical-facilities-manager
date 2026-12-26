@@ -27,6 +27,7 @@ START = datetime(2026, 1, 1, tzinfo=UTC)
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFLIGHT = ROOT / "scripts" / "preflight_upgrade_0_3_1.py"
+UPGRADE_CHAPTER = ROOT / "docs" / "admin-guide" / "13-upgrades.md"
 
 ENTITY_TYPES = {
     "assets": "asset",
@@ -458,6 +459,30 @@ def test_the_upgrade_says_what_it_did(legacy: Legacy, caplog: pytest.LogCaptureF
         "incidents record and maintenance_orders corrective; "
         "commissioning_tests failed and punch_items defect",
     ) in told
+
+
+def test_the_statements_of_the_upgrade_chapter_work(legacy: Legacy) -> None:
+    legacy.bought("south")
+    legacy.add("maintenance_orders", "quiet")
+    legacy.add("punch_items", "on-site", location_id="north")
+    legacy.upgrade()
+
+    chapter = UPGRADE_CHAPTER.read_text(encoding="utf-8").replace("<id of the site>", "north")
+    blocks = chapter.replace("<id of the order>", "quiet").split("```sql\n")[1:]
+    counts, flagged, corrected = [
+        statement
+        for block in blocks
+        for statement in block.split("```")[0].split(";")
+        if statement.strip()
+    ]
+    with legacy.engine.begin() as connection:
+        assert sorted(tuple(row) for row in connection.execute(text(counts))) == [
+            ("maintenance_orders", "status_quo", 1),
+            ("punch_items", "location_tree", 1),
+        ]
+        assert [row.record_id for row in connection.execute(text(flagged))] == ["quiet"]
+        connection.execute(text(corrected))
+        assert connection.scalar(text("SELECT site_id FROM maintenance_orders")) == "north"
 
 
 def test_a_database_with_records_cannot_go_back(legacy: Legacy) -> None:
