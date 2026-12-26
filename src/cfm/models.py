@@ -470,8 +470,10 @@ APPEND_ONLY_TABLES: Final[tuple[str, ...]] = (
 """Tables whose rows are only ever inserted, enforced at the database layer.
 
 Migration ``0004`` installs ``BEFORE UPDATE`` / ``BEFORE DELETE`` triggers
-(plus ``TRUNCATE`` on PostgreSQL) on each of these tables, so history
-cannot be rewritten by an application bug, a migration mistake, or a
+(plus ``TRUNCATE`` on PostgreSQL) on each of these tables, and ``0005`` a
+``BEFORE INSERT`` trigger on SQLite, where ``INSERT OR REPLACE`` deletes
+the row it collides with. History therefore cannot be rewritten by an
+application bug, a migration mistake, or an ordinary statement on a
 direct connection — whatever role it uses. Triggers are not part of this
 metadata, which keeps the autogenerate drift check blind to them; the
 dedicated tests in ``tests/test_append_only.py`` assert their presence

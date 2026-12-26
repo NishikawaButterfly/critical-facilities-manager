@@ -34,6 +34,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   failures of the proxy's clients lock the proxy's own address as well, so
   requests from the proxy's host that carry no header are refused with them.
   (#47)
+- On SQLite, an insert can no longer take the place of an append-only row.
+  `INSERT OR REPLACE` deletes the stored row it collides with, and that
+  deletion did not fire the delete trigger. It does now on the application's
+  connections, and for every other connection migration `0005` adds a trigger
+  that refuses an insert naming a stored id, content hash, or pair of object
+  and record. The security-hardening chapter says what that trigger does not
+  stop. PostgreSQL already refused `ON CONFLICT DO UPDATE` and a `MERGE` that
+  updates; tests now show it. Compatibility: on SQLite, an insert by hand that
+  collides with a stored row of those tables fails with the append-only
+  message whatever conflict clause it carries, where `INSERT OR IGNORE` and
+  `ON CONFLICT DO NOTHING` used to skip the row. (#61)
 
 ### Changed
 

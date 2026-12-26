@@ -128,12 +128,25 @@ never in the database, never in a backup of it
 **A direct database connection defeats most of this system's guarantees** — it
 can create users and tokens without an audit entry
 ([First run and bootstrap](05-first-run-and-bootstrap.md#if-the-bootstrap-token-is-lost)).
-What it cannot do is rewrite history: the append-only triggers refuse every
-`UPDATE` and `DELETE` on the audit and evidence tables whatever role connects
-— verified, including on a restored database
-([Restore and disaster recovery](12-restore-and-disaster-recovery.md)). On
-PostgreSQL a superuser can still drop the trigger; the protection is against
-silent mutation, not against a deliberate, visible schema change.
+What it cannot do by accident is rewrite history: the append-only triggers
+refuse every `UPDATE` and `DELETE` on the audit and evidence tables, and every
+insert that would take a stored row's place, whatever role connects — verified,
+including on a restored database
+([Restore and disaster recovery](12-restore-and-disaster-recovery.md)).
+
+They do not stop somebody who sets out to get past them. On PostgreSQL the role
+that owns the tables, which is the one that ran the migrations, can drop or
+disable a trigger, and so can a superuser. SQLite has no roles: whoever can
+write the file can drop a trigger, or turn triggers off for their own
+connection, so there the permissions on the file are the boundary.
+
+The insert guard has two more limits on a connection that the application did
+not open. An `INSERT OR REPLACE` whose id changes each time it is computed, as
+with `random()`, can get past it. And a row stored under the id or rowid -1,
+which takes an insert by hand to come about, is not guarded, because SQLite
+shows a trigger -1 for every id it has yet to choose. `PRAGMA
+recursive_triggers = ON`, which the application sets on its own connections,
+closes both.
 
 ## 7. Lock down the evidence directory
 
