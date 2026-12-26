@@ -37,7 +37,8 @@ campus's blocking item is against Data Hall 1, because a missing as-built cable
 schedule belongs to the room, not to any one cabinet.
 
 The site the item belongs to — and therefore who may work on it — follows
-whichever of the two is set.
+whichever of the two is set. A location with a punch item on it can no longer be
+[deleted](04-sites-and-locations.md#deleting-a-location).
 
 ### Category and severity
 

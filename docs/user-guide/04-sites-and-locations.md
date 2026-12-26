@@ -158,7 +158,9 @@ $ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 floor cannot be reassigned to another building and a room cannot be moved to
 another floor. If the structure was recorded wrongly, the route is to create the
 correct location, move the assets to it (assets *can* be moved — see
-[Assets](05-assets.md#moving-an-asset)), and delete the wrong one.
+[Assets](05-assets.md#moving-an-asset)), and delete the wrong one. If a punch
+item was ever raised on it, it [cannot be deleted](#deleting-a-location) and
+stays.
 
 Changing a `code` re-checks uniqueness among the same siblings.
 
@@ -170,7 +172,7 @@ $ curl -X DELETE -H "Authorization: Bearer $TOKEN" $API/locations/5b369b10-...
 ```
 
 Deletion is the one genuinely destructive operation in the product, and it is
-hedged with three guards. A location cannot be deleted while anything still
+hedged with four guards. A location cannot be deleted while anything still
 depends on it:
 
 ```
@@ -182,14 +184,19 @@ Assets assigned to it:
 {"status":409,"error_code":"location.has_assets",
  "detail":"Location 'L1-ELEC' still has assets assigned to it."}
 
+Punch items raised on it:
+{"status":409,"error_code":"location.has_punch_items",
+ "detail":"Location 'L1-DH1' is still referenced by punch items; those are never deleted, so it stays."}
+
 Site grants pointing at it:
 {"status":409,"error_code":"location.has_site_grants",
  "detail":"Location 'TEMP-X' is still referenced by site grants; delete those grants first."}
 ```
 
-So a subtree must be dismantled from the leaves upwards. Deleting a site
-requires an installation-wide grant *and* that every grant referencing it be
-removed first.
+So a subtree must be dismantled from the leaves upwards, and a location that has
+ever had a punch item raised on it stays, whether or not the item is closed.
+Deleting a site requires an installation-wide grant *and* that every grant
+referencing it be removed first.
 
 The deletion itself is audited — the entry records the location as it was in
 its `before` payload — but the location row is gone. Everything else in this

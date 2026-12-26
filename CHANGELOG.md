@@ -65,6 +65,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A location that a punch item was raised on can no longer be deleted: the
+  request answers `409 location.has_punch_items`. On SQLite it went through and
+  left the punch item pointing at nothing; on PostgreSQL it failed with a 500.
+  Every guard on deleting a location now also holds against a request that adds
+  the child location, asset, punch item or grant at the same moment. One waits
+  for the other: the deletion then finds the new record, or the new record finds
+  the location gone. Punch items that a deletion on SQLite already left behind
+  are not repaired. Compatibility: on SQLite these requests take the database's
+  write lock before they check anything, so one that is going to be refused waits
+  for another writer too, and gives up after about five seconds. (#65)
 - A failed upgrade leaves an SQLite database exactly at the revision it
   started from; the whole upgrade runs as one transaction, as it already did
   on PostgreSQL. Downgrades run the same way. On both databases, a revision
