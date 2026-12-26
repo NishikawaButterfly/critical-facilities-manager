@@ -18,7 +18,7 @@ import cfm
 from cfm.config import Settings
 from cfm.main import create_app
 
-RELEASE = "0.3.1"
+RELEASE = "0.3.2"
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUALS = ("user-guide", "admin-guide")
