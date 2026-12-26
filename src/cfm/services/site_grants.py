@@ -18,6 +18,7 @@ from ..authz import scope_label
 from ..domain import LocationKind
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Location, SiteGrant, User
+from .locks import lock_row
 
 ENTITY_TYPE = "site_grant"
 
@@ -52,7 +53,7 @@ def list_grants(session: Session, user: User) -> list[SiteGrant]:
 
 
 def _validate_site(session: Session, site_id: str) -> Location:
-    location = session.get(Location, site_id)
+    location = lock_row(session, Location, site_id, exclusive=False)
     if location is None:
         raise RuleViolationError(
             f"Location {site_id} was not found.",

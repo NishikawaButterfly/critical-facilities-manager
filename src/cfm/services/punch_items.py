@@ -17,6 +17,7 @@ from ..domain import (
 )
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Asset, Location, PunchItem
+from .locks import lock_row
 
 ENTITY_TYPE = "punch_item"
 
@@ -88,7 +89,9 @@ def create_punch_item(
             f"Asset {asset_id} was not found.",
             error_code="punch_item.asset_not_found",
         )
-    if location_id is not None and session.get(Location, location_id) is None:
+    if location_id is not None and (
+        lock_row(session, Location, location_id, exclusive=False) is None
+    ):
         raise RuleViolationError(
             f"Location {location_id} was not found.",
             error_code="punch_item.location_not_found",
