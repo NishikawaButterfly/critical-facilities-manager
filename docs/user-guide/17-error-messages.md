@@ -74,8 +74,8 @@ different causes, and the code tells them apart.
 ### `auth.forbidden`: your role
 
 ```
-{"detail":"Role 'viewer' may only read; POST requires an engineer or admin."}
-{"detail":"User and token management requires the admin role."}
+{"detail":"Role 'viewer' may only read; POST requires an engineer or admin.", …}
+{"detail":"User and token management requires the admin role.", …}
 ```
 
 Your role does not permit this kind of operation at all. Nothing you do will
@@ -85,7 +85,7 @@ at the right role.
 ### `auth.scope_forbidden`: your site grants
 
 ```
-{"detail":"User 'contractor-temp' holds no installation-wide grant; writing objects that belong to no single site requires one."}
+{"detail":"User 'contractor-temp' holds no installation-wide grant; writing objects that belong to no single site requires one.", …}
 ```
 
 Your role permits the operation, but you tried to write a **procedure, a
@@ -187,7 +187,7 @@ token is no substitute — the check is on the username, not the role.
 
 ```
 {"error_code":"maintenance_order.mutual_exclusion_conflict",
- "detail":"Constraint 'UPS redundancy pair' (586b0568-…) allows only one of its member assets under maintenance at a time; order af881c0d-… ('UPS 1 battery string replacement') is already in progress on asset 4cd1ad3e-…."}
+ "detail":"Constraint 'UPS redundancy pair' (be708685-…) allows only one of its member assets under maintenance at a time; order 1f797ffe-… ('UPS 1 battery string replacement') is already in progress on asset de018a10-…."}
 ```
 
 **Do not work around this.** It exists to stop both halves of a redundant pair
@@ -199,7 +199,7 @@ comes back with a message that names the constraint and nothing else:
 
 ```
 {"error_code":"maintenance_order.mutual_exclusion_conflict",
- "detail":"Constraint 'UPS redundancy pair' (586b0568-…) allows only one of its member assets under maintenance at a time; another member asset, on a site your grants do not cover, already has an order in progress. That order is not named here because you may not read it: wait for it to finish, or ask somebody whose grants reach that site."}
+ "detail":"Constraint 'UPS redundancy pair' (be708685-…) allows only one of its member assets under maintenance at a time; another member asset, on a site your grants do not cover, already has an order in progress. That order is not named here because you may not read it: wait for it to finish, or ask somebody whose grants reach that site."}
 ```
 
 Reading the constraint tells you which rule fired, and no more: its membership
@@ -379,7 +379,12 @@ any site.
 
 ```
 HTTP/1.1 429 Too Many Requests
+date: Sat, 26 Dec 2026 19:30:13 GMT
+server: uvicorn
 retry-after: 300
+content-length: 326
+content-type: application/problem+json
+vary: Origin
 
 {"status":429,"error_code":"auth.rate_limited",
  "detail":"Too many failed authentication attempts from this source; retry after the number of seconds given in the Retry-After header."}

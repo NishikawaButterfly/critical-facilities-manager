@@ -1,9 +1,8 @@
 # Critical Facilities Manager — User Manual
 
-**Documents version 0.3.0.** Example output was captured between 2026-08-13
-and 2026-08-15, before the release was cut, and has not been re-captured, so
-version strings in it read 0.2.0. The chapters were revised for 0.3.0's read
-scoping and constraint refusals.
+**Documents version 0.3.1.** The example output was captured on 2026-12-26
+against the 0.3.1 build, on a fresh demo dataset
+([About the examples](#about-the-examples)).
 
 This manual explains what you can do with Critical Facilities Manager and how
 to perform each operation correctly. It assumes you have never seen the source
@@ -66,9 +65,11 @@ one to read if you only read one: it walks complete jobs from beginning to end.
 
 ## About the examples
 
-Every example in this manual was executed against a running instance of version
-0.2.0 seeded with the demo dataset, and every request and response shown is the
-real one. The demo campus — Camellia Demo Campus, Building C, the UPS, CRAC,
+The examples were executed by a script against a running instance of version
+0.3.1 seeded with the demo dataset, and the requests and responses shown are the
+real ones. An ellipsis marks what was left out of an answer. A refusal can also
+be shown without its `type`, `title` and `instance`, and a list as a few columns
+of it. The demo campus — Camellia Demo Campus, Building C, the UPS, CRAC,
 chiller, PDU, and generator assets, and the four-person crew — is entirely
 fictional and ships with the software.
 
@@ -79,7 +80,8 @@ Two things will differ on your system:
   these examples will not match yours. Read them as placeholders and substitute
   your own.
 - **Dates.** The demo dataset builds its due dates relative to the day you seed
-  it. The examples were captured on 2026-08-13.
+  it. The examples were captured on 2026-12-26, in one run that took less than a
+  minute, so the times in them are closer together than those of real work.
 
 Commands are shown for a shell using `curl`, with the API token held in a
 variable:

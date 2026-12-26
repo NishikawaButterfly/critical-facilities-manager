@@ -42,7 +42,7 @@ never warns. Check the effect, not the spelling.
 | `CFM_TRUSTED_PROXY` | `false` | Attribute failures to the rightmost `X-Forwarded-For` entry. While it is `false`, a request carrying that header with a value counts against one shared lockout bucket as well as against the address it reports. Read [Running behind a reverse proxy](09-reverse-proxy.md) before leaving it or setting it. |
 | `CFM_API_PREFIX` | `/api/v1` | Path every API route hangs under. |
 | `CFM_APP_NAME` | `Critical Facilities Manager API` | Title in the OpenAPI document, and the heading and browser title of the frontend. |
-| `CFM_APP_VERSION` | `0.3.0` | Version string reported by `/health`, `/docs`, and `/ui/config.json`. |
+| `CFM_APP_VERSION` | `0.3.1` | Version string reported by `/health`, `/docs`, and `/ui/config.json`. |
 
 The last two are cosmetic with one sharp edge, covered under
 [Settings that can lie to you](#settings-that-can-lie-to-you).
@@ -154,10 +154,10 @@ the database URL. Three things are observable from outside:
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.2.0","database":"ok"}
+{"status":"ok","version":"0.3.1","database":"ok"}
 
 $ curl -s http://localhost:8000/ui/config.json
-{"app_name":"Critical Facilities Manager API","app_version":"0.2.0","api_prefix":"/api/v1"}
+{"app_name":"Critical Facilities Manager API","app_version":"0.3.1","api_prefix":"/api/v1"}
 
 $ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/docs
 200

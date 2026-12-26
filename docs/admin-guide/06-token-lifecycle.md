@@ -31,9 +31,9 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
 ```
 
 ```
-{"id":"9ccea10d-e4d6-491d-9132-c55bbb3ac2b0","label":"priya-laptop",
+{"id":"a2b00aea-259f-45a8-81be-8854b6ad1e41","label":"priya-laptop",
  "expires_at":"2027-01-31T00:00:00Z","revoked":false,
- "created_at":"2026-08-13T19:25:17.027888Z","token":"<the secret, this once>"}
+ "created_at":"2026-12-26T19:25:39.207216Z","token":"<the secret, this once>"}
 ```
 
 `token` appears in this response and never again. `expires_at` is optional;
@@ -60,10 +60,10 @@ identify one by its secret, because you do not have its secret.
 ```
 $ curl -H "Authorization: Bearer $TOKEN" $API/users/<user-id>/tokens
 {"items":[
-  {"id":"7e97edcc-…","label":"bootstrap","expires_at":null,"revoked":false,
-   "created_at":"2026-08-13T19:24:12.506442Z"},
-  {"id":"9ccea10d-…","label":"short-lived","expires_at":"2026-08-13T19:25:20.017161Z",
-   "revoked":false,"created_at":"2026-08-13T19:25:17.027888Z"}],
+  {"id":"80b1e0ba-…","label":"bootstrap","expires_at":null,
+   "revoked":false,"created_at":"2026-12-26T19:25:20.190591Z"},
+  {"id":"4b1848fa-…","label":"short-lived","expires_at":"2026-12-26T19:25:42.267562Z",
+   "revoked":false,"created_at":"2026-12-26T19:25:39.301072Z"}],
  "total":2,"limit":50,"offset":0}
 ```
 
@@ -112,7 +112,7 @@ grace period. Revoking twice is a conflict, not an error you need to handle:
 
 ```
 {"status":409,"error_code":"api_token.already_revoked",
- "detail":"API token 28a26884-… is already revoked."}
+ "detail":"API token a2b00aea-… is already revoked."}
 ```
 
 Revocation is one-way. A revoked token cannot be un-revoked; mint a new one.
@@ -160,18 +160,18 @@ admin who made the call:
 
 ```
 {"actor":"rowan-admin","entity_type":"api_token","action":"created","scope":null,
- "after":{"id":"2343f2d3-…","user_id":"60746d0e-…","label":"second-token",
-          "expires_at":null,"revoked":false}}
+ "after":{"id":"ff59269b-…","user_id":"a5f42e5f-…","label":"second-token",
+          "expires_at":null,"revoked":false}, …}
 
 {"actor":"rowan-admin","entity_type":"api_token","action":"revoked","scope":null,
- "after":{"revoked":true}}
+ "after":{"revoked":true}, …}
 
 {"actor":"rowan-admin","entity_type":"user","action":"created","scope":null,
- "after":{"id":"60746d0e-…","username":"priya-eng","display_name":"Priya",
-          "role":"engineer","is_active":true,"site_scopes":["installation"]}}
+ "after":{"id":"a5f42e5f-…","username":"priya-eng","display_name":"Priya",
+          "role":"engineer","is_active":true,"site_scopes":["installation"]}, …}
 
 {"actor":"rowan-admin","entity_type":"user","action":"deactivated","scope":null,
- "after":{"is_active":false}}
+ "after":{"is_active":false}, …}
 ```
 
 Read that as: **who** did it, **what** changed, and **when** (each entry also

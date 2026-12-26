@@ -40,7 +40,7 @@ install step.
 
 ```
 $ python -c "import cfm; print(cfm.__version__)"
-0.2.0
+0.3.1
 $ python -m uvicorn cfm.main:app --port 8000
 ```
 
@@ -61,8 +61,8 @@ Building and installing the wheel (`pip install .`) puts this into
 - **The migration chain**: `migrations/env.py`, the
   `migrations/transaction.py` it imports, `migrations/script.py.mako`,
   `migrations/versions/0001_baseline.py` through
-  `0007_audit_resource_scope.py`, and the `migrations/support/record_sites.py`
-  that `0006` imports.
+  `0008_evidence_declarations.py`, and the `migrations/support/` modules that
+  `0006` and `0008` import.
 - **The web frontend**: `web/index.html`, `web/app.css`, `web/app.js`,
   `web/api.js`, `web/dom.js`, `web/order-actions.json`, and
   `web/views/{tree,board,audit}.js`. There is no build step; the files in the

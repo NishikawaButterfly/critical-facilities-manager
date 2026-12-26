@@ -13,13 +13,17 @@ procedures, permits, incidents, commissioning tests, punch items, evidence, or
 user administration. The only write in the entire interface is moving a
 maintenance order through its states.
 
+The three screenshots are from release 0.2.0, whose number they show. In the one
+of the audit timeline, the entries lack the line that says what they concern. The
+text describes release 0.3.1.
+
 ## The header
 
 Present on every view.
 
 | Element | What it does |
 |---------|--------------|
-| Title and version | Read from the running service — `version 0.2.0 - API at /api/v1` |
+| Title and version | Read from the running service — `version 0.3.1 - API at /api/v1` |
 | **API token** field | Where you paste your token. Masked as a password field. |
 | **Use token** | Applies it: confirms the identity and reloads the current view |
 | **Forget token** | Removes it from the browser and clears the view |
@@ -73,12 +77,12 @@ UPS-C-01 - UPS System 1
 Status          operational
 Criticality     critical
 Type            ups
-Site            6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf
+Site            e731cffc-3a64-4a06-a4dd-97cde966051f
 Location        L1-ELEC - Electrical Room 1A
 Location kind   room
-Asset id        4cd1ad3e-1436-410b-a7ee-f2c86143fd8d
-Created         2026-08-13 18:17:49 UTC
-Updated         2026-08-13 18:26:26 UTC
+Asset id        de018a10-35f4-46d1-bbbb-c84ebaf7d8ee
+Created         2026-12-26 19:29:45 UTC
+Updated         2026-12-26 19:29:56 UTC
 ```
 
 This is the fastest way to get an asset's id for an API call: click it and copy.
@@ -147,10 +151,10 @@ The refusal is shown on the card, verbatim, with its error code. Pressing
 
 > **Refused (409): conflicts with the current state**
 >
-> Constraint 'UPS redundancy pair' (586b0568-36a5-4f5b-9379-831ae84df916) allows
+> Constraint 'UPS redundancy pair' (be708685-65ae-4881-bd11-5d1d8d9262b8) allows
 > only one of its member assets under maintenance at a time; order
-> 920abd7f-320f-4d93-9a2a-e41a28d7c89e ('Quarterly UPS inspection') is already in
-> progress on asset 4cd1ad3e-1436-410b-a7ee-f2c86143fd8d.
+> 5895e890-e883-46d3-9ad2-b3983c03d512 ('Quarterly UPS inspection') is already in
+> progress on asset de018a10-35f4-46d1-bbbb-c84ebaf7d8ee.
 >
 > `maintenance_order.mutual_exclusion_conflict`
 
@@ -202,7 +206,7 @@ The audit trail, newest first, fifty entries at a time. Each entry shows:
 
 At the top, the position:
 
-> Showing the 50 most recent of 115 entries. The trail is append-only: the API
+> Showing the 50 most recent of 133 entries. The trail is append-only: the API
 > never writes to it from these pages and the database refuses updates and
 > deletes on it outright, so every line above is permanent.
 

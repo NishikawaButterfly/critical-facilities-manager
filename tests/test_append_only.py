@@ -838,6 +838,31 @@ def test_triggers_exist_after_upgrade_head(database_url: str) -> None:
         engine.dispose()
 
 
+def test_the_number_of_triggers_at_head(database_url: str) -> None:
+    """What an operator counts after an upgrade or a restore.
+
+    The administrator guide and the release notes give these numbers.
+    """
+    engine = _migrated_engine(database_url)
+    try:
+        if engine.dialect.name == "postgresql":
+            assert len(_trigger_names(engine)) == 7
+            functions = "SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace"
+            with engine.connect() as connection:
+                assert set(connection.execute(text(functions)).scalars()) == {
+                    "cfm_append_only",
+                    "cfm_audit_resource_scope_required",
+                }
+        else:
+            assert len(_trigger_names(engine)) == 19
+            guide = (
+                Path(__file__).parents[1] / "docs/admin-guide/12-restore-and-disaster-recovery.md"
+            )
+            assert "# expect 19\n" in guide.read_text(encoding="utf-8")
+    finally:
+        engine.dispose()
+
+
 def test_downgrading_below_0005_keeps_the_update_and_delete_triggers(tmp_path: Path) -> None:
     """Below ``0005`` the insert guards are gone and the triggers of ``0004`` remain."""
     url = _sqlite_url(tmp_path, "downgrade-0005.db")

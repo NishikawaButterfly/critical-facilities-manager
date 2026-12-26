@@ -16,9 +16,9 @@ Verified, after a single upload into an empty directory:
 ```
 incoming/
 objects/
-objects/da/
-objects/da/27/
-objects/da/27/da27eacd0b91f469ac246266101a438ab5d01c440b21ec88fcd07141a18e02c2   (23 bytes)
+objects/86/
+objects/86/6e/
+objects/86/6e/866ebd9a291b42e2befd1f4b1b93456bad49c04a966e419a31722092fe9a2116   (23 bytes)
 ```
 
 - **`objects/`** holds the files, each at `objects/<first 2>/<next 2>/<full
@@ -61,7 +61,7 @@ attachment.
 
 ```
 {"status":409,"error_code":"evidence.already_attached",
- "detail":"Evidence object 826d748a-… (sha256 da27eacd…) is already attached to this maintenance order."}
+ "detail":"Evidence object e0c3ddc6-… (sha256 866ebd9a…) is already attached to this maintenance order."}
 ```
 
 There is no delete endpoint, anywhere. An attachment cannot be removed, an
@@ -77,24 +77,28 @@ recorded SHA-256 before anything is sent. A healthy download:
 ```
 $ curl -D - -H "Authorization: Bearer $TOKEN" $API/evidence-objects/<id>/content
 HTTP/1.1 200 OK
+date: Sat, 26 Dec 2026 19:25:51 GMT
+server: uvicorn
 content-disposition: attachment; filename="ups-a-load-bank.txt"; filename*=UTF-8''ups-a-load-bank.txt
 x-content-type-options: nosniff
+content-length: 23
 content-type: text/plain; charset=utf-8
+vary: Origin
 ```
 
 Overwriting the object on disk with different bytes and downloading again:
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object 826d748a-… cannot be served: Evidence object da27eacd… failed
- verification: its content hashes to 92e78d0b…. The object is corrupted and will not be served."}
+ "detail":"Evidence object e0c3ddc6-… cannot be served: Evidence object 866ebd9a… failed
+ verification: its content hashes to f41f3fa6…. The object is corrupted and will not be served."}
 ```
 
 Deleting the object file instead:
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object 826d748a-… cannot be served: Evidence object da27eacd… is missing from the store."}
+ "detail":"Evidence object e0c3ddc6-… cannot be served: Evidence object 866ebd9a… is missing from the store."}
 ```
 
 And with the original bytes restored, the download answered `200` again with
@@ -140,7 +144,7 @@ Internal Server Error
 with this in the service log:
 
 ```
-PermissionError: [WinError 5] Access is denied: '…\readonly-evidence\incoming'
+PermissionError: [WinError 5] Access is denied: '…\\readonly-evidence\\incoming'
 ```
 
 **`CFM_EVIDENCE_DIR` pointing at a file rather than a directory:**
@@ -151,7 +155,7 @@ Internal Server Error
 ```
 
 ```
-FileNotFoundError: [WinError 3] The system cannot find the path specified: '…\evidence-is-a-file.txt\incoming'
+FileExistsError: [WinError 183] Cannot create a file when that file already exists: '…\\evidence-is-a-file.txt'
 ```
 
 Note what the client gets: a bare `Internal Server Error`, **not** a

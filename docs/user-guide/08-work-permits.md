@@ -67,22 +67,22 @@ audit trail will show both steps seconds apart. See
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA_TOKEN" -H "Content-Type: application/json" \
-    -d '{"order_id":"af881c0d-29e8-404c-9d1d-692b677dd31a",
-         "procedure_id":"a9bfa826-957c-4449-93b4-63996ac0c511",
+    -d '{"order_id":"1f797ffe-4227-490a-a9a7-b9f2723552ed",
+         "procedure_id":"4fc8c519-1ee8-4086-9b4f-2fe043c432b5",
          "scope":"Replace battery string A of UPS-C-01 in Electrical Room 1A; UPS on maintenance bypass."}' \
     $API/work-permits
 {
-  "id": "58722f9c-3b33-462a-a807-8b3bdf362c5c",
-  "order_id": "af881c0d-29e8-404c-9d1d-692b677dd31a",
-  "site_id": "6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf",
-  "procedure_id": "a9bfa826-957c-4449-93b4-63996ac0c511",
+  "id": "e7340b25-2a8c-45d5-bd54-db9a97fc36a4",
+  "order_id": "1f797ffe-4227-490a-a9a7-b9f2723552ed",
+  "site_id": "e731cffc-3a64-4a06-a4dd-97cde966051f",
+  "procedure_id": "4fc8c519-1ee8-4086-9b4f-2fe043c432b5",
   "scope": "Replace battery string A of UPS-C-01 in Electrical Room 1A; UPS on maintenance bypass.",
   "status": "requested",
   "requested_by": "priya-eng",
   "issued_by": null,
   "completion_note": null,
-  "created_at": "2026-08-13T18:24:13.196732Z",
-  "updated_at": "2026-08-13T18:24:13.196738Z"
+  "created_at": "2026-12-26T19:29:55.952386Z",
+  "updated_at": "2026-12-26T19:29:55.952392Z"
 }
 ```
 
@@ -92,7 +92,7 @@ Two conditions must hold:
 
 ```
 {"status":422,"error_code":"work_permit.order_not_active",
- "detail":"A work permit requires a scheduled or in_progress maintenance order; order 139e8212-… is 'draft'."}
+ "detail":"A work permit requires a scheduled or in_progress maintenance order; order bdbe88f0-… is 'draft'."}
 ```
 
 Schedule the order first. A permit cannot be prepared against a draft, and
@@ -102,7 +102,7 @@ cannot be raised against work that is already done or cancelled.
 
 ```
 {"status":422,"error_code":"work_permit.procedure_not_approved",
- "detail":"A work permit can only reference an approved procedure; procedure 4e4172f9-… is 'draft'."}
+ "detail":"A work permit can only reference an approved procedure; procedure 47bfcf19-… is 'draft'."}
 ```
 
 Omit `procedure_id` entirely if the work needs no written procedure; the field
@@ -199,7 +199,7 @@ completion.
 **API only** — permits do not appear in the web interface.
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?order_id=920abd7f-…"
+$ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?order_id=5895e890-…"
 $ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?status=issued"
 ```
 

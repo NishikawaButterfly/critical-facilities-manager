@@ -73,7 +73,7 @@ trail writable.
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.2.0","database":"ok"}
+{"status":"ok","version":"0.3.1","database":"ok"}
 ```
 
 Then four checks that between them touch every subsystem:
@@ -118,13 +118,14 @@ no stored row changes here either.
 
 After installing the new code, and before `alembic upgrade head`, run the
 preflight from the checkout. It applies the rules of the migration to the
-database that `CFM_DATABASE_URL` names, writes nothing, and prints where each
-record would go:
+database that `CFM_DATABASE_URL` names and writes nothing. It prints how many
+records each rule places, how many more or fewer each site would read, and the
+records worth a look:
 
 ```
 $ python scripts/preflight_upgrade_0_3_1.py
 Database at revision 0004. The upgrade gives a site to these records:
-  maintenance_orders: 1 by last_write_authority, 4 by last_write_timeline, 5 by open_work
+  maintenance_orders: 1 by last_write_authority, 3 by last_write_timeline, 5 by open_work
   work_permits: 2 by open_work
   incidents: 1 by last_write_timeline, 2 by open_work
   commissioning_tests: 2 by last_write_timeline
@@ -135,7 +136,7 @@ Sites that would read more or fewer records than now:
   CAMP-B: 0 more, 4 fewer
 
 spans_transfer (1):
-  maintenance_orders 921fa004-1eb9-4dba-9b15-9096059bb571: CAMP-B (open_work)
+  maintenance_orders d9f8359d-b410-41b1-8164-2ff1d971522e: CAMP-B (open_work)
 
 Evidence attachments, by where their declaration comes from:
   none
@@ -204,7 +205,9 @@ changes anything:
 ```
 $ alembic upgrade head
 FAILED: Refusing to upgrade to 0006: the data names no site for some records (3), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
-incidents fb0976f8-be29-409d-9dfc-0c3d3f880005: asset d51af285-222d-483f-ac38-ec93b43e326a is not there, or not on a site
+maintenance_orders a3308899-14fe-45c6-8be8-c27666ee89b0: asset d3849b5c-7616-4d7e-8bd4-35abe6a60ad2 is not there, or not on a site
+maintenance_orders 4e06e682-6f8b-4f59-acdb-2803bbc64083: asset d3849b5c-7616-4d7e-8bd4-35abe6a60ad2 is not there, or not on a site
+incidents 411c9c08-ba6e-430b-b2f3-f60e1c90b4b7: asset d3849b5c-7616-4d7e-8bd4-35abe6a60ad2 is not there, or not on a site
 ```
 
 The application never deletes an asset, so somebody removed the row by hand. Put
@@ -216,7 +219,7 @@ agrees with it about the record, the object and the hash:
 ```
 $ alembic upgrade head
 FAILED: Refusing to upgrade to 0008: the audit trail contradicts some evidence attachments (1), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
-evidence_attachments 1: audit entry 1 names it and does not match its record, its object or the form of a declaration
+evidence_attachments 1: audit entry 66 names it and does not match its record, its object or the form of a declaration
 ```
 
 The application writes both in one transaction and changes neither. One of them

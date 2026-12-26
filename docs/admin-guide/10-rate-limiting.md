@@ -76,7 +76,7 @@ one address:
 | Workers | Statuses returned | Attempts allowed through |
 |---------|-------------------|--------------------------|
 | 1 | `401 401 429 429 429 429 429 429 429 429 429 429` | 2 |
-| 2 | `401 401 401 429 401 429 429 429 429 429 429 429` | 4 |
+| 2 | `401 401 429 429 429 429 429 401 429 401 429 429` | 4 |
 
 With two workers the service logged the lockout twice — once per process, each
 against `127.0.0.1`. **The effective limit is the configured one multiplied by
@@ -183,29 +183,29 @@ $ python scripts/measure_auth_limiter.py
 Python 3.13.3, SQLite 3.49.1
 Steps on the authentication path, best of 2000 runs of 500 calls, microseconds per call:
                             one source  two sources  difference
-  working out the sources         2.73         8.37       +5.63
-  lockout check                   0.88         1.01       +0.13
-  failure path                    2.75         4.28       +1.53
+  working out the sources         1.61         4.76       +3.15
+  lockout check                   0.59         0.68       +0.09
+  failure path                    1.61         2.47       +0.86
 Failed authentication through the ASGI application, median of 2000 requests each, microseconds:
-  without the header (one source)     3121.7
-  with the header (two sources)       3156.5
+  without the header (one source)     2334.4
+  with the header (two sources)       2358.1
 ```
 
 The sources are worked out, and looked up for a lockout, before every
 authentication, and the failure path runs after every failed one. A successful
-attempt carrying the header therefore costs about 5.7 µs more than one without
+attempt carrying the header therefore costs about 3.2 µs more than one without
 it, nearly all of it in checking that what the request reports is an address,
-and a failed one about 7.3 µs more. Two more runs gave the same figures to within
-0.2 µs. These figures are for an IPv4 address. An IPv6 one takes longer to check:
+and a failed one about 4.1 µs more. Two more runs gave the same figures to within
+0.1 µs. These figures are for an IPv4 address. An IPv6 one takes longer to check:
 about twice as long for `2001:db8::7`, and up to about five and a half times as
 long for the longest form an address has. A request without the header is not
 checked. With `CFM_TRUSTED_PROXY=true`, the entry that counts is checked only if
 it has a port or brackets.
 
 The failed authentication itself — the token hashed and looked up, the refusal
-written — took a median of 3.1 to 3.3 ms over the three runs. The median with
-the header came out 35, 18 and 28 µs above the one without it. The bookkeeping
-is about 7 µs of that, under 0.25% of the attempt; medians of separate requests
+written — took a median of 2.3 to 3.5 ms over the three runs. The median with
+the header came out 24, 30 and 19 µs above the one without it. The bookkeeping
+is about 4 µs of that, under 0.2% of the attempt; medians of separate requests
 are not precise to a few microseconds, so the steps above are the figures to go
 by.
 
@@ -216,7 +216,7 @@ by.
 - **Attempts that arrive together.** The lockout is checked before a token is
   looked up and the failure is counted after it, so attempts that pass the check
   at the same moment are all looked up. Verified with one process and the default
-  limit of 10: 120 bad tokens sent at once got between 35 and 43 answers of `401`
+  limit of 10: 120 bad tokens sent at once got between 41 and 47 answers of `401`
   in eight runs, and 120 sent one after another got 10.
 - **Anything after authentication succeeds.** A valid token can call every
   endpoint as fast as the server answers. There is no request quota, no
