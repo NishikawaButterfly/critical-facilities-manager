@@ -6,6 +6,39 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Two requests at the same moment for one maintenance order no longer overwrite
+  each other. In 0.3.1 a start and a cancellation could both go through, and a
+  cancelled order was back in progress. Scheduling, starting, completing,
+  cancelling and editing an order now lock it and read it again before they
+  check anything. The second request is judged on what the first left, and if it
+  is refused it leaves no audit entry. Compatibility: such a request now gets
+  `409 maintenance_order.invalid_transition` or `409
+  maintenance_order.not_editable` where it used to get a `200`. (#56)
+- Of two starts at the same moment on two members of a
+  `mutual_exclusive_maintenance` constraint, one goes through and the other gets
+  `409 maintenance_order.mutual_exclusion_conflict`. In 0.3.1 both could go
+  through. A constraint that is created during a start on one of its members
+  waits for it. (#55)
+- A permit is issued only while its order is scheduled or in progress and the
+  procedure that it names is approved. In 0.3.1 neither was checked again after
+  the request, so a done or cancelled order could get an issued permit, and a
+  permit could be issued under a retired procedure. A completion, a cancellation
+  or a retirement at the same moment cannot slip past the check. A permit that
+  is already issued when its procedure is retired stays as it is. Compatibility:
+  issuing can answer `409 work_permit.order_no_longer_active` or `409
+  work_permit.procedure_no_longer_approved`, and a request that is refused so
+  stays `requested`, because there is no way to withdraw it yet. [Upgrading from
+  0.3.1](docs/admin-guide/13-upgrades.md#upgrading-from-031) has a query for the
+  permits that are issued on an order that is over. (#57)
+- Compatibility for the three entries above: on SQLite, changing the status of
+  an order, editing one, issuing a permit and retiring a procedure now take the
+  database's write lock before they check the status of the order or the
+  procedure. One that is refused for that status therefore waits for another
+  writer too, as does an edit that changes nothing, and gives up after about
+  five seconds. (#55, #56, #57)
+
 ## [0.3.1] - 2026-12-26
 
 This release is about what a token limited to some sites learns of the others.

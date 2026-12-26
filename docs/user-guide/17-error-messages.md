@@ -247,6 +247,8 @@ identical one) rather than the intended one.
 | `commissioning_test.asset_moved` | The asset has left the site of the test; raise the punch item on the asset |
 | `incident.not_active` | A corrective order can only come from an open or investigating incident |
 | `procedure.not_approved` | Only an approved procedure can start a new version |
+| `work_permit.order_no_longer_active` | The order was completed or cancelled after the permit was requested, so the permit [cannot be issued](08-work-permits.md#issuing-a-permit) |
+| `work_permit.procedure_no_longer_approved` | The procedure was retired after the permit was requested; request a new permit under a current version |
 
 ### Something still depends on it
 

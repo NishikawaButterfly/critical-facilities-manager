@@ -45,6 +45,12 @@ The same refusal appears in the [order board](15-web-interface.md#order-board)
 when you press **Start**, quoted from the API word for word, with the error code
 underneath.
 
+### Two starts at the same moment
+
+The check and the start are one step: of two starts on two members of an active
+constraint, only one goes through and the other gets the refusal above, even if
+they arrive at the same moment.
+
 ### When the blocking order is on a site you cannot read
 
 A constraint may span sites, and your grants may not. If the order holding the
@@ -86,6 +92,9 @@ believing you are protected.
   orders on both members. Nothing warns you at planning time that two scheduled
   jobs conflict. The collision is discovered by the second person to press
   Start, possibly with a crew already on site.
+- **It does not look back.** A constraint can be created while two of its members
+  already have an order in progress. Both go on, and further starts on its
+  members are refused.
 - **It counts only orders in progress.** An asset that is `under_maintenance`,
   or has an issued permit, or is decommissioned, does not hold the lock. Only
   an order at `in_progress` does.

@@ -194,9 +194,11 @@ Both refuse a draft or retired one:
 Both links are optional. An order can be permitted with no procedure at all, and
 the system will not ask why — the seeded UPS inspection permit has none.
 
-Retiring a procedure does **not** invalidate permits or tests already referring
-to it. The historical record keeps pointing at the version that was actually
-used, which is the correct behaviour: it is what was followed on the day.
+Retiring a procedure does **not** invalidate issued permits or tests already
+referring to it. The historical record keeps pointing at the version that was
+actually used, which is the correct behaviour: it is what was followed on the
+day. A permit that is only `requested` can
+[no longer be issued](08-work-permits.md#issuing-a-permit) under it.
 
 ## Finding procedures
 

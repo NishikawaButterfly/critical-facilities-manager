@@ -252,6 +252,26 @@ A script of your own that writes to `audit_entries` has to name the site in
 `resource_scope`, as `site:<id>` or `installation`. Without it the database
 refuses the row.
 
+## Upgrading from 0.3.1
+
+There is no migration. From this version on, a permit is issued only while its
+order is `scheduled` or `in_progress`. Until 0.3.1, a permit that had been
+requested could still be issued after its order was done or cancelled. This query
+finds the permits that are issued on such an order, on SQLite as on PostgreSQL:
+
+```sql
+SELECT p.id AS permit_id, p.site_id, o.id AS order_id, o.status AS order_status
+  FROM work_permits p
+  JOIN maintenance_orders o ON o.id = p.order_id
+ WHERE p.status = 'issued' AND o.status IN ('done', 'cancelled')
+ ORDER BY p.created_at;
+```
+
+The upgrade does not change them. Each one is an authorization for work that is
+over, so close it or revoke it through the API. On a cancelled order the permit
+may also have been issued before the cancellation, which is still allowed and
+leaves the permit open.
+
 ## Downtime
 
 There is downtime, and the design assumes it. The service must be stopped while

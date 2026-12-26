@@ -70,7 +70,7 @@ Every one of these is a query somebody has to remember to run. The ones worth
 putting on a routine:
 
 ```
-$API/work-permits?status=requested        permits waiting to be issued
+$API/work-permits?status=requested        permits not issued yet, some of which can no longer be
 $API/work-permits?status=issued           live authorizations
 $API/procedures?status=draft              procedures waiting for approval
 $API/punch-items?status=open&overdue=true late defects
@@ -97,7 +97,8 @@ exist:
   live authorization behind indefinitely, and nothing surfaces it.
 - **A requested permit cannot be withdrawn.** The only route out is to issue it
   and then revoke it — which puts a real authorization on the record for the
-  moment in between.
+  moment in between. Once its order is over or its procedure is retired, it
+  stays `requested`.
 - **The redundancy constraint fires only on `start`.** Two conflicting jobs can
   both be created and scheduled with no warning; the collision is discovered by
   whoever presses Start second, possibly with a crew already on site.

@@ -124,10 +124,12 @@ finding, against exactly one asset or one location. Started by the fixer, closed
 by somebody else. Cannot be edited. See [Punch items](12-punch-items.md).
 
 **Requested** — The starting state of a *work permit*: asked for,
-not yet authorization to do anything. The only route out is issuing.
+not yet authorization to do anything. The only route out is issuing, while its
+order is scheduled or in progress.
 
 **Retired** — Terminal state of a procedure (withdrawn from use) or a constraint
-(no longer enforced). Existing references to a retired procedure are unaffected.
+(no longer enforced). Existing references to a retired procedure stay, but a
+permit that is only requested can no longer be issued under it.
 
 **Revoked** — Terminal state of a work permit (authorization withdrawn) or of an
 API token (permanently rejected).
