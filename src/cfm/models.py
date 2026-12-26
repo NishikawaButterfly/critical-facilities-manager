@@ -419,7 +419,7 @@ class SiteGrant(Base):
     current and future. Grants scope reads as well as writes: a listing
     shows only covered rows and an uncovered object answers 404. Objects
     that belong to no single site require an installation-wide grant to
-    write and stay readable to any authenticated user.
+    write; who reads them is in :mod:`cfm.authz`.
     """
 
     __tablename__ = "site_grants"

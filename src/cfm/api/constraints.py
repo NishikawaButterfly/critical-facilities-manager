@@ -1,10 +1,9 @@
 """Operational constraint endpoints. Constraints are created and retired, never edited.
 
 A constraint may bind assets on different sites, so it belongs to none of
-them: writing one takes an installation-wide grant, and reading one is open
-to any authenticated user, because the engineer whose order was refused by
-a constraint has to be able to read what refused it. Its membership is
-another matter — those are assets, and assets belong to sites — so the
+them, and writing one takes an installation-wide grant. Reading one takes a
+grant that covers at least one of the assets it binds, so the engineer
+whose order was refused by a constraint can read what refused it. The
 member list a caller sees carries only the assets their grants cover, and
 the ``asset_id`` filter matches only those too.
 """
@@ -21,7 +20,7 @@ from sqlalchemy.orm import Session
 from ..domain import ConstraintKind, ConstraintStatus
 from ..models import Constraint, ConstraintMember
 from ..schemas import ConstraintCreate, ConstraintResponse, Page
-from ..services.constraints import create_constraint, get_constraint, retire_constraint
+from ..services.constraints import create_constraint, read_constraint, retire_constraint
 from .deps import ActorDep, PageDep, SessionDep, SiteAccessDep
 from .serializers import constraint_response
 
@@ -82,8 +81,9 @@ def list_constraints(
     status: Annotated[ConstraintStatus | None, Query()] = None,
     asset_id: Annotated[str | None, Query()] = None,
 ) -> Page[ConstraintResponse]:
-    query = select(Constraint)
-    count_query = select(func.count()).select_from(Constraint)
+    readable = access.readable(Constraint)
+    query = select(Constraint).where(readable)
+    count_query = select(func.count()).select_from(Constraint).where(readable)
     if kind is not None:
         query = query.where(Constraint.kind == kind.value)
         count_query = count_query.where(Constraint.kind == kind.value)
@@ -119,7 +119,7 @@ def list_constraints(
 def get_constraint_endpoint(
     constraint_id: str, session: SessionDep, access: SiteAccessDep
 ) -> ConstraintResponse:
-    constraint = get_constraint(session, constraint_id)
+    constraint = read_constraint(session, constraint_id, access.readable(Constraint))
     members = _readable_members(session, access, [constraint])
     return constraint_response(constraint, members[constraint.id])
 
@@ -132,6 +132,6 @@ def retire_constraint_endpoint(
     access: SiteAccessDep,
 ) -> ConstraintResponse:
     access.require_installation()
-    constraint = get_constraint(session, constraint_id)
+    constraint = read_constraint(session, constraint_id, access.readable(Constraint))
     retired = retire_constraint(session, actor, constraint)
     return constraint_response(retired, _readable_members(session, access, [retired])[retired.id])

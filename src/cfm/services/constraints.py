@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
 from ..audit import record_audit
@@ -33,8 +34,15 @@ def constraint_snapshot(constraint: Constraint) -> dict[str, Any]:
     }
 
 
-def get_constraint(session: Session, constraint_id: str) -> Constraint:
-    constraint = session.get(Constraint, constraint_id)
+def read_constraint(
+    session: Session, constraint_id: str, readable: ColumnElement[bool]
+) -> Constraint:
+    """The constraint addressed by ``constraint_id``, if this request may read it.
+
+    One that binds only assets outside the caller's grants answers exactly
+    what a missing one answers.
+    """
+    constraint = session.scalar(select(Constraint).where(Constraint.id == constraint_id, readable))
     if constraint is None:
         raise NotFoundError(
             f"Constraint {constraint_id} was not found.",

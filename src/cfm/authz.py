@@ -11,10 +11,11 @@ sees rows a grant covers, and an object outside the grants answers the same
 404 a missing one does, so an id that exists out of scope cannot be told
 apart from an id that never existed.
 
-Objects that belong to no single site — procedures, constraints, sites
-themselves — require an installation-wide grant to write and stay readable
-to any authenticated user, because the site-scoped workflows refer to them:
-the procedure a permit names, the constraint a refusal blames.
+Procedures, constraints and sites themselves require an installation-wide
+grant to write. Procedures belong to no site and stay readable to any
+authenticated user, because permits name them. A constraint is readable to
+whoever can read one of the assets it binds, so the one that blocks an
+order is readable to the engineer it stops.
 
 Write checks run inside the endpoint functions, after the role gate
 admitted the write and the target objects were loaded. They must stay in
@@ -41,6 +42,7 @@ from .models import (
     Asset,
     AuditEntry,
     CommissioningTest,
+    Constraint,
     ConstraintMember,
     EvidenceAttachment,
     EvidenceObject,
@@ -103,6 +105,10 @@ def _orders_of(sites: Sequence[str]) -> Select[Any]:
     return select(MaintenanceOrder.id).where(MaintenanceOrder.asset_id.in_(_assets_of(sites)))
 
 
+def _memberships_of(sites: Sequence[str]) -> ColumnElement[bool]:
+    return ConstraintMember.asset_id.in_(_assets_of(sites))
+
+
 def _attachments_of(sites: Sequence[str]) -> ColumnElement[bool]:
     """An attachment is readable when the object it evidences is."""
     return or_(
@@ -135,7 +141,10 @@ READ_SCOPES: Final[dict[type[Base], Callable[[Sequence[str]], ColumnElement[bool
         PunchItem.asset_id.in_(_assets_of(sites)),
         PunchItem.location_id.in_(_locations_of(sites)),
     ),
-    ConstraintMember: lambda sites: ConstraintMember.asset_id.in_(_assets_of(sites)),
+    Constraint: lambda sites: Constraint.id.in_(
+        select(ConstraintMember.constraint_id).where(_memberships_of(sites))
+    ),
+    ConstraintMember: _memberships_of,
     EvidenceAttachment: _attachments_of,
     EvidenceObject: lambda sites: EvidenceObject.id.in_(
         select(EvidenceAttachment.evidence_object_id).where(_attachments_of(sites))
@@ -145,13 +154,13 @@ READ_SCOPES: Final[dict[type[Base], Callable[[Sequence[str]], ColumnElement[bool
     # moved between sites must not carry its old history into the new one.
     AuditEntry: lambda sites: AuditEntry.scope.in_([site_scope(site) for site in sites]),
 }
-"""How each site-owned table narrows to the sites a request may read.
+"""How each table with a site boundary narrows to the sites a request may read.
 
-Every table whose rows belong to a site appears here exactly once, so the
-read boundary can be read off in one place. A table that is not here is
-installation-scoped by decision (procedures, constraints, users, tokens,
-grants) and asking for its read filter raises :class:`KeyError` rather than
-silently admitting everything.
+Every such table appears here exactly once, so the read boundary can be
+read off in one place. A table that is not here has none by decision
+(procedures, users, tokens, grants) or is read only inside another record
+(commissioning evidence), and asking for its read filter raises
+:class:`KeyError` rather than silently admitting everything.
 """
 
 

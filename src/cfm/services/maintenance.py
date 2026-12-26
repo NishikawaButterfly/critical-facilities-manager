@@ -177,8 +177,9 @@ def _check_mutual_exclusion(
     the caller's grants — where a direct fetch answers 404 — its id, its
     title and its asset are left out, and the message says only that a
     member asset the caller cannot see is under maintenance. The constraint
-    itself belongs to no site and every token may read it, so its name and
-    id stay in both messages; they are what makes the refusal answerable.
+    itself stays readable, because it binds the asset of the caller's own
+    order, so its name and id stay in both messages; they are what makes
+    the refusal answerable.
 
     Which order blocks which is decided above this line and does not depend
     on ``readable`` at all: the caller is refused exactly when they were
