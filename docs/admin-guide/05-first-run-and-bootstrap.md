@@ -158,7 +158,10 @@ $ python -m uvicorn cfm.main:app --host 127.0.0.1 --port 8000
 ```
 
 Bind to a loopback or an internal address and put a reverse proxy in front of
-it ([Running behind a reverse proxy](09-reverse-proxy.md)). `--reload` is a
+it. Behind a proxy, start it with `--http h11` as well and set
+`CFM_TRUSTED_PROXY=true`:
+[What to actually run](09-reverse-proxy.md#what-to-actually-run) has the
+configuration for each place of the proxy. `--reload` is a
 development convenience; it watches files and restarts, which is not what you
 want supervising a service.
 

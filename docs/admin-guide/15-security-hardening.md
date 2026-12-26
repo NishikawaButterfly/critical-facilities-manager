@@ -61,15 +61,14 @@ The short version:
 
 | Deployment | Run uvicorn with | Set |
 |------------|------------------|-----|
-| Proxy on the same host, app bound to `127.0.0.1` | defaults | `CFM_TRUSTED_PROXY=true` |
-| Proxy on another host | `--forwarded-allow-ips <proxy address>` | `CFM_TRUSTED_PROXY=true` |
+| Proxy on the same host, app bound to `127.0.0.1` | `--http h11` | `CFM_TRUSTED_PROXY=true` |
+| Proxy on another host | `--http h11 --forwarded-allow-ips <proxy address>` | `CFM_TRUSTED_PROXY=true` |
 | No proxy | `--no-proxy-headers` | `CFM_TRUSTED_PROXY=false` |
 
 Binding to loopback is what makes the first row safe: it means the only thing
-that can present a forged header is something already on the host, as long as the
-proxy does not pass request trailers on. A client's `X-Forwarded-For` trailer
-lands after the entry the proxy appended and is the one believed, in the second
-row as in the first ([What the proxy must do](09-reverse-proxy.md#what-the-proxy-must-do)).
+that can present a forged header is something already on the host. `--http h11`
+keeps a client from adding an entry after the proxy's, in both rows
+([Why `--http h11`](09-reverse-proxy.md#why---http-h11)).
 
 ## 4. Know how far the admin role reaches
 
@@ -182,8 +181,8 @@ should touch it.
 ```
 [ ] TLS terminated at the proxy; HTTP redirected; app bound to loopback/internal
 [ ] uvicorn proxy-header flags and CFM_TRUSTED_PROXY match the actual topology
-[ ] Proxy appends the client address without its port, last in X-Forwarded-For
-[ ] Proxy does not pass request trailers on, or uvicorn runs with --http h11
+[ ] Proxy appends the client address, last in X-Forwarded-For
+[ ] Behind a proxy, uvicorn runs with --http h11
 [ ] CFM_DOCS_ENABLED=false on anything internet-facing
 [ ] CFM_CORS_ORIGINS=[] unless a separate browser app exists
 [ ] Proxy body limit >= CFM_EVIDENCE_MAX_MB + framing

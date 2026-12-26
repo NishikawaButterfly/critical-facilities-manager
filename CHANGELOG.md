@@ -34,6 +34,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   failures of the proxy's clients lock the proxy's own address as well, so
   requests from the proxy's host that carry no header are refused with them.
   (#47)
+- Behind a declared proxy, the port that some proxies add to the client's
+  address no longer gives each connection a failure budget of its own:
+  `198.51.100.50:49152` and `[2001:db8::7]:443` count as the address alone. So
+  does an IPv6 address in brackets without a port. (#76)
+- The reverse-proxy and hardening chapters now start uvicorn with `--http h11`
+  behind a proxy. The parser uvicorn picks by itself adds request trailers to the
+  headers, so a client whose proxy passes them on could name the address its
+  failures counted against. Add the option to the command of an existing
+  installation. Compatibility: h11 answers `400` to a request over HTTP/1.1
+  without a `Host` header, and to one whose header is longer than 16 KiB and does
+  not arrive in one piece; the other parser accepts both. (#75)
 - A constraint is readable only to whoever can read at least one of the assets
   it binds. Until now every token read the name and description of all of them,
   those of other sites included. The rest now answer like a constraint that does
