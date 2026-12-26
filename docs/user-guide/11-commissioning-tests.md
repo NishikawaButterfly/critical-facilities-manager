@@ -116,8 +116,8 @@ The response is the whole test, with the note appended to its `evidence` list:
 ```
 
 Each note carries who wrote it and when. Notes are **append-only at the database
-level** — nothing in the product, and nothing with a direct database connection,
-can edit or delete one afterwards. Write carefully.
+level**: nothing in the product can edit or delete one afterwards, and the
+database refuses a client that tries. Write carefully.
 
 Once the result is recorded the test stops taking notes:
 

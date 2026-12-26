@@ -29,7 +29,7 @@ Options:
 
 **The script migrates an empty database itself.** Verified: run against a
 SQLite path that did not exist, it created the file, brought it to head, and
-created the admin — `alembic current` afterwards printed `0004 (head)`. You do
+created the admin — `alembic current` afterwards printed `0005 (head)`. You do
 not need a separate `alembic upgrade head` before the first bootstrap. It will
 not migrate a database that has tables but no revision stamp; that case is
 reported instead, with the same advice as
@@ -76,7 +76,7 @@ What is available:
    the above.
 
 Note that `api_tokens` is *not* one of the append-only tables, so the insert in
-option 2 is not blocked by the triggers from migration `0004`
+option 2 is not blocked by any of their triggers
 ([Evidence storage](07-evidence-storage.md) lists what is protected).
 
 ## Do this immediately after bootstrapping

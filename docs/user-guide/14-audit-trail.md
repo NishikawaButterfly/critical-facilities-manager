@@ -193,8 +193,8 @@ Three independent facts, in increasing order of strength:
    insert and nothing else.
 3. **The database refuses.** Triggers on the audit table — and on the evidence
    objects, evidence attachments, and commissioning evidence tables — reject
-   `UPDATE` and `DELETE` outright, whatever connects and with whatever
-   privileges:
+   `UPDATE` and `DELETE` outright, and an insert that would take a stored
+   row's place, whatever connects:
 
 ```
 sqlite> update audit_entries set actor='someone-else' where id=86;
@@ -211,12 +211,17 @@ Error: evidence_attachments is append-only: DELETE is not allowed
 
 sqlite> update commissioning_evidence set note='x';
 Error: commissioning_evidence is append-only: UPDATE is not allowed
+
+sqlite> insert or replace into audit_entries select * from audit_entries where id=86;
+Error: audit_entries is append-only: an INSERT colliding with an existing row is not allowed
 ```
 
 The third is the one that matters. An application bug, a careless migration, or
 somebody with a database client and good intentions all hit the same wall.
-Removing history requires deliberately dropping the trigger first — which leaves
-its own trace in the migration history.
+Removing history takes a deliberate step first, such as dropping the trigger.
+Done as a migration, that leaves its own trace in the migration history; the
+[security chapter](../admin-guide/15-security-hardening.md#6-protect-the-database-credentials)
+says who could do it without one.
 
 ## What the trail does not tell you
 
