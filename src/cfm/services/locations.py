@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..audit import record_audit
 from ..domain import LOCATION_PARENT_KIND, LocationKind
 from ..errors import ConflictError, NotFoundError, RuleViolationError
-from ..models import Asset, Location, SiteGrant
+from ..models import Asset, Location, PunchItem, SiteGrant
+from .locks import lock_row
 
 ENTITY_TYPE = "location"
 
@@ -107,7 +108,7 @@ def create_location(
                 f"A {kind.value} requires a {expected_parent.value} parent.",
                 error_code="location.parent_required",
             )
-        parent = session.get(Location, parent_id)
+        parent = lock_row(session, Location, parent_id, exclusive=False)
         if parent is None:
             raise RuleViolationError(
                 f"Parent location {parent_id} was not found.",
@@ -177,6 +178,13 @@ def update_location(
 
 
 def delete_location(session: Session, actor: str, location: Location) -> None:
+    """Delete a location that nothing refers to.
+
+    The lock comes before the counts: a request that is adding a reference
+    finishes first and is counted, and a later one finds the location gone.
+    """
+    if lock_row(session, Location, location.id, exclusive=True) is None:
+        raise _not_found(location.id)
     child_count = session.scalar(
         select(func.count()).select_from(Location).where(Location.parent_id == location.id)
     )
@@ -186,12 +194,23 @@ def delete_location(session: Session, actor: str, location: Location) -> None:
             error_code="location.has_children",
         )
     asset_count = session.scalar(
-        select(func.count()).select_from(Asset).where(Asset.location_id == location.id)
+        select(func.count())
+        .select_from(Asset)
+        .where(or_(Asset.location_id == location.id, Asset.site_id == location.id))
     )
     if asset_count:
         raise ConflictError(
             f"Location {location.code!r} still has assets assigned to it.",
             error_code="location.has_assets",
+        )
+    punch_item_count = session.scalar(
+        select(func.count()).select_from(PunchItem).where(PunchItem.location_id == location.id)
+    )
+    if punch_item_count:
+        raise ConflictError(
+            f"Location {location.code!r} is still referenced by punch items; "
+            "those are never deleted, so it stays.",
+            error_code="location.has_punch_items",
         )
     grant_count = session.scalar(
         select(func.count()).select_from(SiteGrant).where(SiteGrant.site_id == location.id)

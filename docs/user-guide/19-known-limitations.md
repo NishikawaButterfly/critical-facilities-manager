@@ -143,7 +143,7 @@ notification of anything; the executor types their username.
 | A user's role | None. Deactivate and create a new account. |
 | Evidence attached to the wrong record | None. There is no delete. Attach to the right one and explain in a note. |
 | An evidence attachment note | None. Fixed at upload. |
-| A location's parent | None. Create the right one, move the assets, delete the wrong one. |
+| A location's parent | None. Create the right one, move the assets, delete the wrong one; if a punch item was ever raised on it, it stays. |
 | An audit entry | Impossible by design, at the database level. |
 
 ## Relationships the model does not hold

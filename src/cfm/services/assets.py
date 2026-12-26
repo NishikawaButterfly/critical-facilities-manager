@@ -12,6 +12,7 @@ from ..domain import ASSET_TRANSITIONS, AssetCriticality, AssetStatus
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Asset, Location
 from .locations import resolve_site_id
+from .locks import lock_row
 
 ENTITY_TYPE = "asset"
 
@@ -82,7 +83,7 @@ def create_asset(
     location_id: str,
     status: AssetStatus,
 ) -> Asset:
-    location = session.get(Location, location_id)
+    location = lock_row(session, Location, location_id, exclusive=False)
     if location is None:
         raise RuleViolationError(
             f"Location {location_id} was not found.",
@@ -130,7 +131,7 @@ def update_asset(
             changes_after[field_name] = new_value
 
     if "location_id" in updates and updates["location_id"] != asset.location_id:
-        new_location = session.get(Location, updates["location_id"])
+        new_location = lock_row(session, Location, updates["location_id"], exclusive=False)
         if new_location is None:
             raise RuleViolationError(
                 f"Location {updates['location_id']} was not found.",

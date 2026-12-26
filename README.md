@@ -342,7 +342,7 @@ parameters; `total` counts the rows the caller may read.
 | GET | `/locations` | List locations (`kind`, `parent_id` filters) |
 | GET | `/locations/{id}` | Fetch one location |
 | PATCH | `/locations/{id}` | Rename or recode a location |
-| DELETE | `/locations/{id}` | Delete a childless, asset-free location no grant references |
+| DELETE | `/locations/{id}` | Delete a location that no location, asset, punch item or grant refers to |
 | POST | `/assets` | Create an asset |
 | GET | `/assets` | List assets (`location_id`, `site_id`, `status`, `criticality` filters) |
 | GET | `/assets/{id}` | Fetch one asset |

@@ -256,7 +256,8 @@ identical one) rather than the intended one.
 | `error_code` | Means |
 |--------------|-------|
 | `location.has_children` | Delete the child locations first |
-| `location.has_assets` | Move or delete the assets first |
+| `location.has_assets` | Move the assets first |
+| `location.has_punch_items` | Nothing to do: punch items are kept, and so is their location |
 | `location.has_site_grants` | Remove the grants that name this site first |
 | `asset.duplicate_tag` | That tag is already used in this site |
 | `location.duplicate_code` | That code is already used under this parent |
