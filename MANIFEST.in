@@ -1,0 +1,6 @@
+# The source archive holds what an installation needs besides the package:
+# the configuration of Alembic, the scripts, and the guides.
+include .env.example CHANGELOG.md alembic.ini
+recursive-include docs *.md
+recursive-include scripts *.py
+recursive-include tests *.py

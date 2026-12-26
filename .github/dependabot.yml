@@ -9,15 +9,20 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: pip
+  # uv.lock. A range in pyproject.toml changes only when a release is outside it.
+  - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
+    allow:
+      - dependency-type: all
+    versioning-strategy: increase-if-necessary
     groups:
       dev-tools:
         patterns:
           - httpx
           - mypy
+          - pip-audit
           - playwright
           - pytest
           - pytest-cov

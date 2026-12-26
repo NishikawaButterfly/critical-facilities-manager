@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
+requires = ["setuptools>=84.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -32,10 +32,11 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "httpx>=0.27,<1",
-  "mypy==2.3.0",
+  "mypy>=2.5,<3",
+  "pip-audit>=2.10,<3",
   "pytest>=8.3,<10",
   "pytest-cov>=6,<8",
-  "ruff==0.16.0",
+  "ruff>=0.17.8,<0.18",
 ]
 # Kept out of `dev` on purpose: the wheel is around 40 MB and the browser it
 # then downloads is another 130 MB, which is a heavy toll on every install
@@ -44,6 +45,14 @@ dev = [
 browser = [
   "playwright>=1.49,<2",
 ]
+
+[dependency-groups]
+# What builds the package: the same requirement as [build-system].requires, so
+# that uv.lock pins it too.
+build = ["setuptools>=84.1"]
+# What lists the packages of a release. Only the workflow that builds its files
+# installs it.
+release = ["cyclonedx-bom>=9.0.2,<10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
