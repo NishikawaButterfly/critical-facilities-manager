@@ -443,7 +443,8 @@ class AuditEntry(Base):
     stored label is also what read authorization uses: a site-scoped reader
     sees an entry when the scope recorded at write time is one of their
     grants, so history is judged by the evidence written with it rather
-    than by where the entity happens to sit today.
+    than by where the entity happens to sit today. Entries about accounts
+    are the admin role's to read, whatever their label (see :mod:`cfm.authz`).
     """
 
     __tablename__ = "audit_entries"

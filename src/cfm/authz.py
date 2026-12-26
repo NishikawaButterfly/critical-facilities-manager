@@ -11,6 +11,9 @@ sees rows a grant covers, and an object outside the grants answers the same
 404 a missing one does, so an id that exists out of scope cannot be told
 apart from an id that never existed.
 
+Accounts are not site-scoped. The audit entries about users, tokens and
+grants follow the admin role, as ``/users`` does, and no grant opens them.
+
 Procedures, constraints and sites themselves require an installation-wide
 grant to write. Procedures belong to no site and stay readable to any
 authenticated user, because permits name them. A constraint is readable to
@@ -31,12 +34,13 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, Select, or_, select, true
+from sqlalchemy import ColumnElement, Select, and_, not_, or_, select, true
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.expression import CTE
 
 from .audit import current_scope
 from .database import Base
+from .domain import UserRole
 from .errors import PermissionDeniedError
 from .models import (
     Asset,
@@ -58,6 +62,9 @@ from .services.locations import resolve_site_id
 
 INSTALLATION_SCOPE = "installation"
 """Scope label of an installation-wide grant, which covers every site."""
+
+ACCOUNT_ENTITY_TYPES: Final = ("api_token", "site_grant", "user")
+"""The audit entries that say who has an account, and which tokens and grants."""
 
 
 def site_scope(site_id: str) -> str:
@@ -233,12 +240,19 @@ class SiteAccess:
         Belongs in the query itself, next to the other filters and before
         the count and the page window, so ``total`` describes exactly the
         set the caller may read. An installation-wide grant yields a plain
-        true, which costs nothing.
+        true, which costs nothing, on every table but the audit trail.
+
+        Audit entries about accounts are the admin role's to read, whatever
+        the grants, because that is who ``/users`` answers.
         """
         sites = self._readable_sites()
-        if sites is None:
-            return true()
-        return READ_SCOPES[entity](sites)
+        in_scope = true() if sites is None else READ_SCOPES[entity](sites)
+        if entity is not AuditEntry:
+            return in_scope
+        about_accounts = AuditEntry.entity_type.in_(ACCOUNT_ENTITY_TYPES)
+        if UserRole(self._user.role) is UserRole.ADMIN:
+            return or_(about_accounts, in_scope)
+        return and_(not_(about_accounts), in_scope)
 
     def require_installation(self) -> None:
         """Require an installation-wide grant, for objects no single site owns."""

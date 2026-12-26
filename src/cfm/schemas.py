@@ -385,7 +385,10 @@ class CommissioningTestRecord(BaseModel):
     witness: str = Field(
         min_length=1,
         max_length=128,
-        description="Username of the witness; must be an active user other than the executor.",
+        description=(
+            "Username of the witness: an active user other than the executor, "
+            "whose grants cover the test's site."
+        ),
     )
     evidence_note: str | None = None
 

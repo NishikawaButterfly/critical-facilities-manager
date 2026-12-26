@@ -58,11 +58,6 @@ def get_user(session: Session, user_id: str) -> User:
     return user
 
 
-def find_active_user(session: Session, username: str) -> User | None:
-    """Return the active user with this username, or None."""
-    return session.scalar(select(User).where(User.username == username, User.is_active))
-
-
 def create_user(
     session: Session,
     actor: str,
