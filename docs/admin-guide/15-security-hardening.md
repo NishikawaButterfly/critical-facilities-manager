@@ -89,10 +89,11 @@ account — and one who should not see a client's site simply is not granted it.
 Scoping reads is not the same as isolating a tenant. Site grants bound which
 site-owned records a token reads; they do not stop it learning that another
 site exists. The free text of a procedure is readable by every token, and that
-of a constraint by every token that can read one of its members; evidence
-declarations follow the first upload of identical bytes, and an engineer can
-probe an id through a write refusal. A cross-site constraint refusal no longer
-names the blocking work unless the caller's grants would have let them read it.
+of a constraint by every token that can read one of its members, and evidence
+declarations follow the first upload of identical bytes. A write on a record
+outside the caller's grants answers like one on a record that does not exist. A
+cross-site constraint refusal says that another member is under maintenance, and
+names the work only if the caller's grants would have let them read it.
 If a client must be unable to observe another client at all, run separate
 installations rather than separate grants.
 
@@ -203,11 +204,9 @@ State it to whoever is accepting the risk:
 - No password login, MFA, or SSO. Tokens are the whole story.
 - No site-scoped administration: any admin manages users, tokens, and grants
   anywhere, whatever their own grants cover.
-- An engineer or admin can still confirm that an out-of-scope id exists by
-  attempting a write on it (403 rather than 404); a viewer token never reaches
-  that distinction. What the read path guarantees is narrower than silence: a
-  direct read does not distinguish an out-of-scope site-owned record from a
-  missing one. The cross-site channels listed above are outside that guarantee.
+- No isolation between tenants. A request does not distinguish an out-of-scope
+  site-owned record from a missing one, whether it reads or writes, but the
+  cross-site channels listed above are outside that guarantee.
 - No encryption at rest for evidence, and no integrity protection for the
   database beyond the append-only triggers.
 - No shared rate limiting across processes.

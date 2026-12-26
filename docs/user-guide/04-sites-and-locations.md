@@ -162,7 +162,9 @@ correct location, move the assets to it (assets *can* be moved — see
 item was ever raised on it, it [cannot be deleted](#deleting-a-location) and
 stays.
 
-Changing a `code` re-checks uniqueness among the same siblings.
+Changing a `code` re-checks uniqueness among the same siblings. For a site those
+are all the other sites, so renaming one requires an installation-wide grant.
+Anything below a site requires a grant covering that site.
 
 ## Deleting a location
 
@@ -215,10 +217,11 @@ authority:
 - A write is allowed only if you hold a grant on that site, or an
   installation-wide grant, and a read only returns what those same grants
   cover: a location under a site you hold no grant on is not in your tree and
-  answers 404 when asked for by id.
+  answers 404 to a read and to a write by id.
 
-This is why creating and deleting sites is restricted to installation-wide
-holders, and why a site cannot be deleted while grants still name it. See
+This is why creating, renaming and deleting sites is restricted to
+installation-wide holders, and why a site cannot be deleted while grants still
+name it. See
 [Roles and permissions](03-roles-and-permissions.md#site-grants-where-your-authority-applies).
 
 ---

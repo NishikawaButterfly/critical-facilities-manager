@@ -182,15 +182,11 @@ notification of anything; the executor types their username.
 
 ## What site-scoped reads still do not cover
 
-Site grants now scope reads as well as writes: a token reads the sites its
-grants cover and nothing else, and an out-of-scope record answers the same 404
-a missing one does. Five edges are worth knowing before you rely on it.
+Site grants scope reads as well as writes: a token reads the sites its grants
+cover and nothing else, and an out-of-scope record answers what a missing one
+does, to a read and to a write. Four edges are worth knowing before you rely on
+it.
 
-- **A write attempt still distinguishes.** An engineer or admin who tries to
-  write an out-of-scope record gets `403 auth.scope_forbidden`, while an
-  invented id gets 404 — so somebody who may write can confirm that an id
-  exists somewhere. The refusal is explanatory on purpose; a `viewer` token
-  never reaches it, because the role gate refuses their write first.
 - **Installation-wide work is invisible to site-scoped readers in the audit
   trail.** An entry is shown when the scope recorded at the time of the write
   is one of your grants, so a change made on your site by somebody holding an

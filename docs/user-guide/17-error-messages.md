@@ -85,26 +85,18 @@ at the right role.
 ### `auth.scope_forbidden`: your site grants
 
 ```
-{"detail":"User 'contractor-temp' holds no site grant covering site 6eddaddd-…; this write requires a grant on that site or an installation-wide grant."}
-
 {"detail":"User 'contractor-temp' holds no installation-wide grant; writing objects that belong to no single site requires one."}
 ```
 
-Your role permits the operation, but not *there*. The first message names the
-site you need a grant on. The second means you tried to write a **procedure, a
-constraint, or a site** — objects that belong to no single site and require an
-installation-wide grant.
+Your role permits the operation, but you tried to write a **procedure, a
+constraint, or a site**. Those belong to no single site, so a grant on one site
+does not reach them, even if the site is the one you tried to change.
 
-Ask an administrator for the grant, naming the site id from the message.
+Ask an administrator for an installation-wide grant.
 
-This 403 only ever answers a **write**. Reading an object your grants do not
-cover is answered 404, deliberately indistinguishable from an object that does
-not exist — see [404: not found](#404-not-found).
-
-**Why the interface offered an action it could not do:** the page can read your
-role but not your grants — only an admin token can read those. So it offers what
-your role permits and lets the server refuse the rest. That is by design; see
-[The web interface](15-web-interface.md#the-header).
+A record on a site that your grants do not cover never answers with this 403. A
+read and a write both answer as if it did not exist — see
+[404: not found](#404-not-found).
 
 ---
 
@@ -128,16 +120,20 @@ looked up *within* a user: the right grant id under the wrong user id gives
 `site_grant.not_found`, not a permission error.
 
 **A 404 also covers "outside your site grants".** A record on a site you hold
-no grant for answers exactly this, with the same code and the same wording as a
-record that does not exist, and it is absent from listings and from their
-`total`. That is the design, not a bug to work around: the existence of another
-site's work is information the grant withholds. If a colleague can fetch an id
-that 404s for you, ask an administrator whether your grants cover that site
-before you go looking for a data problem — see
+no grant for answers exactly this, to a read and to a write, with the same code
+and the same wording as a record that does not exist, and it is absent from
+listings and from their `total`. That is the design, not a bug to work around:
+the existence of another site's work is information the grant withholds. If a
+colleague can fetch an id that 404s for you, ask an administrator whether your
+grants cover that site before you go looking for a data problem — see
 [Roles and permissions](03-roles-and-permissions.md#site-grants-where-your-authority-applies).
 
-A missing record referenced in a request **body** rather than the URL answers
-**422**, not 404 — see below.
+A record referenced in a request **body** rather than the URL answers **422**, not
+404, whether it is missing or outside your grants — see below.
+
+**An action on the web page can answer 404 too.** The page offers actions on the
+records it has loaded. If your grants have changed since, the record is no longer
+yours to read or to write. Reload the page.
 
 `api.http_error` at 404 means the address itself is wrong. Check the method and
 the path; a `PATCH` where only `POST` exists gives 405 with the same code.
@@ -327,8 +323,9 @@ Common causes:
 
 The payload was well-formed; what it asked for is not allowed.
 
-**A referenced record does not exist.** These are 422 rather than 404 because
-the missing thing was a value in your body, not the resource the URL addressed:
+**A referenced record does not exist**, or your grants do not cover it. These are
+422 rather than 404 because the missing thing was a value in your body, not the
+resource the URL addressed:
 
 `maintenance_order.asset_not_found`, `incident.asset_not_found`,
 `commissioning_test.asset_not_found`, `punch_item.asset_not_found`,
@@ -336,6 +333,9 @@ the missing thing was a value in your body, not the resource the URL addressed:
 `constraint.asset_not_found`, `work_permit.order_not_found`,
 `work_permit.procedure_not_found`, `commissioning_test.procedure_not_found`,
 `location.parent_not_found`, `site_grant.site_not_found`.
+
+Grants play no part in `site_grant.site_not_found`: an administrator can grant
+any site.
 
 **A required note is blank.** Whitespace does not count:
 
@@ -439,8 +439,8 @@ Any other 500 is a fault, not a rule. Note what you were doing and report it.
 |--------|----------|------------|
 | 401 | The token is not accepted | Re-copy it; then ask an administrator |
 | 403 `auth.forbidden` | Your role may not do this | You need a different account |
-| 403 `auth.scope_forbidden` | Your grants do not reach there | Ask for a grant on the named site |
-| 404 | No such record or endpoint | Check the id and the path |
+| 403 `auth.scope_forbidden` | It takes an installation-wide grant | Ask an administrator for one |
+| 404 | No such record or endpoint, or none that your grants cover | Check the id and the path, then your grants |
 | 409 | The record is in the wrong state | Read `detail` — it names what is allowed |
 | 413 | The upload is too big | Make the file smaller |
 | 422 `api.validation_failed` | The payload is malformed | Read `invalid_params` |

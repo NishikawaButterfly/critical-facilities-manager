@@ -55,12 +55,13 @@ describes what the platform is and how it is built.
   a punch item its asset or location, evidence whatever it is attached to): a
   write requires a covering grant, and a read is filtered to covered rows
   inside the query, so listings, their `total`, and direct fetches by id all
-  stop at the grant boundary. An object outside it answers the same 404 a
-  missing object answers — an id that exists out of scope is not
-  distinguishable from one that never existed. No role bypasses this,
-  `admin` included; installation-wide access is an installation-wide grant.
-  Objects that belong to no single site — procedures, constraints, creating or
-  deleting a site itself — require an installation-wide grant to write. Any
+  stop at the grant boundary. A write looks up its target, and every record
+  its body names, with the same filter. An object outside it answers what a
+  missing object answers, to a read and to a write — an id that exists out of
+  scope is not distinguishable from one that never existed. No role bypasses
+  this, `admin` included; installation-wide access is an installation-wide
+  grant. Objects that belong to no single site — procedures, constraints, and
+  sites themselves — require an installation-wide grant to write. Any
   authenticated user reads procedures, because permits name them. A constraint
   is readable to whoever can read one of the assets it binds, and lists only
   the members their grants cover; its free text is not filtered. A refusal
@@ -210,12 +211,11 @@ against each level and a detail panel for the selected one.
 
 **Order board** — maintenance orders grouped by workflow status. Only the
 transitions the order's current status allows are offered, and only when
-the token's role may write. Site grants are deliberately not predicted:
-the endpoint that lists them is admin-only, so a page holding an
-engineer's token cannot know which sites that token covers. It offers the
-action, attempts it, and shows the server's refusal verbatim — a 403
-scope error kept visibly distinct from a 401, which is about the token
-itself rather than about what the token may do.
+the token's role may write. Site grants need no prediction: a token writes
+where it reads, so an order that the board shows is within its reach. If the
+grants change after the page has loaded, the server answers as if the order
+did not exist, and the card shows that answer verbatim — kept visibly
+distinct from a 401, which is about the token itself.
 
 ![The order board with orders grouped in draft, scheduled, in-progress and done columns, each card offering only the transitions its status allows](assets/screenshots/board.png)
 
@@ -321,8 +321,9 @@ requests; everything else requires the engineer or admin role, and the
 that authority reaches: a domain write requires a grant covering the
 target's site — an installation-wide grant for procedures, constraints, and
 sites themselves — and a domain read returns, counts, and fetches only what
-those grants cover, answering 404 for anything else (see the site-scoped
-authority bullet above). List endpoints return
+those grants cover. Anything else answers like a record that does not exist,
+to a read and to a write (see the site-scoped authority bullet above). List
+endpoints return
 `{items, total, limit, offset}` and accept `limit` and `offset` query
 parameters; `total` counts the rows the caller may read.
 
@@ -433,8 +434,10 @@ keeps failing authentication receives `429` with `auth.rate_limited`, a
 `Retry-After` header, and a body that is identical whatever token was
 presented (see
 [Rate limiting in production](docs/admin-guide/10-rate-limiting.md)). Role
-failures return `403` with `auth.forbidden`; a write whose target site no
-grant covers returns `403` with `auth.scope_forbidden`.
+failures return `403` with `auth.forbidden`; a write that takes an
+installation-wide grant returns `403` with `auth.scope_forbidden` without one.
+A write on a record that no grant covers returns `404`, as if the record did
+not exist, and one whose body names such a record returns `422`.
 
 ## License
 

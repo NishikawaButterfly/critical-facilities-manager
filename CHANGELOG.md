@@ -61,6 +61,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `422 commissioning_test.witness_not_active_user`; until now an engineer could
   find out whether any username had an active account, on whatever site.
   Compatibility: a witness without a grant on the site used to be accepted. (#63)
+- A write on a record that the caller's grants do not cover answers like one on
+  a record that does not exist: `404`, or `422` when the body names the record.
+  The refusal used to be a `403` that printed the id of the record's site, so an
+  engineer or an administrator with grants on some sites could tell a hidden
+  record from an invented id, and learn where a moved asset had gone. Renaming a
+  site now takes an installation-wide grant, as creating or deleting one did,
+  because its code is checked against those of all the sites. A punch item that
+  names both an asset and a location is refused before either is looked up. A
+  punch item that SQLite had left without its location, which any engineer could
+  change, takes an installation-wide grant. Compatibility: a client that looked
+  for `403 auth.scope_forbidden` on these writes gets the `404` or the `422`, and
+  a grant on one site no longer lets its holder rename that site. The audit
+  entry of such a renaming says `installation`, so readers of the site alone no
+  longer see it. (#62)
 - On SQLite, an insert can no longer take the place of an append-only row.
   `INSERT OR REPLACE` deletes the stored row it collides with, and that
   deletion did not fire the delete trigger. It does now on the application's

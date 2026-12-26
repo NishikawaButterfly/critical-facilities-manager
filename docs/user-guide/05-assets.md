@@ -166,7 +166,8 @@ tag uniqueness meaningful: `UPS-C-01` may exist once per site.
  "detail":"Asset tag 'UPS-C-01' is already used within the same site."}
 ```
 
-An unknown location is refused with `asset.location_not_found`.
+An unknown location, or one that your grants do not cover, is refused with
+`asset.location_not_found`.
 
 ## Editing an asset
 
@@ -188,7 +189,9 @@ Changing `location_id` moves the asset. If the new location is under a
 different site, the asset's `site_id` follows it, and:
 
 - **You need write authority over both sites** — the one it leaves and the one
-  it arrives at. The audit entry records the destination site's scope.
+  it arrives at. Without the second, the new location answers
+  `asset.location_not_found`. The audit entry records the destination site's
+  scope.
 - **The tag is re-checked against the destination site.** A move that would
   collide with an existing tag there is refused with `asset.duplicate_tag`.
 
