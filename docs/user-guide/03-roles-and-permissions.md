@@ -115,20 +115,23 @@ one document used across the estate; a constraint may span sites; creating or
 deleting a site changes what "scoped" means. None of them can be owned by one
 site, so none of them can be written with only a site-scoped grant.
 
-Reading them is the opposite: because they belong to no site, no site grant can
-withhold them, and any token reads them. That is deliberate rather than an
-oversight. The engineer whose order was refused by a constraint has to be able
-to read the constraint that refused it, and the technician working under a
-permit has to be able to read the procedure it names.
+Reading them is another matter:
 
-What *is* withheld from a cross-site constraint is its **structured
-site-owned part**: the member assets are listed only where your grants cover
-them, so you do not receive the identifiers of the members on the other site.
-Its **free text is not withheld**. A constraint's `name` and `description` are
-unstructured fields any authenticated token reads in full, and whoever wrote
-them may have named the other site, its equipment, or its people in them —
-nothing checks that, and nothing redacts it. The same is true of a procedure's
-title and steps.
+- A **site** is read with a grant on it, like everything in it.
+- A **procedure** is readable to any token, because the technician working
+  under a permit has to be able to read the procedure it names.
+- A **constraint** is readable to whoever can read at least one of the assets it
+  binds, so the engineer whose order was refused by a constraint can read what
+  refused it. One that binds only assets your grants do not cover answers like
+  a constraint that does not exist, and no list or `total` counts it.
+
+What is withheld from a constraint you can read is its **structured site-owned
+part**: the member assets are listed only where your grants cover them, so you
+do not receive the identifiers of the members on another site. Its **free text
+is not withheld**: you read its `name` and `description` in full, and whoever
+wrote them may have named the other site, its equipment, or its people in them
+— nothing checks that, and nothing redacts it. The same is true of a
+procedure's title and steps, for every token.
 
 A **refusal** from a cross-site constraint follows the membership rule, not the
 free-text one. When it blocks your order, the 409 always names the constraint,
@@ -268,10 +271,11 @@ outside it, and all three are deliberate:
   an id, or whose grants were narrowed this morning, what actually happened. A
   `viewer` never reaches the distinction, because the role gate refuses the
   write first — but that closes this one channel, not the two below.
-- **Installation-scoped free text.** Procedure titles and steps, and
-  constraint names and descriptions, are readable by every authenticated token
-  and may name another site, its equipment or its people. No role restricts
-  them and nothing redacts them.
+- **Free text that may name another site.** Procedure titles and steps are
+  readable by every authenticated token, and a constraint's name and
+  description by every token that can read one of its members. Either may name
+  another site, its equipment or its people. No role restricts them and nothing
+  redacts them.
 - **Evidence declaration metadata.** When identical bytes are uploaded on two
   sites, the stored declaration is the one from the first upload. See
   [Evidence](13-evidence.md).

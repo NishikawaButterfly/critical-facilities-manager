@@ -34,6 +34,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   failures of the proxy's clients lock the proxy's own address as well, so
   requests from the proxy's host that carry no header are refused with them.
   (#47)
+- A constraint is readable only to whoever can read at least one of the assets
+  it binds. Until now every token read the name and description of all of them,
+  those of other sites included. The rest now answer like a constraint that does
+  not exist, by id and in lists, filters and totals. Installation-wide readers
+  see no change. (#64)
 - On SQLite, an insert can no longer take the place of an append-only row.
   `INSERT OR REPLACE` deletes the stored row it collides with, and that
   deletion did not fire the delete trigger. It does now on the application's

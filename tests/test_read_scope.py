@@ -5,8 +5,9 @@ follow the grants the way writes already do: a listing shows only the sites
 the caller holds, its ``total`` counts only those rows, and a direct fetch of
 an object on another site answers with the same 404 a missing object gets, so
 an id that exists out of scope cannot be told apart from one that never
-existed. Objects that belong to no single site — procedures and constraints —
-stay readable, because the site-scoped workflows refer to them.
+existed. Two kinds of object belong to no single site. Procedures stay
+readable to every token, because the work refers to them; a constraint is
+readable to whoever can read one of the assets it binds.
 
 A refusal is bound by the same line as a read: a rejection must not reveal
 identifiers or free text from a record the same caller could not have fetched
@@ -20,6 +21,9 @@ from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient, Response
+
+from cfm.authz import READ_SCOPES
+from cfm.database import Base
 
 from .conftest import (
     ACTOR,
@@ -466,9 +470,9 @@ async def test_installation_scoped_objects_stay_readable(client: AsyncClient) ->
     versions = await client.get(f"/api/v1/procedures/{procedure['id']}/versions", headers=eng_a)
     assert versions.status_code == 200, versions.text
 
-    # A constraint may span sites, so it belongs to none of them and stays
-    # readable — but its membership is site-owned and shows only what the
-    # reader's grants cover.
+    # A constraint may span sites, and one readable member is enough to read
+    # it — but its membership is site-owned and shows only what the reader's
+    # grants cover.
     constraints = await client.get("/api/v1/constraints", headers=eng_a)
     assert [item["id"] for item in constraints.json()["items"]] == [constraint["id"]]
     assert constraints.json()["items"][0]["asset_ids"] == [asset_a["id"]]
@@ -489,6 +493,63 @@ async def test_installation_scoped_objects_stay_readable(client: AsyncClient) ->
     # An installation-wide reader sees the whole membership.
     whole = await client.get(f"/api/v1/constraints/{constraint['id']}", headers=ADMIN)
     assert sorted(whole.json()["asset_ids"]) == sorted([asset_a["id"], asset_b["id"]])
+
+
+async def test_a_constraint_binding_nothing_readable_looks_missing(client: AsyncClient) -> None:
+    """Its name and description are free text about another site's equipment."""
+    site_a = await create_hierarchy(client, "A")
+    site_b = await create_hierarchy(client, "B")
+    asset_a = await create_asset(client, site_a["room"]["id"], tag="UPS-A-01")
+    pair_b = [
+        (await create_asset(client, site_b["room"]["id"], tag=f"UPS-B-{index}"))["id"]
+        for index in range(2)
+    ]
+    shared = await create_constraint(client, [asset_a["id"], pair_b[0]], name="Shared feed")
+    hidden = await create_constraint(client, pair_b, name="Redundant pair on B")
+    retired = await client.post(f"/api/v1/constraints/{hidden['id']}/retire", headers=ACTOR)
+    assert retired.status_code == 200, retired.text
+    _, eng_a = await create_scoped_user(client, "pair-reader", site_ids=[site_a["site"]["id"]])
+    no_grants = await user_without_grants(client, "pair-reader-nowhere")
+
+    for headers, readable in ((eng_a, [shared["id"]]), (no_grants, [])):
+        for params in ({}, {"kind": "mutual_exclusive_maintenance"}, {"status": "active"}):
+            listed = (
+                await client.get("/api/v1/constraints", params=params, headers=headers)
+            ).json()
+            assert [item["id"] for item in listed["items"]] == readable, params
+            assert listed["total"] == len(readable), params
+        filtered = await client.get(
+            "/api/v1/constraints", params={"status": "retired"}, headers=headers
+        )
+        assert filtered.json()["items"] == []
+        assert filtered.json()["total"] == 0
+
+        unknown = str(uuid4())
+        fetched = await client.get(f"/api/v1/constraints/{hidden['id']}", headers=headers)
+        missing = await client.get(f"/api/v1/constraints/{unknown}", headers=headers)
+        assert fetched.status_code == missing.status_code == 404
+        assert fetched.headers["content-type"] == missing.headers["content-type"]
+        assert without_identifier(fetched.json(), hidden["id"]) == without_identifier(
+            missing.json(), unknown
+        )
+
+    # An installation-wide reader still sees both, members included.
+    whole = (await client.get("/api/v1/constraints", headers=ADMIN)).json()
+    assert [item["id"] for item in whole["items"]] == [shared["id"], hidden["id"]]
+    assert whole["total"] == 2
+    assert sorted(whole["items"][1]["asset_ids"]) == sorted(pair_b)
+
+
+def test_every_table_has_a_declared_read_boundary() -> None:
+    """A new table has to say who reads it before it can be merged."""
+    installation_wide = {"procedures"}
+    administration = {"users", "api_tokens", "site_grants"}
+    # Read only through the test it belongs to.
+    inside_another_record = {"commissioning_evidence"}
+    scoped = {model.__tablename__ for model in READ_SCOPES}
+    declared = [scoped, installation_wide, administration, inside_another_record]
+    assert set().union(*declared) == set(Base.metadata.tables)
+    assert sum(len(tables) for tables in declared) == len(Base.metadata.tables)
 
 
 async def test_only_a_write_attempt_still_distinguishes_an_out_of_scope_id(
@@ -586,9 +647,9 @@ async def test_a_redacted_refusal_is_still_actionable(client: AsyncClient) -> No
 
     detail = (await start_refused(client, conflict, eng_a)).json()["detail"]
 
-    # The constraint is installation-scoped, so naming it gives away nothing
-    # a read withholds — and it is the one thing that makes the refusal
-    # answerable rather than merely final.
+    # The constraint binds the asset of the caller's own order, so naming it
+    # gives away nothing a read withholds, and it is the one thing that makes
+    # the refusal answerable rather than merely final.
     constraint = conflict["constraint"]
     assert constraint["name"] in detail
     assert constraint["id"] in detail

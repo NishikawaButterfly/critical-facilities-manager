@@ -68,13 +68,13 @@ no separate error code for this case; having one would itself tell you which
 side of the boundary the blocking work is on.
 
 The constraint is still named in full, and it is what you can act on: you may
-read it whatever your grants, so you can see exactly which rule stopped you and
-why. What it will not give you is the other side. Its `asset_ids` stays
-filtered to the members your grants cover, so reading the constraint does not
-tell you which site the blocking work is on, which asset it runs against, or
-who holds a grant there. Resolving that needs somebody who can see the whole
-installation: an administrator can read the grant configuration and coordinate
-with the other side. See
+read it, because it binds the asset of your own order, so you can see exactly
+which rule stopped you and why. What it will not give you is the other side. Its
+`asset_ids` stays filtered to the members your grants cover, so reading the
+constraint does not tell you which site the blocking work is on, which asset it
+runs against, or who holds a grant there. Resolving that needs somebody who can
+see the whole installation: an administrator can read the grant configuration
+and coordinate with the other side. See
 [Site grants](03-roles-and-permissions.md#site-grants-where-your-authority-applies).
 
 ### The limits of the check
@@ -136,16 +136,18 @@ The refusals:
 
 **Permission:** an **installation-wide** grant, always. A constraint may span
 sites, so it belongs to none of them. A site-scoped engineer cannot create or
-retire constraints — but reads every one of them, because a constraint is what
-refuses their work and they have to be able to look it up. The membership is
-the part that is site-owned: `asset_ids` lists only the members on sites your
-grants cover, and filtering the list by an asset you cannot read matches
-nothing. So each side sees its own members — but only the *membership* is
-filtered. The `name` and `description` are free text every authenticated token
-reads in full, and whoever wrote them may have named the other site in them
-(see [Known limitations](19-known-limitations.md)). A refusal from this
-constraint follows the membership rule rather than the free-text one: it names
-the conflicting order only to a caller who could have read it.
+retire constraints, but reads each one that binds an asset on their sites,
+because it can refuse their work and they have to be able to look it up. One
+that binds nothing they can read answers `404`, as if it did not exist.
+
+Of a constraint you can read, the membership is site-owned: `asset_ids` lists
+only the members on sites your grants cover, and filtering the list by an asset
+you cannot read matches nothing. So each side sees its own members — but only
+the *membership* is filtered. You read the `name` and `description` in full, and
+whoever wrote them may have named the other site in them (see
+[Known limitations](19-known-limitations.md)). A refusal from this constraint
+follows the membership rule rather than the free-text one: it names the
+conflicting order only to a caller who could have read it.
 
 **Members cannot be added or removed afterwards.** A constraint is created and
 retired, never edited — not its name, not its description, not its membership.
@@ -183,6 +185,9 @@ $ curl -H "Authorization: Bearer $TOKEN" "$API/constraints?asset_id=4cd1ad3e-…
 | `asset_id` | Every constraint this asset is a member of |
 | `kind` | `mutual_exclusive_maintenance` or `advisory` |
 | `status` | `active` or `retired` |
+
+The list and its `total` hold the constraints that bind at least one asset you
+can read.
 
 **The `asset_id` filter is the query to know.** Before planning work on
 anything redundant, ask what constrains it:
