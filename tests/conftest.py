@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import os
+import socket
+import threading
+import time
 from collections.abc import AsyncIterator, Iterator
-from contextlib import ExitStack, asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 from uuid import uuid4
 
 import pytest
+import uvicorn
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
@@ -18,6 +22,9 @@ from cfm.config import Settings
 from cfm.main import create_app
 from cfm.models import ApiToken, SiteGrant, User
 from cfm.services.tokens import hash_token
+
+STARTUP_TIMEOUT = 30.0
+"""Seconds to wait for a test server to come up, and to go back down."""
 
 TEST_USERS: tuple[tuple[str, str, str], ...] = (
     ("test-admin", "Test Admin", "admin"),
@@ -135,6 +142,38 @@ async def build_app(database_url: str, **settings_overrides: Any) -> AsyncIterat
                     session.add(SiteGrant(user_id=user.id, site_id=None))
                 session.commit()
             yield application
+
+
+@contextmanager
+def serve(application: FastAPI, **options: Any) -> Iterator[str]:
+    """Serve ``application`` on a loopback port for the life of the block.
+
+    ``options`` are uvicorn's own, as its command line names them.
+
+    The listening socket is bound here and handed to uvicorn already bound, so
+    nothing can take the port between choosing it and serving on it. uvicorn
+    runs in a daemon thread; it declines to install signal handlers off the
+    main thread, which is exactly what is wanted here.
+    """
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    port = int(listener.getsockname()[1])
+    server = uvicorn.Server(uvicorn.Config(application, log_level="warning", **options))
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + STARTUP_TIMEOUT
+    while not server.started:
+        if not thread.is_alive():
+            raise RuntimeError("the test server thread died before it started serving")
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"the test server did not start within {STARTUP_TIMEOUT}s")
+        time.sleep(0.02)
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        thread.join(timeout=STARTUP_TIMEOUT)
+        listener.close()
 
 
 @pytest.fixture

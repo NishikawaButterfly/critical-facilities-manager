@@ -35,9 +35,6 @@ from __future__ import annotations
 
 import json
 import os
-import socket
-import threading
-import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -45,13 +42,13 @@ from pathlib import Path
 
 import httpx
 import pytest
-import uvicorn
-from fastapi import FastAPI
 
 from cfm.config import Settings
 from cfm.demo import SEED_ENGINEER, SEED_VIEWER, seed_demo
 from cfm.main import create_app
 from cfm.web import WEB_DIR
+
+from .conftest import serve
 
 REQUIRE_BROWSER = os.environ.get("CFM_REQUIRE_BROWSER") == "1"
 """Set by the one CI job that exists to run this module.
@@ -93,46 +90,13 @@ DRAFT_ORDER = "PDU thermal scan"
 VIEWPORT = {"width": 1280, "height": 900}
 """Wide enough for the board's five columns to sit side by side."""
 
-STARTUP_TIMEOUT = 30.0
-"""Seconds to wait for the test server to come up, and to go back down."""
-
 RENDER_TIMEOUT_MS = 15_000
 """Milliseconds a view gets to paint before the test gives up on it."""
 
 
 # --------------------------------------------------------------------------
-# A real server, on a real port
+# A demo installation, served on a real port
 # --------------------------------------------------------------------------
-
-
-@contextmanager
-def serve(application: FastAPI) -> Iterator[str]:
-    """Serve ``application`` on a loopback port for the life of the block.
-
-    The listening socket is bound here and handed to uvicorn already bound, so
-    nothing can take the port between choosing it and serving on it. uvicorn
-    runs in a daemon thread; it declines to install signal handlers off the
-    main thread, which is exactly what is wanted here.
-    """
-    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    listener.bind(("127.0.0.1", 0))
-    port = int(listener.getsockname()[1])
-    server = uvicorn.Server(uvicorn.Config(application, log_level="warning"))
-    thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
-    thread.start()
-    deadline = time.monotonic() + STARTUP_TIMEOUT
-    while not server.started:
-        if not thread.is_alive():
-            raise RuntimeError("the test server thread died before it started serving")
-        if time.monotonic() > deadline:
-            raise RuntimeError(f"the test server did not start within {STARTUP_TIMEOUT}s")
-        time.sleep(0.02)
-    try:
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        server.should_exit = True
-        thread.join(timeout=STARTUP_TIMEOUT)
-        listener.close()
 
 
 @dataclass(frozen=True)

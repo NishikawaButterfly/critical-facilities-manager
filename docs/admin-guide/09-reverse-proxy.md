@@ -21,10 +21,12 @@ So: terminate TLS at the proxy, redirect plain HTTP to HTTPS there, and bind
 the application itself somewhere the outside cannot reach:
 
 ```
-$ python -m uvicorn cfm.main:app --host 127.0.0.1 --port 8000
+$ python -m uvicorn cfm.main:app --host 127.0.0.1 --port 8000 --http h11
 ```
 
 `--host 127.0.0.1` is not decoration. It is what makes the next section safe.
+`--http h11` is explained [below](#why---http-h11), and
+[What to actually run](#what-to-actually-run) has the whole configuration.
 
 ## What the proxy must do
 
@@ -35,19 +37,7 @@ $ python -m uvicorn cfm.main:app --host 127.0.0.1 --port 8000
 | Not rewrite media types | The application pins them deliberately ([The web interface](08-web-interface.md)) |
 | Not cache `/ui/*` across releases | Old frontend against a new API |
 | Keep the API reachable at the origin root under `CFM_API_PREFIX` | The frontend resolves API URLs against the origin |
-| Append the real client address, without a port, as the last `X-Forwarded-For` entry | The rest of this chapter. The entry counts as it comes, so with a port every connection is a new source, and a client that opens one for each guess never meets the lockout |
-| Not pass request trailers on | uvicorn's httptools parser, the one this installation uses unless told otherwise, adds them to the headers, after the entry the proxy appended, so a client can name its own source. If the proxy passes them on, turn that off there or start uvicorn with `--http h11` |
-
-Request trailers are fields that a client sends after the body of a request
-instead of before it: after a chunked body over HTTP/1.1, after any body over
-HTTP/2. Whether a proxy passes them on depends on the proxy and its version.
-HAProxy does by default, and `option http-drop-request-trailers` stops it (its
-manual). Caddy does since 2.11.8 (its release notes). Traefik does not since
-3.7.13 (its changelog); versions 3.2.0 to 3.7.12 did behind the `buffering`
-middleware or a `retry` with status codes (its advisory CVE-2026-88004). nginx
-does not (its source; its documentation speaks of the trailers of responses
-alone). That is what those sources say: none of these proxies was run for this
-guide.
+| Append the real client address as the last `X-Forwarded-For` entry | The rest of this chapter. It may add the port of the connection, as in `198.51.100.50:49152` or `[2001:db8::7]:443`: the application leaves the port out, so that all of a client's connections count together. An IPv6 address needs its brackets for that |
 
 Read timeouts deserve one thought: an evidence download re-hashes the whole
 object before sending a byte, so a large file has a pause before the first byte,
@@ -192,14 +182,12 @@ default logging a lockout line begins with those words, and an access line with
 Each of these is a better trade than a lockout that anyone can step around by
 editing a header, and the configurations below avoid them for every client that
 reaches the application through the proxy, as long as the proxy does what
-[this chapter asks of it](#what-the-proxy-must-do). One that passes request
-trailers on does not, unless uvicorn runs with `--http h11`: the client's trailer
-comes after the entry the proxy appended, and the client is believed as
-described next. The first two declare the proxy, so the application believes the
-rightmost `X-Forwarded-For` entry of whatever connects to it, and something that
-connects without going through the proxy is believed as the proxy is: it names
-its own source, gets a fresh budget for every value it sends, can lock out any
-address it names, and writes what it likes into the lockout line
+[this chapter asks of it](#what-the-proxy-must-do). The first two declare the
+proxy, so the application believes the rightmost `X-Forwarded-For` entry of
+whatever connects to it, and something that connects without going through the
+proxy is believed as the proxy is: it names its own source, gets a fresh budget
+for every value it sends, can lock out any address it names, and writes what it
+likes into the lockout line
 ([If you trust a proxy you do not have](#if-you-trust-a-proxy-you-do-not-have)).
 In the first, anything already on the host can connect that way; in the second,
 anything on the application's host and anything the firewall lets through. The
@@ -211,7 +199,7 @@ anything and believes no header, so it leaves nothing to name.
 **A proxy on the same host, application bound to loopback** (the common case):
 
 ```
-$ python -m uvicorn cfm.main:app --host 127.0.0.1 --port 8000
+$ python -m uvicorn cfm.main:app --host 127.0.0.1 --port 8000 --http h11
 CFM_TRUSTED_PROXY=true
 ```
 
@@ -220,11 +208,13 @@ loopback-only: the only thing that can connect is something already on the
 host. `CFM_TRUSTED_PROXY=true` is what makes the application agree, and it is
 not optional: leave it at `false` and every client behind that proxy counts
 into the one shared bucket, where any of them can lock out all the others.
+[`--http h11`](#why---http-h11) keeps those clients from naming a source of their
+own.
 
 **A proxy on another host:**
 
 ```
-$ python -m uvicorn cfm.main:app --host 10.0.0.5 --port 8000 --forwarded-allow-ips 10.0.0.4
+$ python -m uvicorn cfm.main:app --host 10.0.0.5 --port 8000 --http h11 --forwarded-allow-ips 10.0.0.4
 CFM_TRUSTED_PROXY=true
 ```
 
@@ -251,6 +241,34 @@ sender, on top of its own address's, and it forges no address, which is the
 trade worth having. It is also the configuration where sending the header or
 leaving it out spends the same budget, as rows three and four above show.
 
+### Why `--http h11`
+
+A client can send header fields after the body of a request as well as before it:
+request trailers. uvicorn can use more than one parser. The one it picks by
+itself in this installation, httptools, adds the trailers to the headers it hands
+over, after the entry that the proxy appended, so a client that sends an
+`X-Forwarded-For` trailer would name its own source. h11 leaves them out.
+
+That matters if the proxy passes request trailers on. HAProxy does by default,
+and `option http-drop-request-trailers` stops it (its manual). Caddy does since
+2.11.8 (its release notes). Traefik does not since 3.7.13 (its changelog), and
+nginx does not (its source). That is what those sources say: none of these
+proxies was run for this guide. With `--http h11` it makes no difference what
+the proxy does.
+
+h11 is written in Python and httptools in C. Measured with one client, the median
+health check took 3.3 ms instead of 2.9, and a listing of the demo's assets took
+about 9 ms with either.
+
+h11 also refuses two requests that httptools accepts, with a `400`: one over
+HTTP/1.1 without a `Host` header, which a proxy's health check may send, and one
+whose header is longer than 16 KiB and does not arrive in one piece. The requests
+of the application itself are far shorter. If the proxy passes on large cookies of
+other services, `--h11-max-incomplete-event-size 65536` makes room for them.
+
+The option can go once the installed uvicorn ignores request trailers. No release
+does yet: its pull request 3219 is still open.
+
 ### If you trust a proxy you do not have
 
 Setting `CFM_TRUSTED_PROXY=true` while clients reach the application directly
@@ -262,7 +280,8 @@ order of seriousness:
    token guessing is then limited only by network speed.
 2. **The lockout log becomes fiction.** `Locked authentication source
    203.0.113.7` names an address the attacker chose. It can be any other text
-   as well: with this setting the entry is counted and logged as it came.
+   as well: with this setting an entry that is not an address is counted and
+   logged as it came.
 3. **A source can be locked out on purpose.** Sending failures with someone
    else's address in the header locks that address for
    `CFM_AUTH_LOCKOUT_SECONDS`.

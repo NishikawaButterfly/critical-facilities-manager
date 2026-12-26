@@ -371,14 +371,57 @@ PEER = ("192.0.2.10", 40000)
             {"203.0.113.9"},
             id="trusted-repeated-headers",
         ),
-        # Some proxies append the client's port as well. The entry counts as
-        # it comes, so each connection is a source of its own.
+        # Some proxies append the port of the connection as well.
         pytest.param(
-            [(FORWARDED, b"203.0.113.7:4711")],
+            [(FORWARDED, b"198.51.100.1, 203.0.113.7:4711")],
             PEER,
             True,
-            {"203.0.113.7:4711"},
-            id="trusted-entry-as-it-comes",
+            {"203.0.113.7"},
+            id="trusted-entry-with-a-port",
+        ),
+        pytest.param(
+            [(FORWARDED, b"[2001:db8::7]:443")],
+            PEER,
+            True,
+            {"2001:db8::7"},
+            id="trusted-ipv6-entry-with-a-port",
+        ),
+        pytest.param(
+            [(FORWARDED, b"198.51.100.1, [2001:db8::7]")],
+            PEER,
+            True,
+            {"2001:db8::7"},
+            id="trusted-ipv6-entry-in-brackets",
+        ),
+        pytest.param(
+            [(FORWARDED, b"[fe80::7%12]:40001")],
+            PEER,
+            True,
+            {"fe80::7%12"},
+            id="trusted-ipv6-entry-with-a-zone-and-a-port",
+        ),
+        # The colons are the address's own: only brackets set a port apart.
+        pytest.param(
+            [(FORWARDED, b"2001:db8::7:443")],
+            PEER,
+            True,
+            {"2001:db8::7:443"},
+            id="trusted-ipv6-entry-that-ends-like-a-port",
+        ),
+        # What is not an address counts as it comes, with a port or without.
+        pytest.param(
+            [(FORWARDED, b"client-7:4711")],
+            PEER,
+            True,
+            {"client-7:4711"},
+            id="trusted-entry-that-is-no-address",
+        ),
+        pytest.param(
+            [(FORWARDED, b"203.0.113.7:https")],
+            PEER,
+            True,
+            {"203.0.113.7:https"},
+            id="trusted-entry-with-no-number-for-a-port",
         ),
         # The rightmost entry is the one source, whatever uvicorn reports.
         pytest.param(

@@ -35,6 +35,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import math
+import re
 import threading
 import time
 from collections.abc import Callable, Iterable
@@ -57,6 +58,12 @@ UNTRUSTED_FORWARDED_SOURCE = "untrusted-forwarded"
 # an IPv4 one.
 MAX_ADDRESS_LENGTH = 45
 
+# An address in brackets, with or without a port, or an IPv4 address and a
+# port. Some proxies append [2001:db8::7], [2001:db8::7]:443 or
+# 203.0.113.7:4711. An IPv6 address has colons of its own, so only the
+# brackets set its port apart.
+BRACKETS_OR_PORT = re.compile(r"\[([^\]]*)\](?::[0-9]+)?|([^:]*):[0-9]+")
+
 DEFAULT_SWEEP_THRESHOLD = 1024
 
 
@@ -76,15 +83,27 @@ def _is_address(host: str | None) -> bool:
     return True
 
 
+def _address_alone(entry: str) -> str:
+    """The address in an entry that adds brackets or a port, or else the entry.
+
+    The port belongs to one connection. Counted with it, a client would get a
+    fresh failure budget for every connection it opens. A zone, the part after
+    a ``%``, belongs to the address and stays.
+    """
+    match = BRACKETS_OR_PORT.fullmatch(entry)
+    address = (match[1] or match[2] or "") if match else ""
+    return address if _is_address(address.partition("%")[0]) else entry
+
+
 def client_sources(request: Request, *, trusted_proxy: bool) -> frozenset[str]:
     """Every network source an authentication attempt is counted against.
 
     With ``trusted_proxy``, the operator states that a reverse proxy they
     control sits directly in front of the application and appends the real
     client address as the final ``X-Forwarded-For`` entry (what nginx,
-    traefik, and caddy do). That final entry, as it comes, is the one
-    source; earlier entries arrived from the outside and remain
-    attacker-controlled.
+    traefik, and caddy do). That final entry, without the brackets and the
+    port that some proxies add to it, is the one source; earlier entries
+    arrived from the outside and remain attacker-controlled.
 
     Without it, the header is worth nothing, and as far as this function
     can tell neither is the address the request reports: uvicorn enables
@@ -125,7 +144,7 @@ def client_sources(request: Request, *, trusted_proxy: bool) -> frozenset[str]:
         return frozenset((reported,))
     forwarded = ",".join(entries).strip()
     if trusted_proxy and forwarded:
-        return frozenset((forwarded.rsplit(",", 1)[-1].strip(),))
+        return frozenset((_address_alone(forwarded.rsplit(",", 1)[-1].strip()),))
     address = reported if _is_address(reported) else UNKNOWN_SOURCE
     # A blank header says nothing and counts as none, unless the blank is
     # what took the address's place.

@@ -122,7 +122,8 @@ vouches for, one shared source besides. Three rules follow from that:
   something upstream substituted one. uvicorn 0.30 can put the blank itself in the
   address's place, and such a request counts like one with a value.
 - **With `CFM_TRUSTED_PROXY=true`, a request carrying that header with a value**
-  counts against the header's rightmost entry, as it comes.
+  counts against the header's rightmost entry, without the port that some proxies
+  add to it.
 - **With `CFM_TRUSTED_PROXY=false`, a request carrying that header with a value**
   counts against two sources: a single shared one named `untrusted-forwarded`,
   whatever address the header claims, and the address the application was
@@ -198,7 +199,8 @@ and a failed one about 7.3 µs more. Two more runs gave the same figures to with
 0.2 µs. These figures are for an IPv4 address. An IPv6 one takes longer to check:
 about twice as long for `2001:db8::7`, and up to about five and a half times as
 long for the longest form an address has. A request without the header is not
-checked, and neither is the entry that counts with `CFM_TRUSTED_PROXY=true`.
+checked. With `CFM_TRUSTED_PROXY=true`, the entry that counts is checked only if
+it has a port or brackets.
 
 The failed authentication itself — the token hashed and looked up, the refusal
 written — took a median of 3.1 to 3.3 ms over the three runs. The median with
