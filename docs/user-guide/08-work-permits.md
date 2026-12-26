@@ -58,8 +58,9 @@ $ curl -X POST … /close
 The only way to clear an unwanted request is to **issue it and then revoke it**
 — which puts a real authorization on the record for the moment in between, and
 names a second person as its issuer. That is the practical route today; the
-audit trail will show both steps seconds apart. See
-[Known limitations](19-known-limitations.md).
+audit trail will show both steps seconds apart. Once the order is done or
+cancelled, or the procedure is retired, that route is closed too, and the request
+stays `requested`. See [Known limitations](19-known-limitations.md).
 
 ## Requesting a permit
 
@@ -125,6 +126,29 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA_TOKEN" $API/work-permits/{id}/is
 {"status":409,"error_code":"work_permit.issuer_must_differ",
  "detail":"A work permit must be issued by someone other than its requester ('priya-eng')."}
 ```
+
+**The order must still be `scheduled` or `in_progress`.** It was when the permit
+was requested, and it may have been completed or cancelled since:
+
+```
+{"status":409,"error_code":"work_permit.order_no_longer_active",
+ "detail":"A work permit can only be issued while its maintenance order is scheduled or in_progress; order 1f797ffe-… no longer is."}
+```
+
+**A named procedure must still be approved:**
+
+```
+{"status":409,"error_code":"work_permit.procedure_no_longer_approved",
+ "detail":"A work permit can only be issued while its procedure is approved; procedure 4fc8c519-… no longer is."}
+```
+
+If the work is still to be done, request a new permit that names a current
+version. A permit that was already issued when its procedure is retired stays as
+it is: it can be closed or revoked, and it blocks completion until then. If the
+work should not go on under that procedure, revoke it.
+
+Both conditions hold at the moment of issue, even if somebody completes the
+order, cancels it or retires the procedure at the same time.
 
 Any engineer or admin with authority over the site may issue — there is no
 separate "authorized person" register, no competency record, and no way to
@@ -208,10 +232,10 @@ $ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?status=issued"
 | `order_id` | Permits for one order |
 | `status` | `requested`, `issued`, `closed`, `revoked` |
 
-`?status=requested` is the queue of permits waiting for someone to issue them,
-and `?status=issued` is the list of currently live authorizations across the
-whole installation. Those two queries are the closest thing to a permit board
-the product has.
+`?status=requested` is the queue of permits waiting for someone to issue them.
+It also holds those that can no longer be issued. `?status=issued` is the list
+of currently live authorizations across the whole installation. Those two
+queries are the closest thing to a permit board the product has.
 
 There is no filter by asset, by site, by requester, or by issuer.
 

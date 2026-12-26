@@ -11,6 +11,7 @@ from ..audit import record_audit
 from ..domain import PROCEDURE_TRANSITIONS, ProcedureKind, ProcedureStatus
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Procedure
+from .locks import lock_row
 
 ENTITY_TYPE = "procedure"
 
@@ -163,6 +164,8 @@ def approve_procedure(session: Session, actor: str, procedure: Procedure) -> Pro
 
 
 def retire_procedure(session: Session, actor: str, procedure: Procedure) -> Procedure:
+    """Withdraw a procedure. The lock waits for permits that are being issued under it."""
+    lock_row(session, Procedure, procedure.id, exclusive=True)
     current = _check_transition(procedure, ProcedureStatus.RETIRED)
     procedure.status = ProcedureStatus.RETIRED.value
     record_audit(

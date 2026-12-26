@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import text
+
+from cfm.models import MaintenanceOrder
 
 from .conftest import (
     ACTOR,
@@ -265,6 +271,85 @@ async def test_requested_permit_does_not_block_completion(client: AsyncClient) -
         headers=ACTOR,
     )
     assert completed.status_code == 200
+
+
+async def _refused_issue(client: AsyncClient, permit: dict[str, Any]) -> dict[str, Any]:
+    """Try to issue a permit that must stay as it is, and return the problem."""
+    url = f"/api/v1/work-permits/{permit['id']}"
+    trail = f"/api/v1/audit-entries?entity_id={permit['id']}"
+    entries = (await client.get(trail)).json()["total"]
+    response = await client.post(f"{url}/issue", headers=APPROVER)
+    assert response.status_code == 409, response.text
+    assert (await client.get(url)).json() == permit
+    assert (await client.get(trail)).json()["total"] == entries
+    problem: dict[str, Any] = response.json()
+    return problem
+
+
+@pytest.mark.parametrize("ends", ["complete", "cancel"])
+async def test_a_permit_is_not_issued_once_its_order_is_over(
+    client: AsyncClient, ends: str
+) -> None:
+    order = await _order(client, "schedule", "start")
+    permit = await create_permit(client, order["id"])
+    body = {"completion_notes": "Done."} if ends == "complete" else None
+    ended = await client.post(f"/api/v1/maintenance-orders/{order['id']}/{ends}", json=body)
+    assert ended.status_code == 200, ended.text
+    problem = await _refused_issue(client, permit)
+    assert problem["error_code"] == "work_permit.order_no_longer_active"
+    assert order["id"] in problem["detail"]
+
+
+@pytest.mark.parametrize("steps", [["schedule"], ["schedule", "start"]])
+async def test_a_permit_is_issued_while_its_order_is_active(
+    client: AsyncClient, steps: list[str]
+) -> None:
+    order = await _order(client, *steps)
+    permit = await create_permit(client, order["id"])
+    issued = await client.post(f"/api/v1/work-permits/{permit['id']}/issue", headers=APPROVER)
+    assert issued.status_code == 200, issued.text
+
+
+async def test_a_permit_is_not_issued_under_a_retired_procedure(client: AsyncClient) -> None:
+    order = await _order(client, "schedule")
+    procedure = await create_approved_procedure(client)
+    permit = await create_permit(client, order["id"], procedure_id=procedure["id"])
+    retired = await client.post(f"/api/v1/procedures/{procedure['id']}/retire", headers=ACTOR)
+    assert retired.status_code == 200, retired.text
+    problem = await _refused_issue(client, permit)
+    assert problem["error_code"] == "work_permit.procedure_no_longer_approved"
+    assert procedure["id"] in problem["detail"]
+
+
+async def test_retiring_a_procedure_leaves_an_issued_permit_as_it_is(client: AsyncClient) -> None:
+    order = await _order(client, "schedule")
+    procedure = await create_approved_procedure(client)
+    permit = await create_permit(client, order["id"], procedure_id=procedure["id"])
+    url = f"/api/v1/work-permits/{permit['id']}"
+    issued = (await client.post(f"{url}/issue", headers=APPROVER)).json()
+    await client.post(f"/api/v1/procedures/{procedure['id']}/retire", headers=ACTOR)
+    assert (await client.get(url)).json() == issued
+    closed = await client.post(f"{url}/close", json={"completion_note": "Done."}, headers=ACTOR)
+    assert closed.status_code == 200, closed.text
+
+
+async def test_the_upgrade_chapter_finds_permits_issued_on_an_order_that_is_over(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    """The query runs as it is printed. The state can no longer be reached, so it is written."""
+    order = await _order(client, "schedule")
+    issued = await create_permit(client, order["id"])
+    await create_permit(client, order["id"])
+    chapter = Path(__file__).parents[1] / "docs" / "admin-guide" / "13-upgrades.md"
+    queries = re.findall(r"```sql\n(.*?)```", chapter.read_text(encoding="utf-8"), re.DOTALL)
+    (query,) = [query for query in queries if "FROM work_permits" in query]
+    await client.post(f"/api/v1/work-permits/{issued['id']}/issue", headers=APPROVER)
+    with app.state.session_factory() as session:
+        for status, found in (("in_progress", []), ("done", [issued]), ("cancelled", [issued])):
+            session.get_one(MaintenanceOrder, order["id"]).status = status
+            session.flush()
+            rows = session.execute(text(query)).mappings().all()
+            assert [row["permit_id"] for row in rows] == [permit["id"] for permit in found]
 
 
 async def test_list_permits_with_filters(client: AsyncClient) -> None:

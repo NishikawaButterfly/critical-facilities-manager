@@ -51,6 +51,11 @@ Attempting an illegal move names what is allowed instead:
  "detail":"Maintenance order status cannot change from 'done' to 'scheduled'; allowed: none."}
 ```
 
+Two requests for the same order at the same moment are handled one after the
+other. The second is judged on what the first left. If that rules it out, it is
+refused as above and the audit trail gets no entry for it. An
+[edit](#editing-an-order) is handled the same way.
+
 ## The four transitions
 
 Each is a separate operation with its own address. There is no "set status"
@@ -82,7 +87,8 @@ asset already has an order in progress, the start is refused:
 ```
 
 The message names the constraint, the conflicting order, its title, and the
-asset — everything you need to go and ask whether that work can wait.
+asset — everything you need to go and ask whether that work can wait. Two starts
+at the same moment [cannot both pass](09-operational-constraints.md#two-starts-at-the-same-moment).
 
 **Unless you could not have read that order.** When the blocking work sits on a
 site your grants do not cover, the same 409 with the same `error_code` names
@@ -129,7 +135,8 @@ actually enforced:
 ```
 
 Close the permit (with its own completion note) or revoke it, then complete the
-order. Permits at `requested` do not block — only `issued` ones do.
+order. Permits at `requested` do not block — only `issued` ones do. Once the
+order is done or cancelled, they can no longer be issued.
 
 ### Cancel (from `draft`, `scheduled`, or `in_progress`)
 

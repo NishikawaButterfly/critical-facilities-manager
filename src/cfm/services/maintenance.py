@@ -19,6 +19,7 @@ from ..domain import (
 )
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Asset, Constraint, ConstraintMember, MaintenanceOrder, WorkPermit
+from .locks import lock_row, lock_rows
 
 ENTITY_TYPE = "maintenance_order"
 
@@ -100,6 +101,7 @@ def update_order(
     order: MaintenanceOrder,
     updates: dict[str, Any],
 ) -> MaintenanceOrder:
+    lock_row(session, MaintenanceOrder, order.id, exclusive=True)
     if MaintenanceOrderStatus(order.status) not in EDITABLE_STATUSES:
         raise ConflictError(
             f"A maintenance order can only be edited while draft or scheduled; "
@@ -174,7 +176,21 @@ def _check_mutual_exclusion(
     Which order blocks which is decided above this line and does not depend
     on ``readable`` at all: the caller is refused exactly when they were
     refused before, and only the wording of the refusal changes.
+
+    The constraints are locked before the orders are read. Two starts on two
+    members have no order in common, so they meet here: the second waits, and
+    then finds the order that the first started.
     """
+    binding = select(ConstraintMember.constraint_id).where(
+        ConstraintMember.asset_id == order.asset_id
+    )
+    lock_rows(
+        session,
+        Constraint,
+        Constraint.kind == ConstraintKind.MUTUAL_EXCLUSIVE_MAINTENANCE.value,
+        Constraint.status == ConstraintStatus.ACTIVE.value,
+        Constraint.id.in_(binding),
+    )
     sibling = aliased(ConstraintMember)
     row = session.execute(
         select(Constraint, MaintenanceOrder)
@@ -228,7 +244,15 @@ def transition_order(
     only to decide how much of a blocking order it may describe; it is
     required rather than defaulted so no future caller can forget it and
     quietly widen what a refusal discloses.
+
+    Everything is decided on the order as it is once it is locked, not as the
+    request first read it.
     """
+    if to_status is MaintenanceOrderStatus.IN_PROGRESS:
+        # A new constraint on the asset waits for this start. Otherwise this
+        # start would miss the constraint, and one on another member this order.
+        lock_row(session, Asset, order.asset_id, exclusive=False)
+    lock_row(session, MaintenanceOrder, order.id, exclusive=True)
     current = MaintenanceOrderStatus(order.status)
     allowed = ORDER_TRANSITIONS[current]
     if to_status not in allowed:

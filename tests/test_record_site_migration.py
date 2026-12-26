@@ -469,7 +469,8 @@ def test_the_statements_of_the_upgrade_chapter_work(legacy: Legacy) -> None:
     legacy.upgrade()
 
     chapter = UPGRADE_CHAPTER.read_text(encoding="utf-8").replace("<id of the site>", "north")
-    blocks = chapter.replace("<id of the order>", "quiet").split("```sql\n")[1:]
+    section = chapter.split("\n## Upgrading to 0.3.1\n")[1].split("\n## ")[0]
+    blocks = section.replace("<id of the order>", "quiet").split("```sql\n")[1:]
     counts, flagged, declared, corrected = [
         statement
         for block in blocks

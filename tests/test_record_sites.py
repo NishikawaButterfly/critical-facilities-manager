@@ -338,9 +338,9 @@ async def test_a_permit_holds_the_asset_of_its_order(client: AsyncClient) -> Non
     assert "(work permits: 1)" in refused.json()["detail"], refused.text
     await _post(client, f"work-permits/{first['id']}/revoke", APPROVER)
     await _move(client, asset["id"], there["room"]["id"])
-    # Its site can still issue it (#57). That holds nothing on another site.
-    await _post(client, f"work-permits/{second['id']}/issue", APPROVER)
-    await _move(client, asset["id"], site["room"]["id"])
+    # Nor can its site still issue it.
+    late = await client.post(f"/api/v1/work-permits/{second['id']}/issue", headers=APPROVER)
+    assert late.status_code == 409, late.text
 
 
 @pytest.mark.anyio

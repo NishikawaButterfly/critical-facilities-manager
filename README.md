@@ -104,7 +104,9 @@ describes what the platform is and how it is built.
   retired procedures are rejected). Workflow:
   `requested → issued → closed | revoked`. The issuer must differ from the
   requester, closing requires a completion note, and a maintenance order
-  cannot be completed while one of its permits is still issued.
+  cannot be completed while one of its permits is still issued. A permit is
+  issued only while its order is scheduled or in progress and its procedure,
+  if it names one, is still approved.
 - **Incidents** — an unplanned event on an asset with a severity
   (`low | medium | high | critical`) and workflow
   `open → investigating → resolved | dismissed`; resolution notes are
@@ -285,6 +287,9 @@ full suite against a real PostgreSQL server (set `CFM_TEST_DATABASE_URL`
 to a PostgreSQL URL to do the same locally), and loads the web pages in a
 headless browser (see [Web interface](#web-interface)); day-to-day local
 runs stay on SQLite for speed.
+
+Code that checks one thing and writes another takes its locks in the order
+given in [Locks](docs/architecture/locks.md).
 
 ## Operating an installation
 
