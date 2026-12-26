@@ -136,7 +136,7 @@ def delete_site_grant_endpoint(
 ) -> None:
     user = get_user(session, user_id)
     grant = get_grant(session, user, grant_id)
-    delete_site_grant(session, actor, grant)
+    delete_site_grant(session, actor, user, grant)
 
 
 @router.post("/{user_id}/tokens", response_model=ApiTokenCreatedResponse, status_code=201)

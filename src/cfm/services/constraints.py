@@ -157,6 +157,9 @@ def create_constraint(
 
 
 def retire_constraint(session: Session, actor: str, constraint: Constraint) -> Constraint:
+    member_ids = [member.asset_id for member in constraint.members]
+    assets = _member_assets(session, member_ids, exclusive=False)
+    lock_row(session, Constraint, constraint.id, exclusive=True)
     current = ConstraintStatus(constraint.status)
     allowed = CONSTRAINT_TRANSITIONS[current]
     if ConstraintStatus.RETIRED not in allowed:
@@ -166,8 +169,6 @@ def retire_constraint(session: Session, actor: str, constraint: Constraint) -> C
             f"allowed: {allowed_names}.",
             error_code="constraint.invalid_transition",
         )
-    member_ids = [member.asset_id for member in constraint.members]
-    assets = _member_assets(session, member_ids, exclusive=False)
     constraint.status = ConstraintStatus.RETIRED.value
     record_audit(
         session,

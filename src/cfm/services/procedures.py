@@ -104,6 +104,7 @@ def update_procedure(
     procedure: Procedure,
     updates: dict[str, Any],
 ) -> Procedure:
+    lock_row(session, Procedure, procedure.id, exclusive=True)
     if ProcedureStatus(procedure.status) is not ProcedureStatus.DRAFT:
         raise ConflictError(
             f"A procedure can only be edited while draft; this one is {procedure.status!r}. "
@@ -140,6 +141,7 @@ def update_procedure(
 
 
 def approve_procedure(session: Session, actor: str, procedure: Procedure) -> Procedure:
+    lock_row(session, Procedure, procedure.id, exclusive=True)
     current = _check_transition(procedure, ProcedureStatus.APPROVED)
     if actor == procedure.last_edited_by:
         raise ConflictError(
@@ -183,6 +185,7 @@ def retire_procedure(session: Session, actor: str, procedure: Procedure) -> Proc
 
 
 def create_new_version(session: Session, actor: str, procedure: Procedure) -> Procedure:
+    lock_row(session, Procedure, procedure.id, exclusive=True)
     if ProcedureStatus(procedure.status) is not ProcedureStatus.APPROVED:
         raise ConflictError(
             f"Only an approved procedure can start a new version; this one is "

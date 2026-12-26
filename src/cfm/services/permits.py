@@ -72,7 +72,7 @@ def create_permit(
             error_code="work_permit.order_not_active",
         )
     if procedure_id is not None:
-        procedure = session.get(Procedure, procedure_id)
+        procedure = lock_row(session, Procedure, procedure_id, exclusive=False)
         if procedure is None:
             raise RuleViolationError(
                 f"Procedure {procedure_id} was not found.",
@@ -110,28 +110,29 @@ def create_permit(
     return permit
 
 
-def _check_still_in_force(session: Session, permit: WorkPermit) -> None:
-    """Refuse to issue a permit whose order is over or whose procedure is withdrawn.
+def _no_longer_in_force(session: Session, permit: WorkPermit) -> ConflictError | None:
+    """Why the permit cannot be issued: its order is over or its procedure is withdrawn.
 
     Both held when the permit was requested. The locks keep them as they are
     until the permit is issued.
     """
     active = MaintenanceOrder.status.in_(status.value for status in PERMITTABLE_ORDER_STATUSES)
     if lock_row(session, MaintenanceOrder, permit.order_id, active, exclusive=False) is None:
-        raise ConflictError(
+        return ConflictError(
             "A work permit can only be issued while its maintenance order is scheduled or "
             f"in_progress; order {permit.order_id} no longer is.",
             error_code="work_permit.order_no_longer_active",
         )
     if permit.procedure_id is None:
-        return
+        return None
     approved = Procedure.status == ProcedureStatus.APPROVED.value
     if lock_row(session, Procedure, permit.procedure_id, approved, exclusive=False) is None:
-        raise ConflictError(
+        return ConflictError(
             "A work permit can only be issued while its procedure is approved; "
             f"procedure {permit.procedure_id} no longer is.",
             error_code="work_permit.procedure_no_longer_approved",
         )
+    return None
 
 
 def transition_permit(
@@ -142,6 +143,10 @@ def transition_permit(
     *,
     note: str | None = None,
 ) -> WorkPermit:
+    issuing = to_status is WorkPermitStatus.ISSUED
+    # The order and the procedure are locked before the permit, and judged after it.
+    not_in_force = _no_longer_in_force(session, permit) if issuing else None
+    lock_row(session, WorkPermit, permit.id, exclusive=True)
     current = WorkPermitStatus(permit.status)
     allowed = PERMIT_TRANSITIONS[current]
     if to_status not in allowed:
@@ -159,14 +164,15 @@ def transition_permit(
         )
     before: dict[str, Any] = {"status": current.value}
     after: dict[str, Any] = {"status": to_status.value}
-    if to_status is WorkPermitStatus.ISSUED:
+    if issuing:
         if actor == permit.requested_by:
             raise ConflictError(
                 f"A work permit must be issued by someone other than its requester "
                 f"({permit.requested_by!r}).",
                 error_code="work_permit.issuer_must_differ",
             )
-        _check_still_in_force(session, permit)
+        if not_in_force is not None:
+            raise not_in_force
         before["issued_by"] = permit.issued_by
         after["issued_by"] = actor
         permit.issued_by = actor

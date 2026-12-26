@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from ..audit import jsonable, record_audit
 from ..errors import AuthenticationError, ConflictError, NotFoundError, RuleViolationError
 from ..models import ApiToken, User
+from .locks import lock_row
 
 ENTITY_TYPE = "api_token"
 
@@ -73,6 +74,7 @@ def create_token(
 
     The secret only exists in the return value; the database keeps its hash.
     """
+    lock_row(session, User, user.id, exclusive=False)
     if not user.is_active:
         raise RuleViolationError(
             f"User {user.username!r} is inactive; inactive users cannot receive tokens.",
@@ -108,6 +110,7 @@ def create_token(
 
 
 def revoke_token(session: Session, actor: str, token: ApiToken) -> ApiToken:
+    lock_row(session, ApiToken, token.id, exclusive=True)
     if token.revoked:
         raise ConflictError(
             f"API token {token.id} is already revoked.",

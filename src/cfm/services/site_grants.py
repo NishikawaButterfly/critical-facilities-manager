@@ -32,13 +32,17 @@ def grant_snapshot(grant: SiteGrant) -> dict[str, Any]:
     }
 
 
+def _not_found(user: User, grant_id: str) -> NotFoundError:
+    return NotFoundError(
+        f"Site grant {grant_id} was not found for user {user.username!r}.",
+        error_code="site_grant.not_found",
+    )
+
+
 def get_grant(session: Session, user: User, grant_id: str) -> SiteGrant:
     grant = session.get(SiteGrant, grant_id)
     if grant is None or grant.user_id != user.id:
-        raise NotFoundError(
-            f"Site grant {grant_id} was not found for user {user.username!r}.",
-            error_code="site_grant.not_found",
-        )
+        raise _not_found(user, grant_id)
     return grant
 
 
@@ -112,6 +116,7 @@ def create_site_grant(
     *,
     site_id: str | None,
 ) -> SiteGrant:
+    lock_row(session, User, user.id, exclusive=True)
     if not user.is_active:
         raise RuleViolationError(
             f"User {user.username!r} is inactive; inactive users cannot receive grants.",
@@ -137,7 +142,9 @@ def create_site_grant(
     return grant
 
 
-def delete_site_grant(session: Session, actor: str, grant: SiteGrant) -> None:
+def delete_site_grant(session: Session, actor: str, user: User, grant: SiteGrant) -> None:
+    if lock_row(session, SiteGrant, grant.id, exclusive=True) is None:
+        raise _not_found(user, grant.id)
     record_audit(
         session,
         actor=actor,

@@ -102,6 +102,7 @@ def transition_incident(
     *,
     notes: str | None = None,
 ) -> Incident:
+    lock_row(session, Incident, incident.id, exclusive=True)
     current = IncidentStatus(incident.status)
     allowed = INCIDENT_TRANSITIONS[current]
     if to_status not in allowed:
@@ -149,9 +150,9 @@ def create_corrective_order(
 ) -> MaintenanceOrder:
     # An open incident keeps its asset from moving, and the order will in turn.
     # The lock holds the asset between the two. The incident may have been
-    # closed, and the asset have left, before this request got it.
+    # closed, and the asset have left, before this request got its locks.
     lock_row(session, Asset, incident.asset_id, exclusive=False)
-    session.refresh(incident)
+    lock_row(session, Incident, incident.id, exclusive=True)
     if IncidentStatus(incident.status) not in ACTIVE_STATUSES:
         raise ConflictError(
             f"A corrective order can only be created while the incident is open or "

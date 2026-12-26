@@ -84,7 +84,7 @@ def create_test(
     planned_date: date,
 ) -> CommissioningTest:
     if procedure_id is not None:
-        procedure = session.get(Procedure, procedure_id)
+        procedure = lock_row(session, Procedure, procedure_id, exclusive=False)
         if procedure is None:
             raise RuleViolationError(
                 f"Procedure {procedure_id} was not found.",
@@ -152,6 +152,7 @@ def add_evidence(
     test: CommissioningTest,
     note: str,
 ) -> CommissioningTest:
+    lock_row(session, CommissioningTest, test.id, exclusive=True)
     if CommissioningTestStatus(test.status) is not CommissioningTestStatus.PENDING:
         raise ConflictError(
             f"Evidence can only be appended while the test is pending; this one is "
@@ -198,6 +199,7 @@ def record_result(
     witness: str,
     evidence_note: str | None = None,
 ) -> CommissioningTest:
+    lock_row(session, CommissioningTest, test.id, exclusive=True)
     current = CommissioningTestStatus(test.status)
     allowed = COMMISSIONING_TRANSITIONS[current]
     if outcome not in allowed:
@@ -261,7 +263,7 @@ def create_punch_item_from_test(
     due_date: date | None,
 ) -> PunchItem:
     asset = lock_row(session, Asset, test.asset_id, exclusive=False)
-    session.refresh(test)
+    lock_row(session, CommissioningTest, test.id, exclusive=True)
     if CommissioningTestStatus(test.status) is not CommissioningTestStatus.FAILED:
         raise ConflictError(
             f"A punch item can only be opened from a failed commissioning test; "

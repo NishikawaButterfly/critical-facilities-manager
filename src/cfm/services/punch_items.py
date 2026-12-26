@@ -18,6 +18,7 @@ from ..domain import (
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Asset, Location, PunchItem
 from .locations import resolve_site_id
+from .locks import lock_row
 
 ENTITY_TYPE = "punch_item"
 
@@ -109,6 +110,7 @@ def transition_punch_item(
     *,
     closing_note: str | None = None,
 ) -> PunchItem:
+    lock_row(session, PunchItem, item.id, exclusive=True)
     current = PunchItemStatus(item.status)
     allowed = PUNCH_ITEM_TRANSITIONS[current]
     if to_status not in allowed:
