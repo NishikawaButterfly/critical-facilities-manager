@@ -12,14 +12,16 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ..audit import record_audit
 from ..domain import UserRole
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import User
+from .locks import lock_rows
 from .site_grants import create_initial_grants
+from .unique_keys import flush_unique
 
 ENTITY_TYPE = "user"
 
@@ -58,6 +60,13 @@ def get_user(session: Session, user_id: str) -> User:
     return user
 
 
+def _username_taken(username: str) -> ConflictError:
+    return ConflictError(
+        f"Username {username!r} is already taken.",
+        error_code="user.username_taken",
+    )
+
+
 def create_user(
     session: Session,
     actor: str,
@@ -78,10 +87,7 @@ def create_user(
     validate_username(username)
     existing = session.scalar(select(User).where(User.username == username))
     if existing is not None:
-        raise ConflictError(
-            f"Username {username!r} is already taken.",
-            error_code="user.username_taken",
-        )
+        raise _username_taken(username)
     user = User(
         username=username,
         display_name=display_name,
@@ -89,7 +95,7 @@ def create_user(
         is_active=True,
     )
     session.add(user)
-    session.flush()
+    flush_unique(session, _username_taken(username))
     site_scopes = create_initial_grants(session, user, site_ids)
     record_audit(
         session,
@@ -106,21 +112,21 @@ def create_user(
 
 
 def deactivate_user(session: Session, actor: str, user: User) -> User:
+    """Deactivate the user, unless nobody would be left who can manage users.
+
+    Two administrators who deactivate each other write two different rows, so
+    each request locks every active administrator before it counts them.
+    """
+    administers = and_(User.role == UserRole.ADMIN.value, User.is_active)
+    locked = lock_rows(session, User, or_(User.id == user.id, administers))
     if not user.is_active:
         raise ConflictError(
             f"User {user.username!r} is already inactive.",
             error_code="user.already_inactive",
         )
     if UserRole(user.role) is UserRole.ADMIN:
-        active_admins = (
-            session.scalar(
-                select(func.count())
-                .select_from(User)
-                .where(User.role == UserRole.ADMIN.value, User.is_active)
-            )
-            or 0
-        )
-        if active_admins <= 1:
+        others = [other for other in locked if other.id != user.id]
+        if not others:
             raise ConflictError(
                 f"User {user.username!r} is the last active admin and cannot be deactivated.",
                 error_code="user.last_active_admin",

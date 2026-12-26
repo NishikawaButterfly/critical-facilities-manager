@@ -37,7 +37,17 @@ class Location(Base):
     """A node in the site → building → floor → room hierarchy."""
 
     __tablename__ = "locations"
-    __table_args__ = (UniqueConstraint("parent_id", "code", name="uq_locations_parent_code"),)
+    __table_args__ = (
+        UniqueConstraint("parent_id", "code", name="uq_locations_parent_code"),
+        # A site has no parent, and nulls are not equal, so sites need one of their own.
+        Index(
+            "uq_locations_site_code",
+            "code",
+            unique=True,
+            sqlite_where=text("parent_id IS NULL"),
+            postgresql_where=text("parent_id IS NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_public_id)
     kind: Mapped[str] = mapped_column(String(16), index=True)

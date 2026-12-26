@@ -38,6 +38,29 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   procedure. One that is refused for that status therefore waits for another
   writer too, as does an edit that changes nothing, and gives up after about
   five seconds. (#55, #56, #57)
+- The other records follow the rule of the orders: a change of status is
+  decided on the row as it stands, under a lock. This holds for assets, permits,
+  incidents, commissioning tests, punch items, procedures, constraints, users
+  and tokens. It also holds for what a status allows: editing or versioning a
+  procedure, naming one in a new permit or test, adding an evidence note, and
+  opening the corrective order of an incident or the punch item of a test. In
+  0.3.1 a pass and a fail of one test could both go through, and so could an
+  edit and an approval of one procedure. Compatibility: the second request now
+  gets the `409` or `422` that it would get if it came later, and leaves no audit
+  entry. On SQLite these requests take the database's write lock before they
+  check, as described above. (#74)
+- Two administrators who deactivate each other at the same moment no longer both
+  succeed. The second gets `409 user.last_active_admin`. (#74)
+- Two requests at the same moment for one asset tag, location code, username or
+  successor of a procedure: the second gets the `409` of the check. It used to
+  get a `500` from the unique key behind the check. The same grant asked for
+  twice is given once, and a grant deleted twice leaves one audit entry. (#74)
+- Two sites cannot share a code. The unique key on the parent and the code did
+  not cover sites, because they have no parent. Migration `0009` adds a unique
+  index for them. If two sites share a code already the migration stops and
+  lists them. [Upgrading from
+  0.3.1](docs/admin-guide/13-upgrades.md#sites-that-share-a-code) says what to do
+  then. (#74)
 
 ## [0.3.1] - 2026-12-26
 

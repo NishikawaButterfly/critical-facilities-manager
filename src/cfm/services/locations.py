@@ -21,6 +21,7 @@ from ..models import (
     WorkPermit,
 )
 from .locks import lock_row
+from .unique_keys import flush_unique
 
 ENTITY_TYPE = "location"
 
@@ -65,6 +66,14 @@ def resolve_site_id(session: Session, location: Location) -> str:
     return current.id
 
 
+def _code_taken(parent_id: str | None, code: str) -> ConflictError:
+    scope = "at the top level" if parent_id is None else "under the same parent"
+    return ConflictError(
+        f"Location code {code!r} already exists {scope}.",
+        error_code="location.duplicate_code",
+    )
+
+
 def _check_code_free(
     session: Session,
     *,
@@ -81,11 +90,7 @@ def _check_code_free(
         conditions.append(Location.id != exclude_id)
     duplicate_count = session.scalar(select(func.count()).select_from(Location).where(*conditions))
     if duplicate_count:
-        scope = "at the top level" if parent_id is None else "under the same parent"
-        raise ConflictError(
-            f"Location code {code!r} already exists {scope}.",
-            error_code="location.duplicate_code",
-        )
+        raise _code_taken(parent_id, code)
 
 
 def check_parent_given(kind: LocationKind, *, given: bool) -> None:
@@ -124,7 +129,7 @@ def create_location(
     _check_code_free(session, parent_id=parent_id, code=code)
     location = Location(kind=kind.value, code=code, name=name, parent_id=parent_id)
     session.add(location)
-    session.flush()
+    flush_unique(session, _code_taken(parent_id, code))
     record_audit(
         session,
         actor=actor,
@@ -166,6 +171,7 @@ def update_location(
         )
     for field_name, new_value in changes_after.items():
         setattr(location, field_name, new_value)
+    flush_unique(session, _code_taken(location.parent_id, location.code))
     record_audit(
         session,
         actor=actor,

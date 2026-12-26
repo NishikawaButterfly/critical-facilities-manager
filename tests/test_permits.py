@@ -216,6 +216,28 @@ async def test_illegal_permit_transitions_rejected(
     assert response.json()["error_code"] == "work_permit.invalid_transition"
 
 
+async def test_a_permit_answers_for_itself_before_its_order(client: AsyncClient) -> None:
+    order = await _order(client, "schedule")
+    revoked, requested = [await create_permit(client, order["id"]) for _ in range(2)]
+    for path in (
+        f"work-permits/{revoked['id']}/issue",
+        f"work-permits/{revoked['id']}/revoke",
+        f"maintenance-orders/{order['id']}/cancel",
+    ):
+        response = await client.post(f"/api/v1/{path}", headers=APPROVER)
+        assert response.status_code == 200, response.text
+
+    answers = [
+        await client.post(f"/api/v1/work-permits/{permit['id']}/issue", headers=headers)
+        for permit, headers in ((revoked, APPROVER), (requested, ACTOR), (requested, APPROVER))
+    ]
+    assert [answer.json()["error_code"] for answer in answers] == [
+        "work_permit.invalid_transition",
+        "work_permit.issuer_must_differ",
+        "work_permit.order_no_longer_active",
+    ]
+
+
 async def test_order_cannot_complete_with_an_issued_permit(client: AsyncClient) -> None:
     order = await _order(client, "schedule")
     permit = await create_permit(client, order["id"])

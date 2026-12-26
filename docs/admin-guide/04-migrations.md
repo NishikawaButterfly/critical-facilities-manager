@@ -8,11 +8,12 @@ database that is not at the newest one.
 
 ## The chain
 
-Eight revisions, linear, no branches:
+Nine revisions, linear, no branches:
 
 ```
 $ alembic history
-0007 -> 0008 (head), A declaration of its own for each evidence attachment.
+0008 -> 0009 (head), One code for each site.
+0007 -> 0008, A declaration of its own for each evidence attachment.
 0006 -> 0007, The site that each audit entry concerns, next to the authority behind it.
 0005 -> 0006, A site of their own for the records of work.
 0004 -> 0005, Refuse, on SQLite, an insert that names the key of an append-only row.
@@ -22,7 +23,7 @@ $ alembic history
 <base> -> 0001, Schema baseline.
 ```
 
-`alembic heads` prints `0008 (head)`. Every command below reads
+`alembic heads` prints `0009 (head)`. Every command below reads
 `CFM_DATABASE_URL` (or `.env`, or the SQLite default) through the same settings
 object the application uses, so `alembic` always targets the database the
 application would serve. There is deliberately no `sqlalchemy.url` in
@@ -43,9 +44,10 @@ INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, Refuse, on SQLit
 INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, A site of their own for the records of work.
 INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, The site that each audit entry concerns, next to the authority behind it.
 INFO  [alembic.runtime.migration] Running upgrade 0007 -> 0008, A declaration of its own for each evidence attachment.
+INFO  [alembic.runtime.migration] Running upgrade 0008 -> 0009, One code for each site.
 
 $ alembic current
-0008 (head)
+0009 (head)
 ```
 
 For SQLite the file is created by this command if it does not exist.
@@ -329,7 +331,7 @@ ERROR:    Application startup failed. Exiting.
 **A database behind head** (this one was stamped `0003`):
 
 ```
-cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0008. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
+cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0009. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
 ```
 
 **A database with tables but no Alembic stamp:**
@@ -360,7 +362,7 @@ rows a schema it does not know about.
 `CFM_DB_AUTO_UPGRADE=true` makes the application run `upgrade head` itself
 during startup. Verified: pointed at a database stamped `0003`, the process
 started and answered `{"status":"ok","version":"0.3.1","database":"ok"}`, with
-the database at `0008` afterwards.
+the database at `0009` afterwards.
 
 Safe when **all** of these hold:
 
@@ -392,9 +394,10 @@ INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, Refuse, on SQLit
 INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, A site of their own for the records of work.
 INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, The site that each audit entry concerns, next to the authority behind it.
 INFO  [alembic.runtime.migration] Running upgrade 0007 -> 0008, A declaration of its own for each evidence attachment.
+INFO  [alembic.runtime.migration] Running upgrade 0008 -> 0009, One code for each site.
 
 $ alembic current
-0008 (head)
+0009 (head)
 $ alembic check
 No new upgrade operations detected.
 ```
@@ -453,6 +456,7 @@ incidents, tests or punch items, no evidence and no audit entry made since
 
 ```
 $ alembic downgrade base
+INFO  [alembic.runtime.migration] Running downgrade 0009 -> 0008, …
 INFO  [alembic.runtime.migration] Running downgrade 0008 -> 0007, …
 INFO  [alembic.runtime.migration] Running downgrade 0007 -> 0006, …
 INFO  [alembic.runtime.migration] Running downgrade 0006 -> 0005, …

@@ -24,7 +24,7 @@ from cfm.authz import SiteAccess
 from cfm.config import Settings
 from cfm.errors import DomainError
 from cfm.main import create_app
-from cfm.models import ApiToken, SiteGrant, User
+from cfm.models import ApiToken, AuditEntry, SiteGrant, User
 from cfm.services.tokens import hash_token
 
 Work = Callable[[Session], object]
@@ -458,6 +458,37 @@ def interleave(engine: Engine, first: Work, stops_before: str, second: Work) -> 
             return [paused.result(), other.result()]
     finally:
         event.remove(engine, "before_cursor_execute", pause)
+
+
+def refusal_of_the_second(engine: Engine, first: Work, stops_before: str, second: Work) -> str:
+    """The error code ``second`` gets when it arrives while ``first`` waits before a statement.
+
+    The first has to go through. The second has to get, word for word, the
+    answer that it gets when it is sent again afterwards.
+    """
+    answers: list[tuple[int, str, str]] = []
+
+    def answered(session: Session) -> object:
+        try:
+            return second(session)
+        except DomainError as error:
+            answers.append((error.status_code, error.error_code, error.detail))
+            raise
+
+    code = interleave(engine, first, stops_before, answered)
+    assert code[0] is None
+    assert code[1] is not None, "both went through"
+    refusal(engine, answered)
+    at_once, afterwards = answers
+    assert at_once == afterwards
+    return code[1]
+
+
+def trail(engine: Engine) -> list[str]:
+    """The entity and the action of each audit entry, oldest first."""
+    with Session(engine) as session:
+        entries = session.scalars(select(AuditEntry).order_by(AuditEntry.id))
+        return [f"{entry.entity_id}: {entry.action}" for entry in entries]
 
 
 def without_identifier(body: dict[str, Any], identifier: str) -> dict[str, Any]:

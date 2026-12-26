@@ -23,7 +23,7 @@ Six tables, protected by database triggers. The last two came with migrations
 
 The API exposes no update or delete path for any of them. Neither does a direct
 database connection, and an insert cannot take a stored row's place either.
-Verified on a database at `0008`, on an ordinary connection:
+Verified on a database at `0009`, on an ordinary connection:
 
 ```
 UPDATE audit_entries SET actor='someone-else'
@@ -99,13 +99,13 @@ of them about tokens. It goes in `src/cfm/migrations/versions/`:
 Write here who decided it, when and why: this file is the record.
 
 Revision ID: retention_0001
-Revises: 0008
+Revises: 0009
 """
 
 from alembic import op
 
 revision = "retention_0001"
-down_revision = "0008"
+down_revision = "0009"
 branch_labels = None
 depends_on = None
 
@@ -128,7 +128,7 @@ def downgrade() -> None:
 
 ```
 $ alembic upgrade head
-INFO  [alembic.runtime.migration] Running upgrade 0008 -> retention_0001, Remove the audit entries about API tokens.
+INFO  [alembic.runtime.migration] Running upgrade 0009 -> retention_0001, Remove the audit entries about API tokens.
 ```
 
 Afterwards there were 65 audit entries and the same 19 triggers, word for word,
@@ -138,7 +138,7 @@ step fails nothing has been deleted and the trigger was never away
 trigger to drop and put back is `trg_<table>_append_only`, the one append-only
 trigger of each table; the example was not executed there.
 
-A later release that adds a revision puts it after `0008` as well. The chain then
+A later release that adds a revision puts it after `0009` as well. The chain then
 has two ends, and `alembic upgrade head` stops with `Multiple head revisions are
 present`. Run `alembic merge heads` once, when you install that release, and
 then the upgrade. That was executed too, with a made-up next revision.

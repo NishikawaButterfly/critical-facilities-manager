@@ -47,7 +47,7 @@ one, which reports healthy and fails only on download
 
 **The append-only triggers came back with the schema.** They are part of the
 schema, created by migrations `0004` to `0008`, so a restore of the database
-restores them. On the restored database, at `0008`:
+restores them. On the restored database, at `0009`:
 
 ```
 $ sqlite3 cfm.db "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"
