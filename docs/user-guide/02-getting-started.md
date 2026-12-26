@@ -61,7 +61,7 @@ $ python scripts/seed_demo.py
 Seeded the demo dataset:
   api_tokens: 4
   assets: 7
-  audit_entries: 65
+  audit_entries: 69
   commissioning_tests: 2
   constraints: 2
   incidents: 2

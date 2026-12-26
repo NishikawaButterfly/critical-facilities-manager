@@ -61,8 +61,8 @@ Building and installing the wheel (`pip install .`) puts this into
 - **The migration chain**: `migrations/env.py`, the
   `migrations/transaction.py` it imports, `migrations/script.py.mako`,
   `migrations/versions/0001_baseline.py` through
-  `0006_record_sites.py`, and the `migrations/support/record_sites.py` that
-  the last one imports.
+  `0007_audit_resource_scope.py`, and the `migrations/support/record_sites.py`
+  that `0006` imports.
 - **The web frontend**: `web/index.html`, `web/app.css`, `web/app.js`,
   `web/api.js`, `web/dom.js`, `web/order-actions.json`, and
   `web/views/{tree,board,audit}.js`. There is no build step; the files in the
@@ -106,7 +106,7 @@ from cfm.bootstrap import bootstrap_admin
 result = bootstrap_admin('installed-admin', 'Installed Admin')
 print('bootstrapped:', result.username, '| token length:', len(result.token))
 "
-head revision: 0006 | database now at: 0006
+head revision: 0007 | database now at: 0007
 bootstrapped: installed-admin | token length: 43
 ```
 

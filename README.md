@@ -71,12 +71,14 @@ describes what the platform is and how it is built.
   boundary over site-owned records, not tenant isolation — see
   [Known limitations](docs/user-guide/19-known-limitations.md). Moving an asset
   across sites requires authority over both, and no open work on it where it
-  leaves. Every audit entry records the
-  scope that covered the write
-  (`installation` or `site:<id>`), and that stored label is what filters the
-  trail on the way out, so history is never reinterpreted from an entity's
-  current site. The entries about accounts are the exception: they are the admin
-  role's to read.
+  leaves. An audit entry records the scope that covered the write (`installation`
+  or `site:<id>`) and, separately, the site it concerns. The second one filters
+  the trail, so a site sees the work done on it under any grant, and history is
+  not reinterpreted from an entity's current site. Entries older than release
+  0.3.1 recorded the first one alone, and
+  [keep that rule](docs/user-guide/14-audit-trail.md#entries-older-than-release-031).
+  The entries about accounts are the exception: they are the admin role's to
+  read.
 - **Location hierarchy** — site → building → floor → room. The adjacency rule
   is enforced: each kind must hang from exactly the kind above it (a room
   cannot be attached directly to a building). Codes are unique among siblings.
@@ -221,8 +223,9 @@ distinct from a 401, which is about the token itself.
 
 ![The order board with orders grouped in draft, scheduled, in-progress and done columns, each card offering only the transitions its status allows](assets/screenshots/board.png)
 
-**Audit timeline** — the trail newest first: actor, action, entity, the
-scope the write was authorized under, and the before/after summary.
+**Audit timeline** — the trail newest first: actor, action, entity, the site
+it concerns, the scope the write was authorized under, and the before/after
+summary.
 
 ![The audit timeline listing recent entries with actor, action, entity and scope](assets/screenshots/audit.png)
 

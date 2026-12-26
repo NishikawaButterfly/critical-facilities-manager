@@ -11,21 +11,23 @@ anyone, through any route.
 
 ```
 {
-  "id": 86,
-  "occurred_at": "2026-08-13T18:26:26.025488Z",
+  "id": 75,
+  "occurred_at": "2026-12-26T14:40:24.827682Z",
   "actor": "priya-eng",
   "entity_type": "maintenance_order",
-  "entity_id": "af881c0d-29e8-404c-9d1d-692b677dd31a",
+  "entity_id": "67f76acd-f266-4554-b88d-7faa41a6f0b7",
   "action": "status_changed",
   "scope": "installation",
+  "resource_scope": "site:20789a4e-8bc8-4e8a-98aa-8d05d92a6376",
   "before": {
     "status": "in_progress",
     "completion_notes": null
   },
   "after": {
     "status": "done",
-    "completion_notes": "Battery string A replaced. Cell voltages recorded in the attached evidence file. UPS returned to normal operation."
-  }
+    "completion_notes": "Ran two hours at full load. No alarms."
+  },
+  "withheld": []
 }
 ```
 
@@ -38,13 +40,15 @@ anyone, through any route.
 | `entity_id` | Which one. |
 | `action` | What happened (below). |
 | `scope` | The authorization that covered the write: `installation`, `site:<id>`, or null. |
+| `resource_scope` | What the entry concerns: `site:<id>` for a record that belonged to a site when it was written, `installation` for what belongs to none. Null in entries older than release 0.3.1. |
 | `before` | The state that changed, as it was. Null for creations. |
 | `after` | The state that changed, as it became. Null for deletions. |
+| `withheld` | The parts of the stored entry that this answer leaves out, because they may tell of a site you cannot read. Empty for most entries. |
 
-`before` and `after` are **not** whole snapshots except on creation and
-deletion. For an update they carry only the fields that actually changed —
-which is what makes the trail readable, and means an entry with a small payload
-is a small change, not a lost one.
+`before` and `after` are **not** whole snapshots except on creation, on
+deletion and when an asset changes site. For an update they carry only the
+fields that actually changed — which is what makes the trail readable, and means
+an entry with a small payload is a small change, not a lost one.
 
 ## The actions
 
@@ -62,13 +66,57 @@ is a small change, not a lost one.
 | `corrective_order_created` | The matching entry on the incident |
 | `created_from_commissioning_test` | A punch item is opened from a failed test |
 | `punch_item_created` | The matching entry on the test |
+| `transferred_out` | An asset leaves a site for another. Recorded on the site it leaves |
+| `transferred_in` | The matching entry on the site it reaches |
+| `constraint_joined` | A constraint is created. Recorded on each asset that it binds |
+| `constraint_retired` | The constraint is retired. Recorded on each of those assets |
 
 The paired actions are how relationships survive. Raising a corrective order
 writes three entries — the order's own `created`, a `created_from_incident` on
 the order, and a `corrective_order_created` on the incident — so the connection
 is readable from either end even though it lives in a single field.
 
-## The scope field
+A move between two sites is recorded once on each of them. `transferred_out`
+has the whole asset as it was on the site it left:
+
+```
+{
+  "id": 80,
+  "occurred_at": "2026-12-26T14:40:25.840905Z",
+  "actor": "priya-eng",
+  "entity_type": "asset",
+  "entity_id": "47a11f60-9af8-4d5b-a387-a6b4d57edf88",
+  "action": "transferred_out",
+  "scope": "installation",
+  "resource_scope": "site:20789a4e-8bc8-4e8a-98aa-8d05d92a6376",
+  "before": {
+    "id": "47a11f60-9af8-4d5b-a387-a6b4d57edf88",
+    "tag": "GEN-T-01",
+    "name": "Mobile generator",
+    "asset_type": "generator",
+    "criticality": "high",
+    "status": "planned",
+    "location_id": "20789a4e-8bc8-4e8a-98aa-8d05d92a6376",
+    "site_id": "20789a4e-8bc8-4e8a-98aa-8d05d92a6376"
+  },
+  "after": {
+    "transfer_id": "d561624d-b70f-4575-b7df-d0774058fec2"
+  },
+  "withheld": []
+}
+```
+
+`transferred_in` is the reverse: the same `transfer_id` in `before`, and in
+`after` the asset as it is on the site it reached. The two have the same
+`occurred_at`. A new tag or name given in the same request appears there alone,
+so neither site learns from its entry where the asset came from or went. A move
+within one site is a plain `updated`.
+
+An entry about a constraint names all of its assets, on whatever sites, so it
+is the installation's. `constraint_joined` and `constraint_retired` tell each
+site about its own assets. They carry the constraint's id, kind and name.
+
+## The two scopes
 
 `scope` records the authority the write went through:
 
@@ -79,8 +127,17 @@ is readable from either end even though it lives in a single field.
 
 A site grant is recorded in preference to an installation-wide one when both
 would cover the write, so the entry names the narrowest authority that
-justified it. When a write touches two sites — moving an asset — the scope
-recorded is the destination.
+justified it. When a write touches two sites — moving an asset — each of the two
+entries has the authority used for its own site.
+
+`resource_scope` records which site the entry concerns, whatever the authority:
+the site of the order, the permit or the asset at the moment of the write. It is
+stored with the entry and does not follow the asset later. Procedures,
+constraints and accounts belong to no site, and their entries say
+`installation`. A site is its own.
+
+So `scope` answers "by what right was this done?" and `resource_scope` answers
+"whose site was it done on?".
 
 ## What you see of the trail
 
@@ -89,9 +146,10 @@ what each entry *recorded at the time*, not on where the object sits now:
 
 - An **installation-wide grant** shows the whole trail, save the entries about
   accounts.
-- A **site grant** shows the entries whose `scope` is `site:<that site>`. Every
-  other entry — `installation`, `null`, or another site — is not in your view,
-  and the `total` counts only what you can see.
+- A **site grant** shows the entries whose `resource_scope` is
+  `site:<that site>`, whoever made them and under whichever grant. An entry of
+  another site, or of the installation, is not in your view, and the `total`
+  counts only what you can see.
 - The **admin role** shows the entries about accounts, whatever its grants. Those
   are the ones whose `entity_type` is `user`, `api_token` or `site_grant`: they
   say who may use the system and where, which `/users` tells administrators
@@ -100,26 +158,27 @@ what each entry *recorded at the time*, not on where the object sits now:
 The `id` numbers count every entry of the installation, so the ones you cannot
 see leave gaps in your list. A gap does not mean that an entry was deleted.
 
-The rule for a site grant is stricter than it may look, and deliberately so. An
-entry marked `installation` says which *authority* covered the write, not which
-site the record belonged to: an installation-wide engineer working on your site
-records `installation`, and so does one working on somebody else's. Reading those
-to you would mean deciding, today, which site a past event "really" concerned —
-and an asset that moved between sites last month would drag its old history
-into its new site the moment it arrived. The trail is evidence; it is filtered
-on the evidence it already carries.
+An entry shown to you can still have something left out. The entry of a file
+that was attached records whether its bytes were in the store already, and they
+may have come from another site. A site reader gets that entry without
+`after.content_already_stored`, and `withheld` says so.
 
-The practical consequence, stated exactly: where the work was carried out
-using installation-wide authority only, a reader later limited to one site sees
-**none** of those entries — not a reduced view of them — even though they
-concern that site's own assets, orders and permits. The filter matches the
-authority scope stored on each entry, and `installation` is not `site:<yours>`.
-This is deliberately conservative: the alternative would be to infer a
-historical site from where an entity sits today, which would rewrite the
-meaning of past events every time an asset moved. If
-site-scoped people need site-scoped history, give the people doing the work
-site grants rather than installation-wide ones — the scope label then records
-the site, and it records it permanently.
+### Entries older than release 0.3.1
+
+Release 0.3.0 and older recorded the authority and not the site. The upgrade
+adds no site to those entries: where an asset is today does not say where it was
+then. Their `resource_scope` stays null, and for a site grant they keep the rule
+they were written under:
+
+- An old entry is shown if its `scope` is `site:<your site>`. Work that was done
+  on your site under an installation-wide grant says `installation`, so it stays
+  out of your view. Ask somebody with an installation-wide grant for it.
+- An old move between two sites is one `updated` entry that names both. It is
+  shown to the readers of either site, with the other site's half left out:
+  `before` or `after` is null, and so is `scope` if it names the other site.
+  `withheld` lists what is missing.
+
+An installation-wide grant shows the old entries as they are stored.
 
 ## Reading the trail
 
@@ -128,9 +187,9 @@ the site, and it records it permanently.
 The [Audit timeline](15-web-interface.md#audit-timeline) view shows the trail
 newest first, fifty entries at a time, with **Load older entries** at the
 bottom. Each entry shows the timestamp, actor, action, entity type and id, the
-scope, and collapsible **Before** and **After** payloads. It is the only view in
-the product that shows procedures, permits, incidents, tests, punch items, and
-evidence at all — as audit lines.
+two scopes, what was withheld if anything, and collapsible **Before** and
+**After** payloads. It is the only view in the product that shows procedures,
+permits, incidents, tests, punch items, and evidence at all — as audit lines.
 
 Its counter states the position plainly:
 
@@ -230,6 +289,9 @@ Removing history takes a deliberate step first, such as dropping the trigger.
 Done as a migration, that leaves its own trace in the migration history; the
 [security chapter](../admin-guide/15-security-hardening.md#6-protect-the-database-credentials)
 says who could do it without one.
+
+The database also refuses a new entry that does not say what it concerns:
+`audit_entries requires a resource scope on every new entry`.
 
 ## What the trail does not tell you
 

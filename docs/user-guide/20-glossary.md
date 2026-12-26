@@ -31,8 +31,8 @@ direct connection.
 **Asset type** — Free-text category (`ups`, `chiller`, `crac`). Not a controlled
 list; whatever you type becomes the type.
 
-**Audit entry** — One immutable line recording who changed what, when, and under
-which authorization *scope*. See [The audit trail](14-audit-trail.md).
+**Audit entry** — One immutable line recording who changed what, when, on which
+site, and under which authorization *scope*. See [The audit trail](14-audit-trail.md).
 
 **Blocking** — The highest *punch item* severity. Conventionally
 means acceptance cannot proceed; blocks nothing in software.
@@ -138,7 +138,8 @@ may perform; cannot be changed after the account is created. See
 1. On a *work permit*: the free text saying what the permit
    authorizes. The most important field on it.
 2. On an *audit entry*: the authorization the write went through —
-   `installation`, `site:<id>`, or null.
+   `installation`, `site:<id>`, or null. The entry's `resource_scope` is the site
+   it concerns, in the same words.
 
 **SHA-256** — The content hash under which every evidence file is stored,
 recorded on the object, in the audit entry, and in the store's path. Recomputed

@@ -190,8 +190,7 @@ different site, the asset's `site_id` follows it, and:
 
 - **You need write authority over both sites** — the one it leaves and the one
   it arrives at. Without the second, the new location answers
-  `asset.location_not_found`. The audit entry records the destination site's
-  scope.
+  `asset.location_not_found`.
 - **No work may be open on it.** The asset cannot leave a site while there is
   unfinished work on it there.
 - **The tag is re-checked against the destination site.** A move that would
@@ -214,6 +213,10 @@ The refusal counts what is still open:
 | Punch item at `open` or `in_progress` | Start it and have somebody else close it |
 
 A move within one site has none of these conditions.
+
+The audit trail gets [an entry on each
+site](14-audit-trail.md#the-actions), `transferred_out` and `transferred_in`,
+and neither names the other site.
 
 **Moving an asset does not move its history.** Its orders, permits, incidents,
 tests and punch items stay on the site where they were recorded, and so does

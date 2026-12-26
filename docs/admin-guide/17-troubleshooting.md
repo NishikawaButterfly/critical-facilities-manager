@@ -46,7 +46,7 @@ first one goes missing.
 ### "The database schema is at revision X but the application expects Y."
 
 ```
-cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0006. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
+cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0007. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
 ```
 
 **Cause.** New code, un-migrated database. The normal state between step 2 and
@@ -273,15 +273,17 @@ writer against a SQLite deployment.
 IntegrityError: audit_entries is append-only: UPDATE is not allowed
 IntegrityError: evidence_attachments is append-only: DELETE is not allowed
 IntegrityError: audit_entries is append-only: an INSERT colliding with an existing row is not allowed
+IntegrityError: audit_entries requires a resource scope on every new entry
 ```
 
-**Cause.** Working as designed — the triggers from migrations `0004`, `0005`
-and `0006`. The third answers, on SQLite, an insert that names a key a stored row
+**Cause.** Working as designed — the triggers from migrations `0004` to `0007`.
+The third answers, on SQLite, an insert that names a key a stored row
 already has: an id, an evidence object's hash, or an object already attached to
 the same record. The conflict clause makes no difference: `INSERT OR REPLACE`
 would delete the stored row, and `INSERT OR IGNORE`, which used to skip the new
 one, now fails too, with nothing of the statement stored. A script that copies
-rows in has to leave out the ones already there.
+rows in has to leave out the ones already there. The last one answers a new audit
+entry without `resource_scope`, the site it concerns.
 
 **Fix.** If you genuinely need to delete, there is one supported route and it is
 a migration; read [Retention and legal hold](16-retention-and-legal-hold.md)
@@ -316,20 +318,24 @@ refuses before comparing.
 **Fix.** `alembic upgrade head`, then `check` again. A clean check reads
 `No new upgrade operations detected.` — and says nothing about triggers.
 
-### "Refusing to upgrade to 0006" and "Refusing to downgrade 0006"
+### "Refusing to upgrade to 0006" and "Refusing to downgrade"
 
 ```
 FAILED: Refusing to upgrade to 0006: the data names no site for some records (3), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
 FAILED: Refusing to downgrade 0006: the site of every record (16) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+FAILED: Refusing to downgrade 0007: dropping a column needs SQLite 3.35 or later, and this is 3.34.1. Rebuilding the table instead would lose its append-only triggers.
 ```
 
 **Cause.** The first: the asset of a record is not in the database, or its site
 is not; or the record is on a location that is not there and that the audit
-trail does not place on a site. The second: the database holds work, and a
-downgrade would drop the site of each record.
+trail does not place on a site. The second and the third: the database holds
+work, or audit entries that recorded their site, and a downgrade would drop it.
+The last: the downgrade could go ahead, but not with this SQLite.
 
 **Fix.** [Upgrading to 0.3.1](13-upgrades.md#upgrading-to-031) covers the first,
-[Rolling back](13-upgrades.md#rolling-back) the second.
+[Rolling back](13-upgrades.md#rolling-back) the next two. For the last, run it
+with a Python whose `sqlite3.sqlite_version` is 3.35 or later.
 
 ### "table site_grants already exists"
 

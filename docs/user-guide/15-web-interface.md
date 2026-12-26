@@ -192,8 +192,12 @@ The audit trail, newest first, fifty entries at a time. Each entry shows:
 
 - the timestamp, in UTC
 - the actor, the action as a badge, and the entity type and id
+- what the entry concerns — *"Concerns site:…"*, *"Concerns installation."* or,
+  before release 0.3.1, *"Recorded before entries named the site they concern."*
 - the authorization scope — *"Authorized by scope installation."* or *"No site
   scope recorded for this action."*
+- what the answer leaves out, if anything — *"Withheld, as it may tell of a site
+  you cannot read: before."*
 - collapsible **Before** and **After** payloads, as formatted JSON
 
 At the top, the position:

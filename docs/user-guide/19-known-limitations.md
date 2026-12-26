@@ -188,13 +188,13 @@ cover and nothing else, and an out-of-scope record answers what a missing one
 does, to a read and to a write. Four edges are worth knowing before you rely on
 it.
 
-- **Installation-wide work is invisible to site-scoped readers in the audit
-  trail.** An entry is shown when the scope recorded at the time of the write
-  is one of your grants, so a change made on your site by somebody holding an
-  installation-wide grant reads as `installation` and does not appear in your
-  view of the trail. The alternative — deciding after the fact which site an
-  old entry "really" belonged to — would rewrite history every time an asset
-  moved. See [The audit trail](14-audit-trail.md#what-you-see-of-the-trail).
+- **Installation-wide work from before release 0.3.1 is invisible to
+  site-scoped readers in the audit trail.** Entries now record the site they
+  concern. The older ones recorded the grant that covered the write, so a change
+  made on your site under an installation-wide grant reads as `installation` and
+  is not in your view. Deciding after the fact which site such an entry "really"
+  belonged to would rewrite history whenever an asset had moved. See
+  [The audit trail](14-audit-trail.md#entries-older-than-release-031).
 - **The free text of procedures and shared constraints is not filtered.** Any
   token reads a procedure's title and steps, because the work refers to them. A
   constraint that binds one asset you can read shows you its name and
@@ -220,10 +220,8 @@ it.
   `content_type`, `uploaded_by` and `created_at` recorded at that first upload
   — values from a site you cannot otherwise read, and a filename or a username
   is not nothing. They reach you through the reused evidence object in the
-  attach response; the attachment itself carries no such field. The
-  deduplication flag `content_already_stored`, which says those bytes were
-  already in the store, is recorded in the audit entry written for the
-  attachment — in the trail, not in the response. The bytes themselves, the
+  attach response; the attachment itself carries no such field. The bytes
+  themselves, the
   attachments, and every direct route to the object remain scoped: you reach it
   only through a record your grants cover. What crosses the boundary is the
   declaration, not the content or the access. How to resolve that —
