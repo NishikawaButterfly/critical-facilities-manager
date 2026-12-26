@@ -466,7 +466,7 @@ class AuditEntry(Base):
     to no site. It is null in the entries that are older than the column, and a
     trigger refuses a new one without it. Read authorization uses these stored
     labels, so history is judged by the evidence written with it rather than by
-    where the entity happens to sit today. Entries
+    where the entity happens to sit today (see :mod:`cfm.audit_view`). Entries
     about accounts are the admin role's to read (see :mod:`cfm.authz`).
     """
 

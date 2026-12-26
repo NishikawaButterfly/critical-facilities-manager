@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+from ..audit_view import view_of
 from ..domain import (
     AssetCriticality,
     AssetStatus,
@@ -298,7 +299,9 @@ def constraint_response(constraint: Constraint, asset_ids: Sequence[str]) -> Con
     )
 
 
-def audit_entry_response(entry: AuditEntry) -> AuditEntryResponse:
+def audit_entry_response(entry: AuditEntry, sites: Sequence[str] | None) -> AuditEntryResponse:
+    """The entry as a reader of these sites sees it, or of all of them for ``None``."""
+    view = view_of(entry, sites)
     return AuditEntryResponse(
         id=entry.id,
         occurred_at=ensure_utc(entry.occurred_at),
@@ -306,7 +309,9 @@ def audit_entry_response(entry: AuditEntry) -> AuditEntryResponse:
         entity_type=entry.entity_type,
         entity_id=entry.entity_id,
         action=entry.action,
-        scope=entry.scope,
-        before=entry.before,
-        after=entry.after,
+        scope=view.scope,
+        resource_scope=entry.resource_scope,
+        before=view.before,
+        after=view.after,
+        withheld=view.withheld,
     )

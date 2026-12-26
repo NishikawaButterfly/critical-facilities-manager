@@ -20,6 +20,26 @@ function renderPayload(label, value) {
   ]);
 }
 
+/* What the entry concerns and which grant covered the write: two facts, and an
+ * entry can lack either. An answer says itself what it leaves out. */
+function describeScopes(entry) {
+  const withheld = entry.withheld;
+  const lines = [
+    entry.resource_scope === null
+      ? "Recorded before entries named the site they concern."
+      : `Concerns ${entry.resource_scope}.`,
+  ];
+  if (entry.scope !== null) {
+    lines.push(`Authorized by scope ${entry.scope}.`);
+  } else if (!withheld.includes("scope")) {
+    lines.push("No site scope recorded for this action.");
+  }
+  if (withheld.length > 0) {
+    lines.push(`Withheld, as it may tell of a site you cannot read: ${withheld.join(", ")}.`);
+  }
+  return lines.join(" ");
+}
+
 function renderEntry(entry) {
   return el("li", { class: "entry" }, [
     el("p", { class: "entry__when", text: formatInstant(entry.occurred_at) }),
@@ -30,11 +50,7 @@ function renderEntry(entry) {
       ` ${entry.entity_type} `,
       el("span", { class: "raw", text: entry.entity_id }),
     ]),
-    el("p", { class: "muted" }, [
-      entry.scope === null
-        ? "No site scope recorded for this action."
-        : `Authorized by scope ${entry.scope}.`,
-    ]),
+    el("p", { class: "muted", text: describeScopes(entry) }),
     renderPayload("Before", entry.before),
     renderPayload("After", entry.after),
   ]);

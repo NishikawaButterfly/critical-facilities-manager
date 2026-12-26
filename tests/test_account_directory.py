@@ -81,8 +81,8 @@ async def test_the_trail_keeps_account_entries_from_other_roles(
 
     seen = await entries(client, headers)
     assert not [entry for entry in seen if entry["entity_type"] in ACCOUNT_ENTRIES]
-    # The rest of the trail is still there for whoever reads the whole of it.
-    assert bool(seen) == (reach == "everywhere")
+    # The rest of the trail is still there, as far as the grants reach.
+    assert bool(seen) == (reach != "nowhere")
     for entity_type in ACCOUNT_ENTRIES:
         assert await entries(client, headers, entity_type=entity_type) == []
     assert await entries(client, headers, entity_id=subject_id) == []
@@ -103,7 +103,7 @@ async def test_an_administrator_reads_account_entries_whatever_their_grants(
     ]
     # Nothing else comes with them: the rest of the trail follows the grants.
     others = [entry for entry in seen if entry["entity_type"] not in ACCOUNT_ENTRIES]
-    assert bool(others) == (reach == "everywhere")
+    assert bool(others) == (reach != "nowhere")
 
 
 async def pass_test(client: AsyncClient, asset_id: str, witness: str) -> Response:

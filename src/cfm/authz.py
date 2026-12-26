@@ -5,11 +5,12 @@ grants say *where* that authority reaches — reads included. Every domain
 object resolves to the site it belongs to: an asset is on the site where it
 stands, locations walk up the tree, orders, permits, incidents, tests and
 punch items keep the site they were created on, evidence follows whatever
-it is attached to, and an audit entry carries the scope recorded when the
-write happened. A read only sees rows a grant covers, and a write looks up
-its target, and whatever its body names, with the same filter. An object
-outside the grants answers what a missing one does, so an id that exists out
-of scope cannot be told apart from an id that never existed.
+it is attached to, and an audit entry carries the site it concerned when it
+was written (:mod:`cfm.audit_view`). A read only sees rows a grant covers,
+and a write looks up its target, and whatever its body names, with the same
+filter. An object outside the grants answers what a missing one does, so an
+id that exists out of scope cannot be told apart from an id that never
+existed.
 
 Accounts are not site-scoped. The audit entries about users, tokens and
 grants follow the admin role, as ``/users`` does, and no grant opens them.
@@ -38,6 +39,7 @@ from sqlalchemy import ColumnElement, Select, and_, not_, or_, select, true
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.expression import CTE
 
+from .audit_view import entries_of
 from .database import Base
 from .domain import UserRole
 from .errors import PermissionDeniedError
@@ -131,10 +133,10 @@ READ_SCOPES: Final[dict[type[Base], Callable[[Sequence[str]], ColumnElement[bool
     EvidenceObject: lambda sites: EvidenceObject.id.in_(
         select(EvidenceAttachment.evidence_object_id).where(_attachments_of(sites))
     ),
-    # The audit trail is filtered on the scope stored when the write
-    # happened, never on where the entity sits today: an asset that later
+    # The audit trail is filtered on what each entry recorded when it was
+    # written, never on where the entity sits today: an asset that later
     # moved between sites must not carry its old history into the new one.
-    AuditEntry: lambda sites: AuditEntry.scope.in_([site_scope(site) for site in sites]),
+    AuditEntry: entries_of,
 }
 """How each table with a site boundary narrows to the sites a request may read.
 
@@ -197,7 +199,7 @@ class SiteAccess:
             error_code="auth.scope_forbidden",
         )
 
-    def _readable_sites(self) -> tuple[str, ...] | None:
+    def readable_sites(self) -> tuple[str, ...] | None:
         """The sites this request may read, or ``None`` for every site.
 
         ``None`` is the installation-wide grant: it covers every site,
@@ -220,7 +222,7 @@ class SiteAccess:
         Audit entries about accounts are the admin role's to read, whatever
         the grants, because that is who ``/users`` answers.
         """
-        sites = self._readable_sites()
+        sites = self.readable_sites()
         in_scope = true() if sites is None else READ_SCOPES[entity](sites)
         if entity is not AuditEntry:
             return in_scope
