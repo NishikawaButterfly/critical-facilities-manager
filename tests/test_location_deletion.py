@@ -9,21 +9,17 @@ record never end up without each other.
 
 from __future__ import annotations
 
-import threading
-from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor, wait
-from contextvars import copy_context
+from collections.abc import Iterator
 from typing import Any, NamedTuple
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import Engine, event, func, select, update
+from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
 
 from cfm.api.assets import create_asset_endpoint, update_asset_endpoint
 from cfm.api.locations import create_location_endpoint
 from cfm.api.punch_items import create_punch_item_endpoint
-from cfm.authz import SiteAccess
 from cfm.database import build_engine
 from cfm.domain import (
     AssetCriticality,
@@ -31,7 +27,6 @@ from cfm.domain import (
     PunchItemCategory,
     PunchItemSeverity,
 )
-from cfm.errors import DomainError
 from cfm.migrate import upgrade_to_head
 from cfm.models import Asset, AuditEntry, Location, PunchItem, SiteGrant, User
 from cfm.schemas import AssetCreate, AssetUpdate, LocationCreate, PunchItemCreate
@@ -40,8 +35,6 @@ from cfm.services.site_grants import create_site_grant
 
 from . import conftest
 
-Work = Callable[[Session], object]
-
 RELEASED = "TEMP"
 """The code of the empty site that the tests delete."""
 
@@ -49,7 +42,7 @@ RELEASED = "TEMP"
 class Reference(NamedTuple):
     """One way to make a record refer to the site under deletion."""
 
-    create: Work
+    create: conftest.Work
     writes: str
     """How the statement that writes the reference starts."""
     column: Any
@@ -63,17 +56,11 @@ def _site(session: Session, code: str = RELEASED) -> Location:
     return session.scalars(select(Location).where(Location.code == code)).one()
 
 
-def _request(endpoint: Callable[..., object], session: Session, *arguments: object) -> object:
-    """Call an endpoint as the server does: each request has a context of its own."""
-    access = SiteAccess(session, session.scalars(select(User)).one())
-    return copy_context().run(endpoint, *arguments, session, "ada", access)
-
-
 def _add_building(session: Session) -> object:
     building = LocationCreate(
         kind=LocationKind.BUILDING, code="B1", name="Plant building", parent_id=_site(session).id
     )
-    return _request(create_location_endpoint, session, building)
+    return conftest.request_on(create_location_endpoint, session, building)
 
 
 def _add_asset(session: Session, code: str = RELEASED) -> object:
@@ -84,13 +71,13 @@ def _add_asset(session: Session, code: str = RELEASED) -> object:
         criticality=AssetCriticality.CRITICAL,
         location_id=_site(session, code).id,
     )
-    return _request(create_asset_endpoint, session, asset)
+    return conftest.request_on(create_asset_endpoint, session, asset)
 
 
 def _move_asset(session: Session) -> object:
     asset_id = session.scalars(select(Asset.id)).one()
     move = AssetUpdate(location_id=_site(session).id)
-    return _request(update_asset_endpoint, session, asset_id, move)
+    return conftest.request_on(update_asset_endpoint, session, asset_id, move)
 
 
 def _raise_punch_item(session: Session) -> object:
@@ -100,7 +87,7 @@ def _raise_punch_item(session: Session) -> object:
         severity=PunchItemSeverity.MINOR,
         title="As-built cable schedule missing",
     )
-    return _request(create_punch_item_endpoint, session, item)
+    return conftest.request_on(create_punch_item_endpoint, session, item)
 
 
 def _grant_site(session: Session) -> object:
@@ -125,7 +112,7 @@ REFERENCES = {
     ),
     "moved asset": Reference(
         _move_asset,
-        "UPDATE assets",
+        "UPDATE assets SET location_id",
         Asset.location_id,
         "location.has_assets",
         "asset.location_not_found",
@@ -170,40 +157,6 @@ def _delete_the_site(session: Session) -> object:
     return delete_location(session, "ada", _site(session))
 
 
-def _refusal(engine: Engine, work: Work) -> str | None:
-    with Session(engine) as session:
-        try:
-            work(session)
-        except DomainError as refusal:
-            return refusal.error_code
-    return None
-
-
-def _interleave(engine: Engine, first: Work, stops_before: str, second: Work) -> list[str | None]:
-    """Run ``second`` while ``first`` waits before its statement ``stops_before``.
-
-    Returns what each was refused with, or ``None`` if it went through.
-    """
-    stopped, go_on = threading.Event(), threading.Event()
-
-    def pause(_c: Any, _cursor: Any, statement: str, *_: Any) -> None:
-        if statement.startswith(stops_before) and not stopped.is_set():
-            stopped.set()
-            assert go_on.wait(20)
-
-    event.listen(engine, "before_cursor_execute", pause)
-    try:
-        with ThreadPoolExecutor(2) as pool:
-            paused = pool.submit(_refusal, engine, first)
-            assert stopped.wait(20)
-            other = pool.submit(_refusal, engine, second)
-            wait([other], timeout=0.5)
-            go_on.set()
-            return [paused.result(), other.result()]
-    finally:
-        event.remove(engine, "before_cursor_execute", pause)
-
-
 def _references(engine: Engine, column: Any) -> int:
     """How many records refer to a location that is not the asset's own site."""
     with Session(engine) as session:
@@ -222,7 +175,7 @@ def _site_exists(engine: Engine) -> bool:
 @pytest.mark.parametrize("kind", REFERENCES)
 def test_a_deletion_waits_for_a_reference_being_created(engine: Engine, kind: str) -> None:
     reference = REFERENCES[kind]
-    refusals = _interleave(engine, reference.create, reference.writes, _delete_the_site)
+    refusals = conftest.interleave(engine, reference.create, reference.writes, _delete_the_site)
     assert refusals == [None, reference.refusal]
     assert _site_exists(engine)
     assert _references(engine, reference.column) == 1
@@ -231,14 +184,18 @@ def test_a_deletion_waits_for_a_reference_being_created(engine: Engine, kind: st
 @pytest.mark.parametrize("kind", REFERENCES)
 def test_a_reference_waits_for_a_deletion_under_way(engine: Engine, kind: str) -> None:
     reference = REFERENCES[kind]
-    refusals = _interleave(engine, _delete_the_site, "DELETE FROM locations", reference.create)
+    refusals = conftest.interleave(
+        engine, _delete_the_site, "DELETE FROM locations", reference.create
+    )
     assert refusals == [None, reference.location_gone]
     assert not _site_exists(engine)
     assert _references(engine, reference.column) == 0
 
 
 def test_two_deletions_of_one_location_answer_once(engine: Engine) -> None:
-    refusals = _interleave(engine, _delete_the_site, "DELETE FROM locations", _delete_the_site)
+    refusals = conftest.interleave(
+        engine, _delete_the_site, "DELETE FROM locations", _delete_the_site
+    )
     assert refusals == [None, "location.not_found"]
 
 
@@ -258,7 +215,7 @@ def test_the_site_of_an_asset_that_stands_elsewhere_stays(engine: Engine) -> Non
     with Session(engine) as session:
         session.execute(update(Asset).values(site_id=_site(session).id))
         session.commit()
-    assert _refusal(engine, _delete_the_site) == "location.has_assets"
+    assert conftest.refusal(engine, _delete_the_site) == "location.has_assets"
 
 
 @pytest.mark.anyio
