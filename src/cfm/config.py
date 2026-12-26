@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Critical Facilities Manager API"
-    app_version: str = "0.3.0"
+    app_version: str = "0.3.1"
     api_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./cfm.db"
     db_auto_upgrade: bool = False

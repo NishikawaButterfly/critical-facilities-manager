@@ -6,123 +6,98 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-26
+
+This release is about what a token limited to some sites learns of the others.
+It brings four migrations, `0005` to `0008`; `0006` and `0008` work out data
+for the records that exist already. Read [Upgrading to
+0.3.1](docs/admin-guide/13-upgrades.md#upgrading-to-031) before you run them,
+and keep a backup: going back is a restore.
+
 ### Security
 
-- Each evidence attachment keeps the filename and content type declared with it.
-  Identical bytes are stored once for the whole installation, and until now what
-  was declared about them was too: whoever attached them on a second site was
-  shown the filename, the user and the time of the first upload, on a site they
-  may not read. An attachment, and the evidence object inside it, now show that
-  attachment's own. The metadata and the download of an object show those of its
-  earliest attachment that the caller may read. New `evidence_attached` audit
-  entries no longer carry `content_already_stored`, which told whether the bytes
-  existed somewhere in the installation. Migration `0008` adds the append-only
-  table `evidence_declarations` and fills it from the audit trail; the upgrade
-  chapter explains the rules, and the preflight counts the results.
-  Compatibility: `filename`, `content_type`, `uploaded_by` and `created_at` of an
-  evidence object can differ between two readers, and between two attachments of
-  the same bytes; `created_at` is the time of the attachment; the audit entry has
-  one field less; the upgrade stops if an audit entry contradicts its attachment;
-  and `0008` refuses to be downgraded once there is an attachment. (#49)
-- The audit trail records the site that each entry concerns, as `resource_scope`,
-  next to the grant that covered the write. A token limited to some sites reads
-  the entries about them whoever wrote them; until now it missed the work done
-  there under an installation-wide grant. A move between two sites used to be one
-  entry with both sites in it. Now it is `transferred_out` on the one and
-  `transferred_in` on the other, matched by a `transfer_id`, and neither names
-  the other site. Creating or retiring a constraint is also recorded on each
-  asset it binds. A write whose site no check of the request admitted fails
-  instead of being recorded. Migration `0007` adds the column, two indexes for
-  the filter and, on both databases, a trigger that refuses a new entry without
-  a site. Existing entries are not given one: they keep the rule of 0.3.0, except
-  that an old move is shown to the readers of either site without the other's
-  half. Site readers are also no longer told, in the entry of an attached file,
-  whether its bytes were stored before. Compatibility: tokens limited to some
-  sites see more entries than before; a move between sites is no longer an
-  `updated` entry; an insert by hand into `audit_entries` has to name
-  `resource_scope`; and `0007` refuses to be downgraded once an entry has
-  recorded its site. (#51)
+- A write on a record that the caller's grants do not cover answers like one on
+  a record that does not exist: `404`, or `422` when the body names the record.
+  In 0.3.0 the refusal was a `403` that printed the id of the record's site, so
+  an engineer or an administrator with grants on some sites could tell a hidden
+  record from an invented id, and learn where a moved asset had gone. Renaming
+  a site now takes an installation-wide grant, as creating or deleting one did,
+  because its code is checked against those of all the sites. A punch item that
+  names both an asset and a location is refused before either is looked up. A
+  punch item that SQLite had left without its location, which any engineer
+  could change, takes a grant like the rest. Compatibility: a client that
+  looked for `403 auth.scope_forbidden` on these writes gets the `404` or the
+  `422`, and a grant on one site no longer lets its holder rename that site.
+  (#62)
 - Work stays on the site where it was done. An order, permit, incident,
-  commissioning test or punch item used to be read with its asset, so moving an
-  asset to another site showed the new site its past work, and the names in it,
-  and hid it from the old one. Each of these records now keeps the site where it
+  commissioning test or punch item was read with its asset, so moving an asset
+  to another site showed the new site its past work, and the names in it, and
+  hid it from the old one. Each of these records now keeps the site where it
   was recorded: who can read, list, count and change it, and the evidence
   attached to it, depends on that site alone. An asset with unfinished work
   cannot leave its site (`409 asset.has_open_work`), a failed test whose asset
-  has left opens no punch item (`409 commissioning_test.asset_moved`), and a site
-  with such records cannot be deleted (`409 location.has_records`). Migration
-  `0006` gives a site to the records that exist already, worked out from the
-  audit trail, and keeps the grounds of each decision in a new append-only
-  table, `site_attributions`; the upgrade chapter explains the rules.
-  Compatibility: finished work on an asset that has moved between sites goes back
-  to the site that wrote on it last, and the site where the asset is now no
-  longer reads it, while unfinished work stays with the asset. Once a database
-  holds one of these records, `0006` refuses to be downgraded. (#66)
-- With no trusted proxy declared, sending a forwarded header on some
-  attempts and not on others no longer buys a second authentication budget,
-  except where uvicorn itself rewrites the address: an attempt carrying an
-  `X-Forwarded-For` value counts against the shared `untrusted-forwarded`
-  bucket and against the address the application was given. A peer that
-  uvicorn trusts to rewrite its address, the loopback by default, is seen
-  only under the address its header names, so it still holds two budgets,
-  and it can charge that address, which a lockout line then names. A client
-  behind a proxy that is not declared can charge an address too, where
-  uvicorn takes an entry that client wrote, as it does under
-  `--forwarded-allow-ips "*"` if the proxy appends to the header. What
-  uvicorn took is charged only if it is an IP address, and as `unknown` if
-  it is not. A request is refused while any of its sources is locked, and
-  `Retry-After` reports the longest applicable lockout. In every
-  configuration, a lockout is no longer extended by failures from attempts
-  that were already in flight when it was set. The reverse-proxy chapter
-  describes what remains, and what each recommended configuration still
-  allows a peer that connects to the application directly. The extra cost is
-  measured in the rate-limiting chapter. Compatibility: where the second
-  budget is gone, a client that alternated between sending and omitting the
-  header now locks after the same number of failures as one that does not; a
-  failure that locks two sources logs two lockout lines; and behind a proxy
-  that is not declared and whose address uvicorn does not replace, the
-  failures of the proxy's clients lock the proxy's own address as well, so
-  requests from the proxy's host that carry no header are refused with them.
-  (#47)
-- Behind a declared proxy, the port that some proxies add to the client's
-  address no longer gives each connection a failure budget of its own:
-  `198.51.100.50:49152` and `[2001:db8::7]:443` count as the address alone. So
-  does an IPv6 address in brackets without a port. (#76)
-- The reverse-proxy and hardening chapters now start uvicorn with `--http h11`
-  behind a proxy. The parser uvicorn picks by itself adds request trailers to the
-  headers, so a client whose proxy passes them on could name the address its
-  failures counted against. Add the option to the command of an existing
-  installation. Compatibility: h11 answers `400` to a request over HTTP/1.1
-  without a `Host` header, and to one whose header is longer than 16 KiB and does
-  not arrive in one piece; the other parser accepts both. (#75)
-- A constraint is readable only to whoever can read at least one of the assets
-  it binds. Until now every token read the name and description of all of them,
-  those of other sites included. The rest now answer like a constraint that does
-  not exist, by id and in lists, filters and totals. Installation-wide readers
-  see no change. (#64)
+  has left opens no punch item (`409 commissioning_test.asset_moved`), and a
+  site with such records cannot be deleted (`409 location.has_records`).
+  Migration `0006` gives a site to the records that exist already, worked out
+  from the audit trail, and keeps the grounds of each decision in a new
+  append-only table, `site_attributions`; the upgrade chapter explains the
+  rules. Compatibility: finished work on an asset that has moved between sites
+  goes back to the site that wrote on it last, and the site where the asset is
+  now no longer reads it, while unfinished work stays with the asset. Once a
+  database holds one of these records, `0006` refuses to be downgraded. (#66)
+- The audit trail records the site that each entry concerns, as
+  `resource_scope`, next to the grant that covered the write. A token limited
+  to some sites reads the entries about them whoever wrote them; in 0.3.0 it
+  missed the work done there under an installation-wide grant. A move between
+  two sites used to be one entry with both sites in it. Now it is
+  `transferred_out` on the one and `transferred_in` on the other, matched by a
+  `transfer_id`, and neither names the other site. Creating or retiring a
+  constraint is also recorded on each asset it binds. A write whose site no
+  check of the request admitted fails instead of being recorded. Migration
+  `0007` adds the column, two indexes for the filter and, on both databases, a
+  trigger that refuses a new entry without a site. Existing entries are not
+  given one: they keep the rule of 0.3.0, except that an old move is shown to
+  the readers of either site without the other's half. Compatibility: tokens
+  limited to some sites see more entries than before; a move between sites is
+  no longer an `updated` entry; an insert by hand into `audit_entries` has to
+  name `resource_scope`; and `0007` refuses to be downgraded once an entry has
+  recorded its site. (#51)
+- Each evidence attachment keeps the filename and content type declared with
+  it. Identical bytes are stored once for the whole installation, and in 0.3.0
+  what was declared about them was too: whoever attached them on a second site
+  was shown the filename, the user and the time of the first upload, on a site
+  they may not read. An attachment, and the evidence object inside it, now show
+  that attachment's own. The metadata and the download of an object show those
+  of its earliest attachment that the caller may read. New `evidence_attached`
+  audit entries no longer carry `content_already_stored`, which told whether
+  the bytes existed somewhere in the installation, and a token limited to some
+  sites is not shown it in the older ones. Migration `0008` adds the
+  append-only table `evidence_declarations` and fills it from the audit trail;
+  the upgrade chapter explains the rules, and the preflight counts the results.
+  Compatibility: `filename`, `content_type`, `uploaded_by` and `created_at` of
+  an evidence object can differ between two readers, and between two
+  attachments of the same bytes; `created_at` is the time of the attachment;
+  the audit entry has one field less; the upgrade stops if an audit entry
+  contradicts its attachment; and `0008` refuses to be downgraded once there is
+  an attachment. (#49)
 - Audit entries about users, tokens and site grants are readable to the admin
-  role alone, as `/users` is, and to an administrator whatever their grants.
-  Until now every installation-wide grant opened them, and a new account gets one
-  unless its sites are named, so most tokens could read every username, role and
-  grant. For other roles, lists, filters and totals leave them out. (#63)
-- The witness of a commissioning result has to be an active user whose grants
-  cover the test's site. An unknown name, a deactivated account and one without
-  access to the site get the same refusal,
-  `422 commissioning_test.witness_not_active_user`; until now an engineer could
-  find out whether any username had an active account, on whatever site.
-  Compatibility: a witness without a grant on the site used to be accepted. (#63)
-- A write on a record that the caller's grants do not cover answers like one on
-  a record that does not exist: `404`, or `422` when the body names the record.
-  The refusal used to be a `403` that printed the id of the record's site, so an
-  engineer or an administrator with grants on some sites could tell a hidden
-  record from an invented id, and learn where a moved asset had gone. Renaming a
-  site now takes an installation-wide grant, as creating or deleting one did,
-  because its code is checked against those of all the sites. A punch item that
-  names both an asset and a location is refused before either is looked up. A
-  punch item that SQLite had left without its location, which any engineer could
-  change, takes a grant like the rest. Compatibility: a client that looked
-  for `403 auth.scope_forbidden` on these writes gets the `404` or the `422`, and
-  a grant on one site no longer lets its holder rename that site. (#62)
+  role alone, as `/users` is, and to an administrator whatever their grants. In
+  0.3.0 every installation-wide grant opened them, and a new account gets one
+  unless its sites are named, so most tokens could read every username, role
+  and grant. For other roles, lists, filters and totals leave them out. The
+  witness of a commissioning result has to be an active user whose grants cover
+  the test's site. An unknown name, a deactivated account and one without
+  access to the site get the same refusal, `422
+  commissioning_test.witness_not_active_user`; in 0.3.0 an engineer could find
+  out whether any username had an active account, on whatever site.
+  Compatibility: other roles no longer see account entries, and a witness
+  without a grant on the site, who used to be accepted, is refused. (#63)
+- A constraint is readable only to whoever can read at least one of the assets
+  it binds. In 0.3.0 every token read the name and description of all of them,
+  those of other sites included. The rest now answer like a constraint that
+  does not exist, by id and in lists, filters and totals. Compatibility: a
+  token limited to some sites no longer lists a constraint between the assets
+  of others; installation-wide readers see no change. (#64)
 - On SQLite, an insert can no longer take the place of an append-only row.
   `INSERT OR REPLACE` deletes the stored row it collides with, and that
   deletion did not fire the delete trigger. It does now on the application's
@@ -131,21 +106,71 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and record. The security-hardening chapter says what that trigger does not
   stop. PostgreSQL already refused `ON CONFLICT DO UPDATE` and a `MERGE` that
   updates; tests now show it. Compatibility: on SQLite, an insert by hand that
-  collides with a stored row of those tables fails with the append-only
-  message whatever conflict clause it carries, where `INSERT OR IGNORE` and
-  `ON CONFLICT DO NOTHING` used to skip the row. (#61)
+  collides with a stored row of those tables fails with the append-only message
+  whatever conflict clause it carries, where `INSERT OR IGNORE` and `ON
+  CONFLICT DO NOTHING` used to skip the row. (#61)
+- With no trusted proxy declared, sending a forwarded header on some attempts
+  and not on others no longer buys a second authentication budget, except where
+  uvicorn itself rewrites the address: an attempt carrying an `X-Forwarded-For`
+  value counts against the shared `untrusted-forwarded` bucket and against the
+  address the application was given. A peer that uvicorn trusts to rewrite its
+  address, the loopback by default, is seen only under the address its header
+  names, so it still holds two budgets, and it can charge that address, which a
+  lockout line then names. A client behind a proxy that is not declared can
+  charge an address too, where uvicorn takes an entry that client wrote, as it
+  does under `--forwarded-allow-ips "*"` if the proxy appends to the header.
+  What uvicorn took is charged only if it is an IP address, and as `unknown` if
+  it is not. A request is refused while any of its sources is locked, and
+  `Retry-After` reports the longest applicable lockout. In every configuration,
+  a lockout is no longer extended by failures from attempts that were already
+  in flight when it was set. The reverse-proxy chapter describes what remains,
+  and what each recommended configuration still allows a peer that connects to
+  the application directly. The extra cost is measured in the rate-limiting
+  chapter. Compatibility: where the second budget is gone, a client that
+  alternated between sending and omitting the header now locks after the same
+  number of failures as one that does not; a failure that locks two sources
+  logs two lockout lines; and behind a proxy that is not declared and whose
+  address uvicorn does not replace, the failures of the proxy's clients lock
+  the proxy's own address as well, so requests from the proxy's host that carry
+  no header are refused with them. (#47)
+- Behind a declared proxy, the port that some proxies add to the client's
+  address no longer gives each connection a budget of its own for failed
+  authentications: `198.51.100.50:49152` and `[2001:db8::7]:443` count as the
+  address alone. So does an IPv6 address in brackets without a port. (#76)
+- The reverse-proxy and hardening chapters now start uvicorn with `--http h11`
+  behind a proxy. The parser uvicorn picks by itself adds request trailers to
+  the headers, so a client whose proxy passes them on could name the address
+  its failures counted against. Add the option to the command of an existing
+  installation. Compatibility: h11 answers `400` to a request over HTTP/1.1
+  without a `Host` header, and to one whose header is longer than 16 KiB and
+  does not arrive in one piece; the other parser accepts both. (#75)
+
+### Added
+
+- `scripts/preflight_upgrade_0_3_1.py` shows what migrations `0006` and `0008`
+  would do to a database of 0.2.0 or 0.3.0, and writes nothing. (#66, #49)
+- The answers for maintenance orders, work permits, incidents, commissioning
+  tests and punch items carry the `site_id` of the record. (#66)
+- Audit entries carry `resource_scope`, and `withheld`, which lists what an
+  answer leaves out of the stored entry. The audit page shows both. (#51)
+- `GET /evidence-attachments/{id}` and `GET /evidence-attachments/{id}/content`
+  answer for one attachment, and serve its file under the filename and content
+  type declared with it. One on a record that the caller may not read answers
+  `404 evidence.attachment_not_found`, like a missing one. Attachments carry
+  `filename`, `content_type` and `declaration_origin`, which says where the
+  other two come from. (#49)
 
 ### Changed
 
-- The package declares its license as the SPDX expression `MIT`, with
-  `LICENSE` as its license file, as PEP 639 specifies; setuptools deprecates
-  the table form it replaces. Built distributions carry
-  `License-Expression: MIT` instead of `License: MIT` and no longer carry the
-  `License :: OSI Approved :: MIT License` classifier, which setuptools
-  refuses beside a license expression. `LICENSE` still ships in the sdist and
-  the wheel. Building from source needs setuptools 77 or later, which pip and
-  `build` install by themselves unless build isolation is turned off; a build
-  without isolation also needs `packaging` 24.2 or later.
+- The package declares its license as the SPDX expression `MIT`, with `LICENSE`
+  as its license file, as PEP 639 specifies; setuptools deprecates the table
+  form it replaces. Built distributions carry `License-Expression: MIT` instead
+  of `License: MIT` and no longer carry the `License :: OSI Approved :: MIT
+  License` classifier, which setuptools refuses beside a license expression.
+  `LICENSE` still ships in the sdist and the wheel. Building from source needs
+  setuptools 77 or later, which pip and `build` install by themselves unless
+  build isolation is turned off; a build without isolation also needs
+  `packaging` 24.2 or later.
 
 ### Deprecated
 
@@ -153,72 +178,56 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   object. Read the first two and `attached_by` and `attached_at` from the
   attachment. They stay in the answers at least until 0.4.0. (#49)
 
-### Added
-
-- `GET /evidence-attachments/{id}` and `GET /evidence-attachments/{id}/content`
-  answer for one attachment, and serve its file under the filename and content
-  type declared with it. One on a record that the caller may not read answers
-  `404 evidence.attachment_not_found`, like a missing one. Attachments carry
-  `filename`, `content_type` and `declaration_origin`, which says where the other
-  two come from. (#49)
-- Audit entries carry `resource_scope`, and `withheld`, which lists what an
-  answer leaves out of the stored entry. The audit page shows both. (#51)
-- The answers for maintenance orders, work permits, incidents, commissioning
-  tests and punch items carry the `site_id` of the record. (#66)
-- `scripts/preflight_upgrade_0_3_1.py` shows what migrations `0006` and `0008`
-  would do to a database of 0.2.0 or 0.3.0, and writes nothing. (#66, #49)
-
 ### Fixed
 
-- Two first uploads of the same bytes at the same moment both succeed and share
-  one stored object, where one of them used to fail with a 500. Two uploads of
-  the same bytes to one record leave one attachment, and the other is refused as
-  a repeat. An upload no longer attaches to a record that was closed while the
-  bytes were arriving. (#49)
-- An upload of bytes that the store already has flushes their directory too, as
-  the first upload does. (#49)
-- Two moves of one asset at the same time can no longer leave its location on
-  one site and its `site_id` on another. A request that edits an asset waits for
-  the one before it and works on what that one left, and nobody can create work
-  on an asset while it is being moved. Compatibility: on SQLite, these requests
-  now take the database's write lock before they check anything. (#81)
-- A location that a punch item was raised on can no longer be deleted: the
-  request answers `409 location.has_punch_items`. On SQLite it went through and
-  left the punch item pointing at nothing; on PostgreSQL it failed with a 500.
-  Every guard on deleting a location now also holds against a request that adds
-  the child location, asset, punch item or grant at the same moment. One waits
-  for the other: the deletion then finds the new record, or the new record finds
-  the location gone. Punch items that a deletion on SQLite already left behind
-  still name a location that is not there; the upgrade puts them on the site it
-  belonged to. Compatibility: on SQLite these requests take the database's
-  write lock before they check anything, so one that is going to be refused waits
-  for another writer too, and gives up after about five seconds. (#65)
-- A failed upgrade leaves an SQLite database exactly at the revision it
-  started from; the whole upgrade runs as one transaction, as it already did
-  on PostgreSQL. Downgrades run the same way. On both databases, a revision
-  can no longer end that transaction and have the run report success all the
-  same. A `commit()` from it is refused before it takes effect. Once the
-  transaction has ended in another way, a `rollback()` or an error after which
-  SQLite rolls everything back among them, the run is stopped at its next
-  statement. And a run that has ended up in another transaction, as after
-  PostgreSQL's `COMMIT AND CHAIN`, is refused before it is committed, because
-  a savepoint that it set at its start is gone. A script printed with `--sql`
-  is wrapped in one transaction on both databases; on SQLite, applying it is
-  one transaction only if whatever applies it stops at the first error without
-  committing.
-  Compatibility: on SQLite, every Alembic command that opens the database
-  holds its write lock while it runs, and gives up after five seconds if
-  another connection holds that lock or keeps a read transaction open; a
-  connection handed to the migrations in `config.attributes["connection"]` is
-  refused unless the run can be one transaction on it; and a migration of your
-  own now fails if it calls `commit()` or `rollback()` on the connection it is
-  given, or if, outside Alembic's `autocommit_block()`, it issues `COMMIT` or
+- A failed upgrade leaves an SQLite database exactly at the revision it started
+  from; the whole upgrade runs as one transaction, as it already did on
+  PostgreSQL. Downgrades run the same way. On both databases, a revision can no
+  longer end that transaction and have the run report success all the same. A
+  `commit()` from it is refused before it takes effect. Once the transaction
+  has ended in another way, a `rollback()` or an error after which SQLite rolls
+  everything back among them, the run is stopped at its next statement. And a
+  run that has ended up in another transaction, as after PostgreSQL's `COMMIT
+  AND CHAIN`, is refused before it is committed, because a savepoint that it
+  set at its start is gone. A script printed with `--sql` is wrapped in one
+  transaction on both databases; on SQLite, applying it is one transaction only
+  if whatever applies it stops at the first error without committing.
+  Compatibility: on SQLite, every Alembic command that opens the database holds
+  its write lock while it runs, and gives up after five seconds if another
+  connection holds that lock or keeps a read transaction open; a connection
+  handed to the migrations in `config.attributes["connection"]` is refused
+  unless the run can be one transaction on it; and a migration of your own now
+  fails if it calls `commit()` or `rollback()` on the connection it is given,
+  or if, outside Alembic's `autocommit_block()`, it issues `COMMIT` or
   `ROLLBACK` as SQL or runs `sqlite3`'s `executescript()`, which as a rule
   commits before it starts. On SQLite, what cannot run inside a transaction,
   such as `VACUUM`, has to go in that block too, a `PRAGMA foreign_keys`
   outside it is ignored without an error, and the rows of a statement with
   `RETURNING` that ran in the block have to be read to the end, or its result
   closed, before the block is left. (#60)
+- A location that a punch item was raised on can no longer be deleted: the
+  request answers `409 location.has_punch_items`. On SQLite it went through and
+  left the punch item pointing at nothing; on PostgreSQL it failed with a 500.
+  Every guard on deleting a location now also holds against a request that adds
+  the child location, asset, punch item or grant at the same moment. One waits
+  for the other: the deletion then finds the new record, or the new record
+  finds the location gone. Punch items that a deletion on SQLite already left
+  behind still name a location that is not there; the upgrade puts them on the
+  site it belonged to. Compatibility: on SQLite these requests take the
+  database's write lock before they check anything, so one that is going to be
+  refused waits for another writer too, and gives up after about five seconds.
+  (#65)
+- Two moves of one asset at the same time can no longer leave its location on
+  one site and its `site_id` on another. A request that edits an asset waits
+  for the one before it and works on what that one left, and nobody can create
+  work on an asset while it is being moved. Compatibility: on SQLite, these
+  requests now take the database's write lock before they check anything. (#81)
+- Two first uploads of the same bytes at the same moment both succeed and share
+  one stored object, where one of them used to fail with a 500. Two uploads of
+  the same bytes to one record leave one attachment, and the other is refused
+  as a repeat. An upload no longer attaches to a record that was closed while
+  the bytes were arriving. An upload of bytes that the store already has
+  flushes their directory too, as the first upload does. (#49)
 
 ## [0.3.0] - 2026-09-12
 
@@ -323,7 +332,8 @@ arrived with a failing test written first and stated limitations.
   data synthetic. Rate limiting, per-site role scoping and database
   migrations were documented as future work.
 
-[Unreleased]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/NishikawaButterfly/critical-facilities-manager/releases/tag/v0.1.0
