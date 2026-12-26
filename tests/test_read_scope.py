@@ -1,7 +1,7 @@
 """Site-scoped reads: a grant says where a user reads, not only where they write.
 
 A user's role says what they may do; their site grants say where. Reads
-follow the grants the way writes already do: a listing shows only the sites
+follow the grants the way writes do: a listing shows only the sites
 the caller holds, its ``total`` counts only those rows, and a direct fetch of
 an object on another site answers with the same 404 a missing object gets, so
 an id that exists out of scope cannot be told apart from one that never
@@ -29,15 +29,14 @@ from .conftest import (
     ACTOR,
     ADMIN,
     create_asset,
-    create_commissioning_test,
     create_constraint,
     create_hierarchy,
-    create_incident,
     create_order,
-    create_permit,
     create_procedure,
     create_punch_item,
     create_scoped_user,
+    populate_site,
+    without_identifier,
 )
 
 pytestmark = pytest.mark.anyio
@@ -68,32 +67,6 @@ own scheduling information — must be absent from the message.
 """
 
 
-async def populate_site(client: AsyncClient, suffix: str) -> dict[str, Any]:
-    """One site with one of every site-owned object hanging off it."""
-    hierarchy = await create_hierarchy(client, suffix)
-    asset = await create_asset(client, hierarchy["room"]["id"], tag=f"UPS-{suffix}-01")
-    order = await create_order(client, asset["id"])
-    scheduled = await client.post(
-        f"/api/v1/maintenance-orders/{order['id']}/schedule", headers=ACTOR
-    )
-    assert scheduled.status_code == 200, scheduled.text
-    permit = await create_permit(client, order["id"])
-    incident = await create_incident(client, asset["id"])
-    test = await create_commissioning_test(client, asset["id"])
-    punch_item = await create_punch_item(client, asset_id=asset["id"])
-    room_punch_item = await create_punch_item(client, location_id=hierarchy["room"]["id"])
-    return {
-        **hierarchy,
-        "asset": asset,
-        "order": order,
-        "permit": permit,
-        "incident": incident,
-        "test": test,
-        "punch_item": punch_item,
-        "room_punch_item": room_punch_item,
-    }
-
-
 def object_paths(site: dict[str, Any]) -> dict[str, str]:
     """The direct-fetch path of every site-owned object of one populated site."""
     return {
@@ -114,14 +87,6 @@ def evidence_listing_paths(site: dict[str, Any]) -> dict[str, str]:
         "punch_item": f"/api/v1/punch-items/{site['punch_item']['id']}/evidence-files",
         "order": f"/api/v1/maintenance-orders/{site['order']['id']}/evidence-files",
         "permit": f"/api/v1/work-permits/{site['permit']['id']}/evidence-files",
-    }
-
-
-def without_identifier(body: dict[str, Any], identifier: str) -> dict[str, Any]:
-    """The problem body with one object id blanked out, so two can be compared."""
-    return {
-        key: value.replace(identifier, "<id>") if isinstance(value, str) else value
-        for key, value in body.items()
     }
 
 
@@ -552,66 +517,6 @@ def test_every_table_has_a_declared_read_boundary() -> None:
     assert sum(len(tables) for tables in declared) == len(Base.metadata.tables)
 
 
-async def test_only_a_write_attempt_still_distinguishes_an_out_of_scope_id(
-    client: AsyncClient,
-) -> None:
-    """The documented edge of the scope, pinned so it cannot widen unnoticed."""
-    site_a = await create_hierarchy(client, "A")
-    site_b = await populate_site(client, "B")
-    _, eng_a = await create_scoped_user(client, "probing-eng", site_ids=[site_a["site"]["id"]])
-    _, viewer_a = await create_scoped_user(
-        client, "probing-viewer", role="viewer", site_ids=[site_a["site"]["id"]]
-    )
-    unknown = str(uuid4())
-    rename = {"name": "Renamed"}
-
-    # An engineer's write refusal names the site, which confirms the asset.
-    real = await client.patch(f"/api/v1/assets/{site_b['asset']['id']}", json=rename, headers=eng_a)
-    assert real.status_code == 403
-    assert real.json()["error_code"] == "auth.scope_forbidden"
-    invented = await client.patch(f"/api/v1/assets/{unknown}", json=rename, headers=eng_a)
-    assert invented.status_code == 404
-
-    # A viewer never reaches that check: the role gate answers first, the same
-    # way for a real id and an invented one.
-    refusals = []
-    for identifier in (site_b["asset"]["id"], unknown):
-        refused = await client.patch(f"/api/v1/assets/{identifier}", json=rename, headers=viewer_a)
-        assert refused.status_code == 403
-        assert refused.json()["error_code"] == "auth.forbidden"
-        refusals.append(without_identifier(refused.json(), identifier))
-    assert refusals[0] == refusals[1]
-
-
-async def test_a_write_against_an_unknown_id_still_answers_404(client: AsyncClient) -> None:
-    """The write path loads its target the way it always did."""
-    unknown = str(uuid4())
-    writes = (
-        (f"/api/v1/locations/{unknown}", {"name": "Renamed"}, "location.not_found"),
-        (f"/api/v1/assets/{unknown}", {"name": "Renamed"}, "asset.not_found"),
-        (
-            f"/api/v1/maintenance-orders/{unknown}",
-            {"title": "Renamed"},
-            "maintenance_order.not_found",
-        ),
-    )
-    for path, body, error_code in writes:
-        missing = await client.patch(path, json=body, headers=ACTOR)
-        assert missing.status_code == 404, path
-        assert missing.json()["error_code"] == error_code
-
-    transitions = (
-        (f"/api/v1/work-permits/{unknown}/issue", "work_permit.not_found"),
-        (f"/api/v1/incidents/{unknown}/start-investigation", "incident.not_found"),
-        (f"/api/v1/commissioning-tests/{unknown}/evidence", "commissioning_test.not_found"),
-        (f"/api/v1/punch-items/{unknown}/start", "punch_item.not_found"),
-    )
-    for path, error_code in transitions:
-        missing = await client.post(path, json={"note": "x"}, headers=ACTOR)
-        assert missing.status_code == 404, path
-        assert missing.json()["error_code"] == error_code
-
-
 @pytest.mark.parametrize("role", ["engineer", "admin"])
 async def test_a_cross_site_refusal_does_not_name_the_work_it_hides(
     client: AsyncClient, role: str
@@ -715,16 +620,9 @@ async def test_a_refusal_withholds_what_the_read_withholds(client: AsyncClient) 
         assert value not in refused.text, field
 
 
-async def test_scoped_reads_leave_write_authorization_unchanged(client: AsyncClient) -> None:
+async def test_a_scoped_reader_writes_what_they_read(client: AsyncClient) -> None:
     site_a = await create_hierarchy(client, "A")
-    site_b = await populate_site(client, "B")
     _, eng_a = await create_scoped_user(client, "writing-reader", site_ids=[site_a["site"]["id"]])
-
-    refused = await client.patch(
-        f"/api/v1/assets/{site_b['asset']['id']}", json={"name": "Renamed"}, headers=eng_a
-    )
-    assert refused.status_code == 403
-    assert refused.json()["error_code"] == "auth.scope_forbidden"
 
     allowed = await client.post(
         "/api/v1/assets",

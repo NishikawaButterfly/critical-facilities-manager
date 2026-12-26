@@ -277,13 +277,13 @@ async def test_attaching_and_reading_both_follow_the_site_scope(client: AsyncCli
     test_b = await create_commissioning_test(client, asset_b["id"])
     _, eng_a = await create_scoped_user(client, "site-a-eng", site_ids=[site_a["site"]["id"]])
 
-    forbidden = await upload_evidence(
+    refused = await upload_evidence(
         client,
         f"/api/v1/commissioning-tests/{test_b['id']}/evidence-files",
         headers=eng_a,
     )
-    assert forbidden.status_code == 403
-    assert forbidden.json()["error_code"] == "auth.scope_forbidden"
+    assert refused.status_code == 404
+    assert refused.json()["error_code"] == "commissioning_test.not_found"
 
     # Attached by a user with authority on site B, the evidence follows the
     # test it evidences: the site-A engineer cannot list it, read its

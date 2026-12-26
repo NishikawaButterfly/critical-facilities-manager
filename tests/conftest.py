@@ -381,3 +381,37 @@ async def create_constraint(
     assert response.status_code == 201, response.text
     payload: dict[str, Any] = response.json()
     return payload
+
+
+async def populate_site(client: AsyncClient, suffix: str) -> dict[str, Any]:
+    """One site with one of every site-owned object hanging off it."""
+    hierarchy = await create_hierarchy(client, suffix)
+    asset = await create_asset(client, hierarchy["room"]["id"], tag=f"UPS-{suffix}-01")
+    order = await create_order(client, asset["id"])
+    scheduled = await client.post(
+        f"/api/v1/maintenance-orders/{order['id']}/schedule", headers=ACTOR
+    )
+    assert scheduled.status_code == 200, scheduled.text
+    permit = await create_permit(client, order["id"])
+    incident = await create_incident(client, asset["id"])
+    test = await create_commissioning_test(client, asset["id"])
+    punch_item = await create_punch_item(client, asset_id=asset["id"])
+    room_punch_item = await create_punch_item(client, location_id=hierarchy["room"]["id"])
+    return {
+        **hierarchy,
+        "asset": asset,
+        "order": order,
+        "permit": permit,
+        "incident": incident,
+        "test": test,
+        "punch_item": punch_item,
+        "room_punch_item": room_punch_item,
+    }
+
+
+def without_identifier(body: dict[str, Any], identifier: str) -> dict[str, Any]:
+    """The problem body with one object id blanked out, so two can be compared."""
+    return {
+        key: value.replace(identifier, "<id>") if isinstance(value, str) else value
+        for key, value in body.items()
+    }
