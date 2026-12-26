@@ -4,8 +4,12 @@ The attach is the auditable act. Every successful upload writes the bytes
 to the content-addressed store first — fsynced before anything commits —
 and then, in one transaction, the object row (created on first sight of
 the content, reused on deduplication), the attachment row binding it to
-its target, and an audit entry on the target carrying the SHA-256 and the
-declaration made in that request. Downloads re-hash the stored bytes and
+its target, the declaration made in that request, and an audit entry on
+the target carrying the SHA-256 and the same declaration.
+
+The bytes are shared between sites and what was declared about them is not.
+Whether the store already had them is something about other records, so
+neither the attachment nor its entry says it. Downloads re-hash the stored bytes and
 refuse to serve content that no longer matches. Nothing here updates or
 deletes: evidence is append-only, like the audit trail it feeds.
 """
@@ -16,6 +20,7 @@ from collections.abc import Iterator, Sequence
 from typing import BinaryIO
 
 from sqlalchemy import ColumnElement, select
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 from ..audit import record_audit
@@ -25,6 +30,7 @@ from ..domain import (
     PERMIT_TRANSITIONS,
     PUNCH_ITEM_TRANSITIONS,
     CommissioningTestStatus,
+    DeclarationOrigin,
     MaintenanceOrderStatus,
     PunchItemStatus,
     WorkPermitStatus,
@@ -36,16 +42,18 @@ from ..errors import (
     PayloadTooLargeError,
     RuleViolationError,
 )
-from ..evidence import EvidenceIntegrityError, EvidenceStore
+from ..evidence import EvidenceIntegrityError, EvidenceStore, StoredObject
 from ..models import (
     CommissioningTest,
     EvidenceAttachment,
+    EvidenceDeclaration,
     EvidenceObject,
     MaintenanceOrder,
     PunchItem,
     WorkPermit,
 )
 from .commissioning import ENTITY_TYPE as COMMISSIONING_ENTITY_TYPE
+from .locks import lock_row
 from .maintenance import ENTITY_TYPE as ORDER_ENTITY_TYPE
 from .permits import ENTITY_TYPE as PERMIT_ENTITY_TYPE
 from .punch_items import ENTITY_TYPE as PUNCH_ITEM_ENTITY_TYPE
@@ -146,6 +154,50 @@ def attachments_for(session: Session, target: AttachTarget) -> Sequence[Evidence
     ).all()
 
 
+def _object_for(
+    session: Session, stored: StoredObject, *, filename: str, content_type: str, actor: str
+) -> EvidenceObject:
+    """The row of these bytes, inserted if this is their first upload.
+
+    Another first upload of the same bytes may be inserting it now. PostgreSQL
+    waits for that one and then skips the insert, which updates nothing and so
+    fires no append-only trigger. On SQLite the caller holds the write lock
+    already, and there is no other.
+    """
+    known = select(EvidenceObject).where(EvidenceObject.sha256 == stored.sha256)
+    evidence_object = session.scalar(known)
+    if evidence_object is not None:
+        return evidence_object
+    values = {
+        "sha256": stored.sha256,
+        "size_bytes": stored.size_bytes,
+        "filename": filename,
+        "content_type": content_type,
+        "uploaded_by": actor,
+    }
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(
+            postgresql.insert(EvidenceObject)
+            .values(values)
+            .on_conflict_do_nothing(index_elements=[EvidenceObject.sha256])
+        )
+        return session.scalars(known).one()
+    evidence_object = EvidenceObject(**values)
+    session.add(evidence_object)
+    session.flush()
+    return evidence_object
+
+
+def _require_active(target: AttachTarget) -> None:
+    entity_type, _, terminal = _attach_point(target)
+    if terminal:
+        raise ConflictError(
+            f"Evidence can only be attached while the {entity_type.replace('_', ' ')} "
+            f"is active; this one is {target.status!r}.",
+            error_code="evidence.target_not_active",
+        )
+
+
 def store_and_attach(
     session: Session,
     store: EvidenceStore,
@@ -168,14 +220,13 @@ def store_and_attach(
     the same path. The declared filename and content type are client
     declarations, recorded as such; the hash and size are measured
     server-side and are what an audit can rely on.
+
+    An upload can take long, so nothing is locked while the bytes arrive.
+    The target is locked and checked again after them: it may have been
+    closed, or given the same file, in the meantime.
     """
-    entity_type, column, terminal = _attach_point(target)
-    if terminal:
-        raise ConflictError(
-            f"Evidence can only be attached while the {entity_type.replace('_', ' ')} "
-            f"is active; this one is {target.status!r}.",
-            error_code="evidence.target_not_active",
-        )
+    _require_active(target)
+    entity_type, column, _ = _attach_point(target)
     filename = safe_filename(declared_filename)
     content_type = (declared_content_type or "").strip()[:255] or DEFAULT_CONTENT_TYPE
 
@@ -187,20 +238,11 @@ def store_and_attach(
         )
     stored = store.write(_capped_chunks(first, stream, max_bytes, filename))
 
-    evidence_object = session.scalar(
-        select(EvidenceObject).where(EvidenceObject.sha256 == stored.sha256)
+    lock_row(session, type(target), target.id, exclusive=True)
+    _require_active(target)
+    evidence_object = _object_for(
+        session, stored, filename=filename, content_type=content_type, actor=actor
     )
-    if evidence_object is None:
-        evidence_object = EvidenceObject(
-            sha256=stored.sha256,
-            size_bytes=stored.size_bytes,
-            filename=filename,
-            content_type=content_type,
-            uploaded_by=actor,
-        )
-        session.add(evidence_object)
-        session.flush()
-
     already_attached = session.scalar(
         select(EvidenceAttachment).where(
             EvidenceAttachment.evidence_object_id == evidence_object.id,
@@ -223,7 +265,7 @@ def store_and_attach(
     setattr(attachment, column, target.id)
     session.add(attachment)
     session.flush()
-    record_audit(
+    entry = record_audit(
         session,
         actor=actor,
         entity_type=entity_type,
@@ -239,8 +281,17 @@ def store_and_attach(
             "filename": filename,
             "content_type": content_type,
             "note": cleaned_note or None,
-            "content_already_stored": stored.deduplicated,
         },
+    )
+    session.flush()
+    session.add(
+        EvidenceDeclaration(
+            attachment_id=attachment.id,
+            filename=filename,
+            content_type=content_type,
+            origin=DeclarationOrigin.ATTACH,
+            source_audit_entry_id=entry.id,
+        )
     )
     session.commit()
     return attachment

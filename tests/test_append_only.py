@@ -18,8 +18,8 @@ a stored key, for the connections that do not. PostgreSQL has no
 statement-level trigger from ``0004`` refuses, and the tests below show
 that it does.
 
-``site_attributions`` came with migration ``0006``, which gives it the same
-triggers.
+``site_attributions`` came with migration ``0006`` and ``evidence_declarations``
+with ``0008``, which give them the same triggers.
 
 Triggers are invisible to Alembic autogenerate — the
 ``test_autogenerate_after_upgrade_head_is_empty`` drift check stays green
@@ -49,7 +49,7 @@ from typing import Any
 
 import pytest
 from alembic import command
-from sqlalchemy import Engine, create_engine, inspect, select, text
+from sqlalchemy import Engine, create_engine, func, inspect, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.orm import Session
@@ -63,6 +63,7 @@ from cfm.models import (
     CommissioningEvidence,
     CommissioningTest,
     EvidenceAttachment,
+    EvidenceDeclaration,
     EvidenceObject,
     Location,
     MaintenanceOrder,
@@ -77,22 +78,30 @@ PROTECTED_TABLES: tuple[str, ...] = (
     "audit_entries",
     "commissioning_evidence",
     "evidence_attachments",
+    "evidence_declarations",
     "evidence_objects",
     "site_attributions",
 )
+
+KEYS: dict[str, str] = {
+    table: "attachment_id" if table == "evidence_declarations" else "id"
+    for table in PROTECTED_TABLES
+}
+"""The primary key of each protected table."""
 
 FORGED_COLUMNS: dict[str, str] = {
     "audit_entries": "actor",
     "commissioning_evidence": "actor",
     "evidence_attachments": "attached_by",
+    "evidence_declarations": "filename",
     "evidence_objects": "uploaded_by",
     "site_attributions": "site_id",
 }
 """The column of each protected table that an auditor would read first.
 
 It names who wrote the row or, in ``site_attributions``, where the record was
-placed. A forged insert below rewrites it, so that a replaced row differs from
-the stored one.
+placed and, in ``evidence_declarations``, the file. A forged insert below
+rewrites it, so that a replaced row differs from the stored one.
 """
 
 ATTACHMENT_TARGETS: tuple[str, ...] = (
@@ -130,6 +139,10 @@ ROWS_BY_HAND: dict[str, str] = {
         "(id, evidence_object_id, order_id, attached_by, attached_at) VALUES (:rowid,"
         " 'object-by-hand', 'order-by-hand', 'mallory', '2026-01-02 00:00:00')"
     ),
+    "evidence_declarations": (
+        "(attachment_id, filename, content_type, origin) VALUES (:rowid, 'by-hand.pdf',"
+        " 'application/pdf', 'attach')"
+    ),
     "evidence_objects": (
         "(rowid, id, sha256, size_bytes, filename, content_type, uploaded_by, created_at)"
         f" VALUES (:rowid, 'object-by-hand', '{'f' * 64}', 4, 'by-hand.pdf', 'application/pdf',"
@@ -143,7 +156,7 @@ ROWS_BY_HAND: dict[str, str] = {
 }
 """What follows ``INSERT INTO <table>`` for a row under the rowid ``:rowid``.
 
-The rowid is the integer id in every protected table but
+The rowid is the integer key in every protected table but
 ``evidence_objects``, whose id is text. No other key of these rows is one
 that ``APPLICATION_ROWS`` builds.
 """
@@ -163,6 +176,9 @@ APPLICATION_ROWS: dict[str, Callable[[int], Any]] = {
     "evidence_attachments": lambda n: EvidenceAttachment(
         evidence_object_id=f"object-{n}", order_id="order-1", attached_by="ben"
     ),
+    "evidence_declarations": lambda n: EvidenceDeclaration(
+        attachment_id=n, filename=f"report-{n}.pdf", content_type="application/pdf", origin="attach"
+    ),
     "evidence_objects": lambda n: EvidenceObject(
         sha256=str(n) * 64,
         size_bytes=4,
@@ -181,13 +197,14 @@ APPLICATION_ROWS: dict[str, Callable[[int], Any]] = {
 }
 """The ``n``-th row of each protected table, built as the application builds it.
 
-The models leave the integer id and the rowid to the database.
+The models leave the integer id and the rowid to the database, except in
+``evidence_declarations``, whose key is the attachment's.
 """
 
 SQLITE_0004_TRIGGERS: frozenset[str] = frozenset(
     f"trg_{table}_no_{operation}"
     for table in PROTECTED_TABLES
-    if table != "site_attributions"
+    if table not in {"evidence_declarations", "site_attributions"}
     for operation in ("update", "delete")
 )
 """The triggers migration 0004 leaves on SQLite: one per operation on each table of its time."""
@@ -248,11 +265,19 @@ def _seed_one_row_per_protected_table(engine: Engine) -> None:
         )
         session.add(evidence_object)
         session.flush()
+        attachment = EvidenceAttachment(
+            evidence_object_id=evidence_object.id,
+            commissioning_test_id=test.id,
+            attached_by="ada",
+        )
+        session.add(attachment)
+        session.flush()
         session.add(
-            EvidenceAttachment(
-                evidence_object_id=evidence_object.id,
-                commissioning_test_id=test.id,
-                attached_by="ada",
+            EvidenceDeclaration(
+                attachment_id=attachment.id,
+                filename="report.pdf",
+                content_type="application/pdf",
+                origin="attach",
             )
         )
         session.add(
@@ -368,7 +393,7 @@ def _trigger_names(engine: Engine) -> set[str]:
 
 
 def _expected_trigger_names(engine: Engine) -> set[str]:
-    """The trigger names migrations 0004 to 0007 create on this dialect.
+    """The trigger names migrations 0004 to 0008 create on this dialect.
 
     PostgreSQL gets one statement-level trigger per table covering all
     three operations, and nothing for inserts: it has no REPLACE, and its
@@ -388,7 +413,7 @@ def _expected_trigger_names(engine: Engine) -> set[str]:
 
 
 def _collision_message(table: str) -> str:
-    """What the guards of migrations 0005 and 0006 answer, on every table alike."""
+    """What the guards of migrations 0005, 0006 and 0008 answer, on every table alike."""
     return f"{table} is append-only: an INSERT colliding with an existing row is not allowed"
 
 
@@ -416,7 +441,7 @@ def _forged_insert(engine: Engine, table: str, verb: str, clause: str = "") -> s
 
 def _rows(engine: Engine, table: str) -> list[tuple[Any, ...]]:
     with engine.connect() as connection:
-        result = connection.execute(text(f"SELECT * FROM {table} ORDER BY id"))  # noqa: S608
+        result = connection.execute(text(f"SELECT * FROM {table} ORDER BY {KEYS[table]}"))  # noqa: S608
         return [tuple(row) for row in result]
 
 
@@ -453,7 +478,7 @@ def test_a_direct_mutation_is_blocked(database_url: str, table: str, operation: 
     """
     # Table names come from this file's own constant, never from input.
     statement = (
-        f"UPDATE {table} SET id = id"  # noqa: S608
+        f"UPDATE {table} SET {KEYS[table]} = {KEYS[table]}"  # noqa: S608
         if operation == "UPDATE"
         else f"DELETE FROM {table}"  # noqa: S608
     )
@@ -660,7 +685,7 @@ def test_an_upsert_cannot_rewrite_a_protected_row(seeded: Engine, table: str) ->
             seeded,
             table,
             "INSERT",
-            f" ON CONFLICT (id) DO UPDATE SET {column} = excluded.{column}",
+            f" ON CONFLICT ({KEYS[table]}) DO UPDATE SET {column} = excluded.{column}",
         ),
         message,
     )
@@ -681,9 +706,10 @@ def test_merge_cannot_rewrite_a_protected_row(database_url: str, table: str) -> 
     try:
         _seed_one_row_per_protected_table(engine)
         # Table and column names come from this file's own constants.
+        key = KEYS[table]
         statement = (
-            f"MERGE INTO {table} AS stored USING (SELECT id FROM {table}) AS forged"  # noqa: S608
-            f" ON stored.id = forged.id"
+            f"MERGE INTO {table} AS stored USING (SELECT {key} FROM {table}) AS forged"  # noqa: S608
+            f" ON stored.{key} = forged.{key}"
             f" WHEN MATCHED THEN UPDATE SET {FORGED_COLUMNS[table]} = 'mallory'"
         )
         _assert_refused_and_intact(
@@ -698,9 +724,8 @@ def test_ordinary_inserts_still_pass(seeded: Engine) -> None:
 
     The application leaves integer ids to the database, generates the text
     ids itself, and looks for a stored hash or attachment before it
-    inserts one. Its inserts can still meet a stored key when two uploads
-    of the same bytes interleave between that lookup and the insert;
-    nothing interleaves here. The seeded object is attached again to a
+    inserts one. What two uploads of the same bytes at once do is in
+    ``test_evidence_declarations.py``. The seeded object is attached again to a
     second test and to an order: a NULL target column on either side
     matches nothing, as in the unique constraints the guard mirrors.
     """
@@ -768,6 +793,13 @@ def test_ordinary_inserts_still_pass(seeded: Engine) -> None:
             ]
         )
         session.commit()
+        session.add(
+            EvidenceDeclaration(
+                attachment_id=session.scalars(select(func.max(EvidenceAttachment.id))).one(),
+                origin="unrecorded",
+            )
+        )
+        session.commit()
     with seeded.begin() as connection:
         connection.execute(
             text(
@@ -785,6 +817,7 @@ def test_ordinary_inserts_still_pass(seeded: Engine) -> None:
         "audit_entries": 3,
         "commissioning_evidence": 2,
         "evidence_attachments": 4,
+        "evidence_declarations": 2,
         "evidence_objects": 2,
         "site_attributions": 2,
     }

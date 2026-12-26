@@ -224,6 +224,20 @@ COMMISSIONING_TRANSITIONS: dict[CommissioningTestStatus, frozenset[Commissioning
 """Allowed commissioning test transitions. Passed and failed are terminal."""
 
 
+class DeclarationOrigin(StrEnum):
+    """Where the filename and the content type of an evidence attachment come from.
+
+    ``attach`` is the upload itself. The others are for attachments made before
+    release 0.3.1, which migration ``0008`` read from their audit entry, or from
+    the object they came with, or found nowhere.
+    """
+
+    ATTACH = "attach"
+    AUDIT_ENTRY = "audit_entry"
+    FIRST_INGEST = "first_ingest"
+    UNRECORDED = "unrecorded"
+
+
 class ConstraintKind(StrEnum):
     """How a constraint over a set of member assets behaves.
 

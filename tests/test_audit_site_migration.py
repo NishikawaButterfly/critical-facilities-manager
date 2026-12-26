@@ -89,6 +89,10 @@ class Trail:
         self.engine.dispose()
         upgrade_to_head(self.url)
 
+    def upgrade_to_0007(self) -> None:
+        self.engine.dispose()
+        command.upgrade(build_alembic_config(self.url), "0007")
+
     def rows(self) -> list[dict[str, Any]]:
         with self.engine.connect() as connection:
             stored = connection.execute(text("SELECT * FROM audit_entries ORDER BY id"))
@@ -229,7 +233,7 @@ def _record_a_site(connection: Connection) -> None:
 
 def test_downgrade_refuses_to_discard_resource_scopes(trail: Trail) -> None:
     trail.wrote("created", "site:south")
-    trail.upgrade()
+    trail.upgrade_to_0007()
     with trail.engine.begin() as connection:
         _record_a_site(connection)
     rows = trail.rows()
@@ -259,7 +263,7 @@ def test_downgrade_names_the_sqlite_release_it_needs(
 ) -> None:
     if trail.engine.dialect.name != "sqlite":
         pytest.skip("PostgreSQL drops a column in every release")
-    trail.upgrade()
+    trail.upgrade_to_0007()
     monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 34, 1))
     with pytest.raises(CommandError, match=r"SQLite 3\.35"):
         command.downgrade(build_alembic_config(trail.url), "0006")
@@ -269,7 +273,7 @@ def test_downgrade_names_the_sqlite_release_it_needs(
 def test_0007_keeps_the_append_only_triggers(trail: Trail) -> None:
     trail.wrote("created", "site:south")
     before = trail.triggers()
-    trail.upgrade()
+    trail.upgrade_to_0007()
 
     after = trail.triggers()
     assert set(after) - set(before) == {"trg_audit_entries_resource_scope_required"}

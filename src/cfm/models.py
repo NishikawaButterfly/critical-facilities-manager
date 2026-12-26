@@ -9,6 +9,7 @@ from uuid import uuid4
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -288,10 +289,11 @@ class EvidenceObject(Base):
     hash, the size counted server-side while the upload streamed in, and
     the declaration made when the content first entered the store
     (filename, content type, uploader, time). Content addressing
-    deduplicates — re-uploading identical bytes reuses this row whatever
-    filename the later upload declared; each attachment's audit entry
-    records the declaration made in its own request. Rows are append-only:
-    nothing updates or deletes them, and there is no delete endpoint.
+    deduplicates — re-uploading identical bytes reuses this row, on any site.
+    So the API never shows that first declaration as the object's: it shows
+    the one of an attachment that the reader may read
+    (:class:`EvidenceDeclaration`). Rows are append-only: nothing updates or
+    deletes them, and there is no delete endpoint.
     """
 
     __tablename__ = "evidence_objects"
@@ -349,6 +351,45 @@ class EvidenceAttachment(Base):
     attached_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     evidence_object: Mapped[EvidenceObject] = relationship()
+    declaration: Mapped[EvidenceDeclaration | None] = relationship(lazy="joined")
+    """Written with the attachment. ``None`` if the row was inserted by hand."""
+
+
+class EvidenceDeclaration(Base):
+    """What the uploader of one attachment declared about its file.
+
+    The bytes of an attachment may have been stored before, on another site and
+    under another name, so what was declared is kept here and not with them.
+    ``source_audit_entry_id`` is the entry that recorded the same. For the
+    attachments that are older than this table, migration ``0008`` worked the
+    row out, and ``origin`` says how. Rows are append-only.
+    """
+
+    __tablename__ = "evidence_declarations"
+    __table_args__ = (
+        CheckConstraint(
+            "origin IN ('attach', 'audit_entry', 'first_ingest', 'unrecorded')",
+            name="ck_evidence_declarations_origin",
+        ),
+        CheckConstraint(
+            "(origin = 'unrecorded') = (filename IS NULL)",
+            name="ck_evidence_declarations_recorded",
+        ),
+        CheckConstraint(
+            "(filename IS NULL) = (content_type IS NULL)",
+            name="ck_evidence_declarations_complete",
+        ),
+    )
+
+    attachment_id: Mapped[int] = mapped_column(
+        ForeignKey("evidence_attachments.id", ondelete="RESTRICT"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    content_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    origin: Mapped[str] = mapped_column(String(16))
+    source_audit_entry_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class Constraint(Base):
@@ -529,6 +570,7 @@ APPEND_ONLY_TABLES: Final[tuple[str, ...]] = (
     AuditEntry.__tablename__,
     CommissioningEvidence.__tablename__,
     EvidenceAttachment.__tablename__,
+    EvidenceDeclaration.__tablename__,
     EvidenceObject.__tablename__,
     SiteAttribution.__tablename__,
 )
@@ -537,7 +579,8 @@ APPEND_ONLY_TABLES: Final[tuple[str, ...]] = (
 Migration ``0004`` installs ``BEFORE UPDATE`` / ``BEFORE DELETE`` triggers
 (plus ``TRUNCATE`` on PostgreSQL) on each of these tables, and ``0005`` a
 ``BEFORE INSERT`` trigger on SQLite, where ``INSERT OR REPLACE`` deletes
-the row it collides with. ``0006`` creates ``site_attributions`` with both.
+the row it collides with. ``0006`` creates ``site_attributions`` with both,
+and ``0008`` ``evidence_declarations``.
 History therefore cannot be rewritten by an
 application bug, a migration mistake, or an ordinary statement on a
 direct connection — whatever role it uses. Triggers are not part of this

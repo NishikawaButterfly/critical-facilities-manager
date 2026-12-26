@@ -517,8 +517,8 @@ def test_every_table_has_a_declared_read_boundary() -> None:
     """A new table has to say who reads it before it can be merged."""
     installation_wide = {"procedures"}
     administration = {"users", "api_tokens", "site_grants"}
-    # Read only through the test it belongs to.
-    inside_another_record = {"commissioning_evidence"}
+    # Read only through the test or the attachment they belong to.
+    inside_another_record = {"commissioning_evidence", "evidence_declarations"}
     # Written by the upgrade, for whoever runs the database.
     not_served = {"site_attributions"}
     scoped = {model.__tablename__ for model in READ_SCOPES}

@@ -422,7 +422,8 @@ def test_the_append_only_tables_stay_as_they_were(legacy: Legacy) -> None:
     legacy.add("incidents", "record")
     legacy.wrote("incidents", "record", "resolved", "site:south")
     kept = [table for name, table in legacy.tables.tables.items() if name in APPEND_ONLY_TABLES]
-    assert len(kept) == len(APPEND_ONLY_TABLES) - 1
+    # The other two came later.
+    assert len(kept) == len(APPEND_ONLY_TABLES) - 2
 
     def rows() -> list[Any]:
         with legacy.engine.connect() as connection:
@@ -557,6 +558,9 @@ def test_the_preflight_says_what_the_upgrade_then_does(
         "",
         "Linked records on two sites (1):",
         "  incidents linked and maintenance_orders corrective",
+        "",
+        "Evidence attachments, by where their declaration comes from:",
+        "  none",
         "",
         "Nothing is in the way of the upgrade.",
     ]
