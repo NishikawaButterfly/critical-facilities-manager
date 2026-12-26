@@ -114,8 +114,9 @@ Three kinds of object belong to no single site — **sites themselves**,
 **procedures**, and **constraints**. Writing those requires an
 *installation-wide* grant, not a grant on any particular site. A procedure is
 one document used across the estate; a constraint may span sites; creating or
-deleting a site changes what "scoped" means. None of them can be owned by one
-site, so none of them can be written with only a site-scoped grant.
+deleting a site changes what "scoped" means, and the code of a renamed one is
+checked against those of all the others. None of them can be owned by one site,
+so none of them can be written with only a site-scoped grant.
 
 Reading them is another matter:
 
@@ -189,16 +190,16 @@ $ curl -X POST -H "Authorization: Bearer $CONTRACTOR_TOKEN" -H "Content-Type: ap
     -d '{"asset_id":"c6713d06-...","severity":"low","title":"Scope demonstration incident"}' \
     $API/incidents
 {
-  "title": "Permission denied",
-  "status": 403,
-  "detail": "User 'contractor-temp' holds no site grant covering site 6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf; this write requires a grant on that site or an installation-wide grant.",
-  "error_code": "auth.scope_forbidden"
+  "title": "Domain rule violated",
+  "status": 422,
+  "detail": "Asset c6713d06-... was not found.",
+  "error_code": "incident.asset_not_found"
 }
 ```
 
-Note the error code: `auth.scope_forbidden`, not `auth.forbidden`. The two 403s
-mean different things and call for different fixes — see
-[Error messages explained](17-error-messages.md#403-refused).
+The answer says nothing about grants. It is the one that a made-up asset id
+gets, so it does not confirm that the asset exists. A write on the asset
+itself, such as a rename, answers 404 for the same reason.
 
 Reads go the same way. With no grants, the inventory is not merely unwritable,
 it is empty — and the count agrees, because the total describes what you may
@@ -254,6 +255,10 @@ procedure belongs to no site:
 }
 ```
 
+Note the error code: `auth.scope_forbidden`, not `auth.forbidden`. The two 403s
+mean different things and call for different fixes — see
+[Error messages explained](17-error-messages.md#403-refused).
+
 Reading that same procedure works, as it must for anyone whose work refers to
 it.
 
@@ -263,16 +268,8 @@ That is the whole mechanism.
 
 Site scoping is a read boundary over site-owned domain records. It is not a
 guarantee that a token cannot learn another site exists. Three things stay
-outside it, and all three are deliberate:
+outside it, and all of them are deliberate:
 
-- **Write-side probing.** A user who may write at all — an engineer or an
-  admin — can tell an out-of-scope id from a made-up one by *attempting a
-  write* on it: a real record on another site answers
-  `403 auth.scope_forbidden`, an invented id answers 404. That refusal is
-  deliberately explanatory, because it is what tells an engineer who mistyped
-  an id, or whose grants were narrowed this morning, what actually happened. A
-  `viewer` never reaches the distinction, because the role gate refuses the
-  write first — but that closes this one channel, not the two below.
 - **Free text that may name another site.** Procedure titles and steps are
   readable by every authenticated token, and a constraint's name and
   description by every token that can read one of its members. Either may name
@@ -281,11 +278,17 @@ outside it, and all three are deliberate:
 - **Evidence declaration metadata.** When identical bytes are uploaded on two
   sites, the stored declaration is the one from the first upload. See
   [Evidence](13-evidence.md).
+- **A constraint that spans two sites.** Starting an order that hidden work
+  blocks is refused with a message that another member asset, on a site your
+  grants do not cover, has an order in progress. It does not name the work. See
+  [Operational constraints](09-operational-constraints.md#when-the-blocking-order-is-on-a-site-you-cannot-read).
 
-So: reads of site-owned records are scoped, and a token is not told what it
-may not read. If your requirement is that an account must not be able to learn
-that another site exists at all, this release does not provide it — a separate
-installation does.
+So: reads and writes of site-owned records stop at the same line, and apart from
+those three neither tells a token what it may not read. An administrator can
+grant any site, whatever their own grants cover, so granting still tells them
+whether a location exists. If your requirement is that an account must
+not be able to learn that another site exists at all, this release does not
+provide it — a separate installation does.
 
 ## Administration tasks
 

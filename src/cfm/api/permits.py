@@ -7,9 +7,9 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
-from ..authz import site_of_order_id
+from ..authz import site_of_asset_id, site_of_order_id
 from ..domain import WorkPermitStatus
-from ..models import WorkPermit
+from ..models import MaintenanceOrder, WorkPermit
 from ..schemas import (
     Page,
     WorkPermitClose,
@@ -17,7 +17,8 @@ from ..schemas import (
     WorkPermitResponse,
     WorkPermitRevoke,
 )
-from ..services.permits import create_permit, get_permit, read_permit, transition_permit
+from ..services.permits import create_permit, read_permit, transition_permit
+from ..services.references import referenced
 from .deps import ActorDep, PageDep, SessionDep, SiteAccessDep
 from .serializers import work_permit_response
 
@@ -31,11 +32,19 @@ def create_permit_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> WorkPermitResponse:
-    access.require_site(site_of_order_id(session, payload.order_id))
+    order = referenced(
+        session,
+        MaintenanceOrder,
+        payload.order_id,
+        access.readable(MaintenanceOrder),
+        name="Maintenance order",
+        error_code="work_permit.order_not_found",
+    )
+    access.require_site(site_of_asset_id(session, order.asset_id))
     permit = create_permit(
         session,
         actor,
-        order_id=payload.order_id,
+        order=order,
         procedure_id=payload.procedure_id,
         scope=payload.scope,
     )
@@ -85,7 +94,7 @@ def issue_permit(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> WorkPermitResponse:
-    permit = get_permit(session, permit_id)
+    permit = read_permit(session, permit_id, access.readable(WorkPermit))
     access.require_site(site_of_order_id(session, permit.order_id))
     return work_permit_response(transition_permit(session, actor, permit, WorkPermitStatus.ISSUED))
 
@@ -98,7 +107,7 @@ def close_permit(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> WorkPermitResponse:
-    permit = get_permit(session, permit_id)
+    permit = read_permit(session, permit_id, access.readable(WorkPermit))
     access.require_site(site_of_order_id(session, permit.order_id))
     return work_permit_response(
         transition_permit(
@@ -119,7 +128,7 @@ def revoke_permit(
     access: SiteAccessDep,
     payload: WorkPermitRevoke | None = None,
 ) -> WorkPermitResponse:
-    permit = get_permit(session, permit_id)
+    permit = read_permit(session, permit_id, access.readable(WorkPermit))
     access.require_site(site_of_order_id(session, permit.order_id))
     reason = payload.reason if payload is not None else None
     return work_permit_response(

@@ -61,7 +61,7 @@ def _validate_site(session: Session, site_id: str) -> Location:
         )
     if location.kind != LocationKind.SITE.value:
         raise RuleViolationError(
-            f"A site grant must reference a site; {location.code!r} is a {location.kind}.",
+            f"A site grant must reference a site; location {site_id} is not one.",
             error_code="site_grant.not_a_site",
         )
     return location

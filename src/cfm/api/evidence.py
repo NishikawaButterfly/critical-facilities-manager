@@ -27,7 +27,7 @@ from ..config import Settings
 from ..evidence import EvidenceStore
 from ..models import CommissioningTest, EvidenceObject, MaintenanceOrder, PunchItem, WorkPermit
 from ..schemas import EvidenceAttachmentResponse, EvidenceObjectResponse
-from ..services.commissioning import get_test, read_test
+from ..services.commissioning import read_test
 from ..services.evidence import (
     AttachTarget,
     attachments_for,
@@ -35,9 +35,9 @@ from ..services.evidence import (
     store_and_attach,
     verified_content,
 )
-from ..services.maintenance import get_order, read_order
-from ..services.permits import get_permit, read_permit
-from ..services.punch_items import get_punch_item, read_punch_item
+from ..services.maintenance import read_order
+from ..services.permits import read_permit
+from ..services.punch_items import read_punch_item
 from .deps import (
     ActorDep,
     EvidenceStoreDep,
@@ -96,7 +96,7 @@ def attach_to_commissioning_test(
     file: UploadDep,
     note: NoteDep = None,
 ) -> EvidenceAttachmentResponse:
-    test = get_test(session, test_id)
+    test = read_test(session, test_id, access.readable(CommissioningTest))
     access.require_site(site_of_asset_id(session, test.asset_id))
     return _attach(
         session, actor=actor, store=store, settings=settings, target=test, file=file, note=note
@@ -130,7 +130,7 @@ def attach_to_punch_item(
     file: UploadDep,
     note: NoteDep = None,
 ) -> EvidenceAttachmentResponse:
-    item = get_punch_item(session, punch_item_id)
+    item = read_punch_item(session, punch_item_id, access.readable(PunchItem))
     access.require_site(site_of_punch_item(session, item))
     return _attach(
         session, actor=actor, store=store, settings=settings, target=item, file=file, note=note
@@ -164,7 +164,7 @@ def attach_to_order(
     file: UploadDep,
     note: NoteDep = None,
 ) -> EvidenceAttachmentResponse:
-    order = get_order(session, order_id)
+    order = read_order(session, order_id, access.readable(MaintenanceOrder))
     access.require_site(site_of_asset_id(session, order.asset_id))
     return _attach(
         session, actor=actor, store=store, settings=settings, target=order, file=file, note=note
@@ -198,7 +198,7 @@ def attach_to_permit(
     file: UploadDep,
     note: NoteDep = None,
 ) -> EvidenceAttachmentResponse:
-    permit = get_permit(session, permit_id)
+    permit = read_permit(session, permit_id, access.readable(WorkPermit))
     access.require_site(site_of_order_id(session, permit.order_id))
     return _attach(
         session, actor=actor, store=store, settings=settings, target=permit, file=file, note=note

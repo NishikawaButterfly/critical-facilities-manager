@@ -40,11 +40,11 @@ with no token at all:
 
 > No token entered. The API answers nothing but /health without one.
 
-"subject to its site grants" is doing real work. The page can see your **role**
-— it asks `/me` — but it cannot see your **grants**, because only an admin token
-may read those. So it offers every action your role permits and lets the API
-refuse the ones your grants do not reach. A 403 on an action the page offered is
-not a bug in the page; it is the page being honest about what it cannot know.
+The page can see your **role** — it asks `/me` — but it cannot see your
+**grants**, because only an admin token may read those. It does not need to: a
+token writes where it reads, so what the page shows is within your reach. If your
+grants change after the page has loaded, an action on a record they no longer
+cover answers 404, as if the record did not exist. Reload the page.
 
 ## Asset tree
 

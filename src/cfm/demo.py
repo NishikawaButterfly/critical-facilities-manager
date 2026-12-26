@@ -147,7 +147,7 @@ def _seed(session: Session) -> None:
         kind=LocationKind.SITE,
         code="CAMP-A",
         name="Camellia Demo Campus",
-        parent_id=None,
+        parent=None,
     )
     building = create_location(
         session,
@@ -155,7 +155,7 @@ def _seed(session: Session) -> None:
         kind=LocationKind.BUILDING,
         code="BLDG-C",
         name="Building C - Data Hall Block",
-        parent_id=site.id,
+        parent=site,
     )
     level_1 = create_location(
         session,
@@ -163,7 +163,7 @@ def _seed(session: Session) -> None:
         kind=LocationKind.FLOOR,
         code="L1",
         name="Level 1",
-        parent_id=building.id,
+        parent=building,
     )
     level_2 = create_location(
         session,
@@ -171,7 +171,7 @@ def _seed(session: Session) -> None:
         kind=LocationKind.FLOOR,
         code="L2",
         name="Level 2",
-        parent_id=building.id,
+        parent=building,
     )
     electrical_room = create_location(
         session,
@@ -179,7 +179,7 @@ def _seed(session: Session) -> None:
         kind=LocationKind.ROOM,
         code="L1-ELEC",
         name="Electrical Room 1A",
-        parent_id=level_1.id,
+        parent=level_1,
     )
     data_hall = create_location(
         session,
@@ -187,7 +187,7 @@ def _seed(session: Session) -> None:
         kind=LocationKind.ROOM,
         code="L1-DH1",
         name="Data Hall 1",
-        parent_id=level_1.id,
+        parent=level_1,
     )
     plant_room = create_location(
         session,
@@ -195,7 +195,7 @@ def _seed(session: Session) -> None:
         kind=LocationKind.ROOM,
         code="L2-MECH",
         name="Mechanical Plant Room",
-        parent_id=level_2.id,
+        parent=level_2,
     )
 
     ups = create_asset(
@@ -205,7 +205,7 @@ def _seed(session: Session) -> None:
         name="UPS System 1",
         asset_type="ups",
         criticality=AssetCriticality.CRITICAL,
-        location_id=electrical_room.id,
+        location=electrical_room,
         status=AssetStatus.OPERATIONAL,
     )
     ups_2 = create_asset(
@@ -215,7 +215,7 @@ def _seed(session: Session) -> None:
         name="UPS System 2",
         asset_type="ups",
         criticality=AssetCriticality.CRITICAL,
-        location_id=electrical_room.id,
+        location=electrical_room,
         status=AssetStatus.OPERATIONAL,
     )
     generator = create_asset(
@@ -225,7 +225,7 @@ def _seed(session: Session) -> None:
         name="Standby Generator 1",
         asset_type="generator",
         criticality=AssetCriticality.CRITICAL,
-        location_id=building.id,
+        location=building,
         status=AssetStatus.OPERATIONAL,
     )
     crac_1 = create_asset(
@@ -235,7 +235,7 @@ def _seed(session: Session) -> None:
         name="CRAC Unit 1",
         asset_type="crac",
         criticality=AssetCriticality.HIGH,
-        location_id=data_hall.id,
+        location=data_hall,
         status=AssetStatus.OPERATIONAL,
     )
     crac_2 = create_asset(
@@ -245,7 +245,7 @@ def _seed(session: Session) -> None:
         name="CRAC Unit 2",
         asset_type="crac",
         criticality=AssetCriticality.HIGH,
-        location_id=data_hall.id,
+        location=data_hall,
         status=AssetStatus.PLANNED,
     )
     chiller = create_asset(
@@ -255,7 +255,7 @@ def _seed(session: Session) -> None:
         name="Chiller 1",
         asset_type="chiller",
         criticality=AssetCriticality.HIGH,
-        location_id=plant_room.id,
+        location=plant_room,
         status=AssetStatus.OPERATIONAL,
     )
     pdu = create_asset(
@@ -265,7 +265,7 @@ def _seed(session: Session) -> None:
         name="PDU 1A",
         asset_type="pdu",
         criticality=AssetCriticality.MEDIUM,
-        location_id=data_hall.id,
+        location=data_hall,
         status=AssetStatus.OPERATIONAL,
     )
 
@@ -276,7 +276,7 @@ def _seed(session: Session) -> None:
         session,
         SEED_ENGINEER,
         order_type=MaintenanceOrderType.PREVENTIVE,
-        asset_id=ups.id,
+        asset=ups,
         title="Quarterly UPS inspection",
         description="Battery string voltages, transfer test, capacitor check.",
         due_date=today + timedelta(days=30),
@@ -293,7 +293,7 @@ def _seed(session: Session) -> None:
         session,
         SEED_ENGINEER,
         order_type=MaintenanceOrderType.CORRECTIVE,
-        asset_id=crac_1.id,
+        asset=crac_1,
         title="Replace failed fan module",
         description="Fan 2 reports zero RPM; unit running on redundant fans.",
         due_date=today + timedelta(days=7),
@@ -313,7 +313,7 @@ def _seed(session: Session) -> None:
         session,
         SEED_ENGINEER,
         order_type=MaintenanceOrderType.PREVENTIVE,
-        asset_id=chiller.id,
+        asset=chiller,
         title="Annual chiller service",
         description="Condenser cleaning, refrigerant charge check, vibration survey.",
         due_date=today - timedelta(days=3),
@@ -345,7 +345,7 @@ def _seed(session: Session) -> None:
         session,
         SEED_ENGINEER,
         order_type=MaintenanceOrderType.PREVENTIVE,
-        asset_id=pdu.id,
+        asset=pdu,
         title="PDU thermal scan",
         description=None,
         due_date=today + timedelta(days=60),
@@ -355,7 +355,7 @@ def _seed(session: Session) -> None:
         session,
         SEED_ENGINEER,
         order_type=MaintenanceOrderType.CORRECTIVE,
-        asset_id=generator.id,
+        asset=generator,
         title="Investigate coolant leak alarm",
         description="Raised twice; suspected faulty sensor.",
         due_date=today + timedelta(days=14),
@@ -429,7 +429,7 @@ def _seed(session: Session) -> None:
     fan_permit = create_permit(
         session,
         SEED_ENGINEER,
-        order_id=fan_repair.id,
+        order=fan_repair,
         procedure_id=fan_mop.id,
         scope="Replace fan module 2 of CRAC unit 1; work confined to the unit enclosure.",
     )
@@ -439,7 +439,7 @@ def _seed(session: Session) -> None:
     create_permit(
         session,
         SEED_ENGINEER,
-        order_id=ups_inspection.id,
+        order=ups_inspection,
         procedure_id=None,
         scope="Quarterly UPS inspection incl. transfer test in Electrical Room 1A.",
     )
@@ -448,7 +448,7 @@ def _seed(session: Session) -> None:
     pressure_incident = create_incident(
         session,
         SEED_ENGINEER,
-        asset_id=chiller.id,
+        asset=chiller,
         severity=IncidentSeverity.HIGH,
         title="Chiller tripped on high discharge pressure",
         description="Unit restarted after lockout reset; root cause not confirmed.",
@@ -467,7 +467,7 @@ def _seed(session: Session) -> None:
     create_incident(
         session,
         SEED_ENGINEER,
-        asset_id=pdu.id,
+        asset=pdu,
         severity=IncidentSeverity.LOW,
         title="Branch circuit breaker labeled incorrectly",
         description=None,
@@ -501,7 +501,7 @@ def _seed_commissioning(
     airflow_test = create_test(
         session,
         SEED_ENGINEER,
-        asset_id=crac_2.id,
+        asset=crac_2,
         procedure_id=None,
         title="CRAC unit 2 airflow verification",
         planned_date=today - timedelta(days=2),
@@ -530,7 +530,7 @@ def _seed_commissioning(
     alarm_test = create_test(
         session,
         SEED_ENGINEER,
-        asset_id=crac_2.id,
+        asset=crac_2,
         procedure_id=None,
         title="CRAC unit 2 condensate alarm test",
         planned_date=today - timedelta(days=1),
@@ -558,8 +558,7 @@ def _seed_commissioning(
     create_punch_item(
         session,
         SEED_ENGINEER,
-        asset_id=None,
-        location_id=data_hall.id,
+        scope=data_hall,
         category=PunchItemCategory.DOCUMENTATION,
         severity=PunchItemSeverity.BLOCKING,
         title="As-built cable schedule missing for Data Hall 1",

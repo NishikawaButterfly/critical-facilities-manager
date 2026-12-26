@@ -8,16 +8,17 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import ColumnElement, and_, func, select
 
-from ..authz import site_of_asset_id, site_of_location_id, site_of_punch_item
+from ..authz import site_of_location, site_of_punch_item
 from ..domain import PunchItemCategory, PunchItemSeverity, PunchItemStatus
-from ..models import PunchItem
+from ..errors import RuleViolationError
+from ..models import Asset, Location, PunchItem
 from ..schemas import Page, PunchItemClose, PunchItemCreate, PunchItemResponse
 from ..services.punch_items import (
     create_punch_item,
-    get_punch_item,
     read_punch_item,
     transition_punch_item,
 )
+from ..services.references import referenced
 from .deps import ActorDep, PageDep, SessionDep, SiteAccessDep
 from .serializers import punch_item_response
 
@@ -39,15 +40,37 @@ def create_punch_item_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> PunchItemResponse:
-    if payload.asset_id is not None:
-        access.require_site(site_of_asset_id(session, payload.asset_id))
-    elif payload.location_id is not None:
-        access.require_site(site_of_location_id(session, payload.location_id))
+    scope: Asset | Location
+    match payload.asset_id, payload.location_id:
+        case str(asset_id), None:
+            scope = referenced(
+                session,
+                Asset,
+                asset_id,
+                access.readable(Asset),
+                name="Asset",
+                error_code="punch_item.asset_not_found",
+            )
+            access.require_site(scope.site_id)
+        case None, str(location_id):
+            scope = referenced(
+                session,
+                Location,
+                location_id,
+                access.readable(Location),
+                name="Location",
+                error_code="punch_item.location_not_found",
+            )
+            access.require_site(site_of_location(session, scope))
+        case _:
+            raise RuleViolationError(
+                "A punch item is scoped to exactly one of an asset or a location.",
+                error_code="punch_item.exactly_one_scope",
+            )
     item = create_punch_item(
         session,
         actor,
-        asset_id=payload.asset_id,
-        location_id=payload.location_id,
+        scope=scope,
         category=payload.category,
         severity=payload.severity,
         title=payload.title,
@@ -120,7 +143,7 @@ def start_punch_item(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> PunchItemResponse:
-    item = get_punch_item(session, punch_item_id)
+    item = read_punch_item(session, punch_item_id, access.readable(PunchItem))
     access.require_site(site_of_punch_item(session, item))
     return punch_item_response(
         transition_punch_item(session, actor, item, PunchItemStatus.IN_PROGRESS)
@@ -135,7 +158,7 @@ def close_punch_item(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> PunchItemResponse:
-    item = get_punch_item(session, punch_item_id)
+    item = read_punch_item(session, punch_item_id, access.readable(PunchItem))
     access.require_site(site_of_punch_item(session, item))
     return punch_item_response(
         transition_punch_item(

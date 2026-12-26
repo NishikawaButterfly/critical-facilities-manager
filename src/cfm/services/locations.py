@@ -30,13 +30,6 @@ def _not_found(location_id: str) -> NotFoundError:
     return NotFoundError(f"Location {location_id} was not found.", error_code="location.not_found")
 
 
-def get_location(session: Session, location_id: str) -> Location:
-    location = session.get(Location, location_id)
-    if location is None:
-        raise _not_found(location_id)
-    return location
-
-
 def read_location(session: Session, location_id: str, readable: ColumnElement[bool]) -> Location:
     """The location addressed by ``location_id``, if this request may read it.
 
@@ -86,6 +79,21 @@ def _check_code_free(
         )
 
 
+def check_parent_given(kind: LocationKind, *, given: bool) -> None:
+    """A site has no parent and everything else has one. It takes no lookup to tell."""
+    expected_parent = LOCATION_PARENT_KIND[kind]
+    if expected_parent is None and given:
+        raise RuleViolationError(
+            "A site must not have a parent location.",
+            error_code="location.invalid_parent_kind",
+        )
+    if expected_parent is not None and not given:
+        raise RuleViolationError(
+            f"A {kind.value} requires a {expected_parent.value} parent.",
+            error_code="location.parent_required",
+        )
+
+
 def create_location(
     session: Session,
     actor: str,
@@ -93,33 +101,17 @@ def create_location(
     kind: LocationKind,
     code: str,
     name: str,
-    parent_id: str | None,
+    parent: Location | None,
 ) -> Location:
+    check_parent_given(kind, given=parent is not None)
     expected_parent = LOCATION_PARENT_KIND[kind]
-    if expected_parent is None:
-        if parent_id is not None:
-            raise RuleViolationError(
-                "A site must not have a parent location.",
-                error_code="location.invalid_parent_kind",
-            )
-    else:
-        if parent_id is None:
-            raise RuleViolationError(
-                f"A {kind.value} requires a {expected_parent.value} parent.",
-                error_code="location.parent_required",
-            )
-        parent = lock_row(session, Location, parent_id, exclusive=False)
-        if parent is None:
-            raise RuleViolationError(
-                f"Parent location {parent_id} was not found.",
-                error_code="location.parent_not_found",
-            )
-        if parent.kind != expected_parent.value:
-            raise RuleViolationError(
-                f"A {kind.value} must be created under a {expected_parent.value}; "
-                f"{parent.code!r} is a {parent.kind}.",
-                error_code="location.invalid_parent_kind",
-            )
+    if parent is not None and expected_parent is not None and parent.kind != expected_parent.value:
+        raise RuleViolationError(
+            f"A {kind.value} must be created under a {expected_parent.value}; "
+            f"{parent.code!r} is a {parent.kind}.",
+            error_code="location.invalid_parent_kind",
+        )
+    parent_id = None if parent is None else parent.id
     _check_code_free(session, parent_id=parent_id, code=code)
     location = Location(kind=kind.value, code=code, name=name, parent_id=parent_id)
     session.add(location)

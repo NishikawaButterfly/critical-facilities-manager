@@ -192,9 +192,9 @@ alert, no escalation, no automatic status change. It is a date you can filter
 and sort by, and nothing more. (Punch items are the one object with an
 `overdue` filter; orders have none.)
 
-An unknown asset is refused with `maintenance_order.asset_not_found` (422, not
-404, because the asset was a value in your payload rather than the thing the
-URL addressed).
+An unknown asset, or one that your grants do not cover, is refused with
+`maintenance_order.asset_not_found` (422, not 404, because the asset was a value
+in your payload rather than the thing the URL addressed).
 
 ## Editing an order
 

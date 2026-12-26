@@ -111,12 +111,14 @@ then try once.
 `/health` keeps answering throughout — useful for confirming the service itself
 is fine.
 
-### An action the interface offered was refused with 403
+### An action the interface offered answered 404
 
-Expected, and explained in
-[Roles and permissions](03-roles-and-permissions.md). The page knows your role
-but cannot read your site grants, so it offers what your role permits and lets
-the server refuse what your grants do not reach.
+Your site grants have probably changed since the page loaded. The page offers
+actions on the records it has read, and a record that your grants no longer cover
+answers like one that does not exist
+([Roles and permissions](03-roles-and-permissions.md#site-grants-where-your-authority-applies)).
+Reload the page. If the record is gone from it and should not be, ask an
+administrator about your grants.
 
 ## Data that looks wrong
 

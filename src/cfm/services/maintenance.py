@@ -45,13 +45,6 @@ def _not_found(order_id: str) -> NotFoundError:
     )
 
 
-def get_order(session: Session, order_id: str) -> MaintenanceOrder:
-    order = session.get(MaintenanceOrder, order_id)
-    if order is None:
-        raise _not_found(order_id)
-    return order
-
-
 def read_order(session: Session, order_id: str, readable: ColumnElement[bool]) -> MaintenanceOrder:
     """The order addressed by ``order_id``, if this request may read it.
 
@@ -71,21 +64,15 @@ def create_order(
     actor: str,
     *,
     order_type: MaintenanceOrderType,
-    asset_id: str,
+    asset: Asset,
     title: str,
     description: str | None,
     due_date: date,
 ) -> MaintenanceOrder:
-    asset = session.get(Asset, asset_id)
-    if asset is None:
-        raise RuleViolationError(
-            f"Asset {asset_id} was not found.",
-            error_code="maintenance_order.asset_not_found",
-        )
     order = MaintenanceOrder(
         order_type=order_type.value,
         status=MaintenanceOrderStatus.DRAFT.value,
-        asset_id=asset_id,
+        asset_id=asset.id,
         title=title,
         description=description,
         due_date=due_date,

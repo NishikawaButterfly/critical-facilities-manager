@@ -46,13 +46,6 @@ def _not_found(incident_id: str) -> NotFoundError:
     )
 
 
-def get_incident(session: Session, incident_id: str) -> Incident:
-    incident = session.get(Incident, incident_id)
-    if incident is None:
-        raise _not_found(incident_id)
-    return incident
-
-
 def read_incident(session: Session, incident_id: str, readable: ColumnElement[bool]) -> Incident:
     """The incident addressed by ``incident_id``, if this request may read it.
 
@@ -69,19 +62,13 @@ def create_incident(
     session: Session,
     actor: str,
     *,
-    asset_id: str,
+    asset: Asset,
     severity: IncidentSeverity,
     title: str,
     description: str | None,
 ) -> Incident:
-    asset = session.get(Asset, asset_id)
-    if asset is None:
-        raise RuleViolationError(
-            f"Asset {asset_id} was not found.",
-            error_code="incident.asset_not_found",
-        )
     incident = Incident(
-        asset_id=asset_id,
+        asset_id=asset.id,
         severity=severity.value,
         status=IncidentStatus.OPEN.value,
         title=title,

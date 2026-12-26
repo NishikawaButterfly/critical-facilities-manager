@@ -81,7 +81,7 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
 
 | Field | Rules |
 |-------|-------|
-| `asset_id` | Required; must exist (`incident.asset_not_found` otherwise) |
+| `asset_id` | Required; must exist where your grants reach (`incident.asset_not_found` otherwise) |
 | `severity` | Required: `low`, `medium`, `high`, `critical` |
 | `title` | Required, 1–255 characters |
 | `description` | Optional |

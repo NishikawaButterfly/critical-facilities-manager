@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from ..authz import site_of_asset_id
 from ..domain import IncidentSeverity, IncidentStatus
-from ..models import Incident
+from ..models import Asset, Incident
 from ..schemas import (
     IncidentCorrectiveOrder,
     IncidentCreate,
@@ -22,10 +22,10 @@ from ..schemas import (
 from ..services.incidents import (
     create_corrective_order,
     create_incident,
-    get_incident,
     read_incident,
     transition_incident,
 )
+from ..services.references import referenced
 from .deps import ActorDep, PageDep, SessionDep, SiteAccessDep
 from .serializers import incident_response, order_response
 
@@ -39,11 +39,19 @@ def create_incident_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> IncidentResponse:
-    access.require_site(site_of_asset_id(session, payload.asset_id))
+    asset = referenced(
+        session,
+        Asset,
+        payload.asset_id,
+        access.readable(Asset),
+        name="Asset",
+        error_code="incident.asset_not_found",
+    )
+    access.require_site(asset.site_id)
     incident = create_incident(
         session,
         actor,
-        asset_id=payload.asset_id,
+        asset=asset,
         severity=payload.severity,
         title=payload.title,
         description=payload.description,
@@ -99,7 +107,7 @@ def start_investigation(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> IncidentResponse:
-    incident = get_incident(session, incident_id)
+    incident = read_incident(session, incident_id, access.readable(Incident))
     access.require_site(site_of_asset_id(session, incident.asset_id))
     return incident_response(
         transition_incident(session, actor, incident, IncidentStatus.INVESTIGATING)
@@ -114,7 +122,7 @@ def resolve_incident(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> IncidentResponse:
-    incident = get_incident(session, incident_id)
+    incident = read_incident(session, incident_id, access.readable(Incident))
     access.require_site(site_of_asset_id(session, incident.asset_id))
     return incident_response(
         transition_incident(
@@ -135,7 +143,7 @@ def dismiss_incident(
     access: SiteAccessDep,
     payload: IncidentDismiss | None = None,
 ) -> IncidentResponse:
-    incident = get_incident(session, incident_id)
+    incident = read_incident(session, incident_id, access.readable(Incident))
     access.require_site(site_of_asset_id(session, incident.asset_id))
     reason = payload.reason if payload is not None else None
     return incident_response(
@@ -161,7 +169,7 @@ def create_corrective_order_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
-    incident = get_incident(session, incident_id)
+    incident = read_incident(session, incident_id, access.readable(Incident))
     access.require_site(site_of_asset_id(session, incident.asset_id))
     order = create_corrective_order(
         session,

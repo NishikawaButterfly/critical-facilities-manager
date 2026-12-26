@@ -9,10 +9,9 @@ from sqlalchemy.orm import Session
 
 from ..audit import record_audit
 from ..domain import ASSET_TRANSITIONS, AssetCriticality, AssetStatus
-from ..errors import ConflictError, NotFoundError, RuleViolationError
+from ..errors import ConflictError, NotFoundError
 from ..models import Asset, Location
 from .locations import resolve_site_id
-from .locks import lock_row
 
 ENTITY_TYPE = "asset"
 
@@ -32,13 +31,6 @@ def asset_snapshot(asset: Asset) -> dict[str, Any]:
 
 def _not_found(asset_id: str) -> NotFoundError:
     return NotFoundError(f"Asset {asset_id} was not found.", error_code="asset.not_found")
-
-
-def get_asset(session: Session, asset_id: str) -> Asset:
-    asset = session.get(Asset, asset_id)
-    if asset is None:
-        raise _not_found(asset_id)
-    return asset
 
 
 def read_asset(session: Session, asset_id: str, readable: ColumnElement[bool]) -> Asset:
@@ -80,15 +72,9 @@ def create_asset(
     name: str,
     asset_type: str,
     criticality: AssetCriticality,
-    location_id: str,
+    location: Location,
     status: AssetStatus,
 ) -> Asset:
-    location = lock_row(session, Location, location_id, exclusive=False)
-    if location is None:
-        raise RuleViolationError(
-            f"Location {location_id} was not found.",
-            error_code="asset.location_not_found",
-        )
     site_id = resolve_site_id(session, location)
     _check_tag_free(session, site_id=site_id, tag=tag)
     asset = Asset(
@@ -97,7 +83,7 @@ def create_asset(
         asset_type=asset_type,
         criticality=criticality.value,
         status=status.value,
-        location_id=location_id,
+        location_id=location.id,
         site_id=site_id,
     )
     session.add(asset)
@@ -120,7 +106,10 @@ def update_asset(
     actor: str,
     asset: Asset,
     updates: dict[str, Any],
+    *,
+    destination: Location | None = None,
 ) -> Asset:
+    """Change an asset's own fields, and its location if there is a destination."""
     changes_before: dict[str, Any] = {}
     changes_after: dict[str, Any] = {}
 
@@ -130,15 +119,9 @@ def update_asset(
             changes_before[field_name] = old_value
             changes_after[field_name] = new_value
 
-    if "location_id" in updates and updates["location_id"] != asset.location_id:
-        new_location = lock_row(session, Location, updates["location_id"], exclusive=False)
-        if new_location is None:
-            raise RuleViolationError(
-                f"Location {updates['location_id']} was not found.",
-                error_code="asset.location_not_found",
-            )
-        stage("location_id", new_location.id)
-        stage("site_id", resolve_site_id(session, new_location))
+    if destination is not None:
+        stage("location_id", destination.id)
+        stage("site_id", resolve_site_id(session, destination))
     for field_name in ("tag", "name", "asset_type"):
         if field_name in updates:
             stage(field_name, updates[field_name])

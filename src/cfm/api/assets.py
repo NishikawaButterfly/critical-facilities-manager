@@ -6,16 +6,32 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
-from ..authz import site_of_location_id
+from ..authz import SiteAccess, site_of_location
 from ..domain import AssetCriticality, AssetStatus
-from ..models import Asset
+from ..models import Asset, Location
 from ..schemas import AssetCreate, AssetResponse, AssetTransition, AssetUpdate, Page
-from ..services.assets import create_asset, get_asset, read_asset, transition_asset, update_asset
+from ..services.assets import create_asset, read_asset, transition_asset, update_asset
+from ..services.references import referenced
 from .deps import ActorDep, PageDep, SessionDep, SiteAccessDep
 from .serializers import asset_response
 
 router = APIRouter(prefix="/assets", tags=["assets"])
+
+
+def _destination(session: Session, access: SiteAccess, location_id: str) -> Location:
+    """The location that a request puts an asset in."""
+    location = referenced(
+        session,
+        Location,
+        location_id,
+        access.readable(Location),
+        name="Location",
+        error_code="asset.location_not_found",
+    )
+    access.require_site(site_of_location(session, location))
+    return location
 
 
 @router.post("", response_model=AssetResponse, status_code=201)
@@ -25,7 +41,7 @@ def create_asset_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> AssetResponse:
-    access.require_site(site_of_location_id(session, payload.location_id))
+    location = _destination(session, access, payload.location_id)
     asset = create_asset(
         session,
         actor,
@@ -33,7 +49,7 @@ def create_asset_endpoint(
         name=payload.name,
         asset_type=payload.asset_type,
         criticality=payload.criticality,
-        location_id=payload.location_id,
+        location=location,
         status=payload.status,
     )
     return asset_response(asset)
@@ -90,13 +106,14 @@ def update_asset_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> AssetResponse:
-    asset = get_asset(session, asset_id)
+    asset = read_asset(session, asset_id, access.readable(Asset))
     access.require_site(asset.site_id)
     updates = payload.model_dump(exclude_unset=True, exclude_none=True)
-    if "location_id" in updates and updates["location_id"] != asset.location_id:
+    destination = None
+    if updates.get("location_id", asset.location_id) != asset.location_id:
         # Moving an asset needs authority over the destination site as well.
-        access.require_site(site_of_location_id(session, updates["location_id"]))
-    return asset_response(update_asset(session, actor, asset, updates))
+        destination = _destination(session, access, updates["location_id"])
+    return asset_response(update_asset(session, actor, asset, updates, destination=destination))
 
 
 @router.post("/{asset_id}/transition", response_model=AssetResponse)
@@ -107,6 +124,6 @@ def transition_asset_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> AssetResponse:
-    asset = get_asset(session, asset_id)
+    asset = read_asset(session, asset_id, access.readable(Asset))
     access.require_site(asset.site_id)
     return asset_response(transition_asset(session, actor, asset, payload.to_status))

@@ -34,9 +34,9 @@ const session = {
    * Whether the token's role may write at all.
    *
    * This is the only part of authorization a client can know up front. Site
-   * grants - which sites the token may write to - are readable only with an
-   * admin token, so views must offer role-permitted actions and let the API
-   * refuse with 403 `auth.scope_forbidden` when the grant is missing.
+   * grants are readable only with an admin token, but a token writes where it
+   * reads: views offer role-permitted actions on the records they show, and
+   * the API answers 404 if the grants have changed since.
    */
   canWrite: false,
 };

@@ -12,6 +12,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
+from contextvars import copy_context
 from typing import Any, NamedTuple
 
 import pytest
@@ -19,10 +20,13 @@ from httpx import AsyncClient
 from sqlalchemy import Engine, event, func, select, update
 from sqlalchemy.orm import Session
 
+from cfm.api.assets import create_asset_endpoint, update_asset_endpoint
+from cfm.api.locations import create_location_endpoint
+from cfm.api.punch_items import create_punch_item_endpoint
+from cfm.authz import SiteAccess
 from cfm.database import build_engine
 from cfm.domain import (
     AssetCriticality,
-    AssetStatus,
     LocationKind,
     PunchItemCategory,
     PunchItemSeverity,
@@ -30,9 +34,8 @@ from cfm.domain import (
 from cfm.errors import DomainError
 from cfm.migrate import upgrade_to_head
 from cfm.models import Asset, AuditEntry, Location, PunchItem, SiteGrant, User
-from cfm.services.assets import create_asset, update_asset
-from cfm.services.locations import create_location, delete_location, update_location
-from cfm.services.punch_items import create_punch_item
+from cfm.schemas import AssetCreate, AssetUpdate, LocationCreate, PunchItemCreate
+from cfm.services.locations import delete_location, update_location
 from cfm.services.site_grants import create_site_grant
 
 from . import conftest
@@ -60,47 +63,44 @@ def _site(session: Session, code: str = RELEASED) -> Location:
     return session.scalars(select(Location).where(Location.code == code)).one()
 
 
+def _request(endpoint: Callable[..., object], session: Session, *arguments: object) -> object:
+    """Call an endpoint as the server does: each request has a context of its own."""
+    access = SiteAccess(session, session.scalars(select(User)).one())
+    return copy_context().run(endpoint, *arguments, session, "ada", access)
+
+
 def _add_building(session: Session) -> object:
-    return create_location(
-        session,
-        "ada",
-        kind=LocationKind.BUILDING,
-        code="B1",
-        name="Plant building",
-        parent_id=_site(session).id,
+    building = LocationCreate(
+        kind=LocationKind.BUILDING, code="B1", name="Plant building", parent_id=_site(session).id
     )
+    return _request(create_location_endpoint, session, building)
 
 
 def _add_asset(session: Session, code: str = RELEASED) -> object:
-    return create_asset(
-        session,
-        "ada",
+    asset = AssetCreate(
         tag=f"UPS-{code}",
         name="UPS",
         asset_type="ups",
         criticality=AssetCriticality.CRITICAL,
         location_id=_site(session, code).id,
-        status=AssetStatus.PLANNED,
     )
+    return _request(create_asset_endpoint, session, asset)
 
 
 def _move_asset(session: Session) -> object:
-    asset = session.scalars(select(Asset)).one()
-    return update_asset(session, "ada", asset, {"location_id": _site(session).id})
+    asset_id = session.scalars(select(Asset.id)).one()
+    move = AssetUpdate(location_id=_site(session).id)
+    return _request(update_asset_endpoint, session, asset_id, move)
 
 
 def _raise_punch_item(session: Session) -> object:
-    return create_punch_item(
-        session,
-        "ada",
-        asset_id=None,
+    item = PunchItemCreate(
         location_id=_site(session).id,
         category=PunchItemCategory.DOCUMENTATION,
         severity=PunchItemSeverity.MINOR,
         title="As-built cable schedule missing",
-        description=None,
-        due_date=None,
     )
+    return _request(create_punch_item_endpoint, session, item)
 
 
 def _grant_site(session: Session) -> object:
@@ -154,16 +154,12 @@ def engine(database_url: str) -> Iterator[Engine]:
     engine = build_engine(database_url)
     try:
         with Session(engine) as session:
-            session.add(User(username="ben", display_name="Ben", role="engineer", is_active=True))
+            user = User(username="ben", display_name="Ben", role="engineer", is_active=True)
+            session.add(user)
+            session.flush()
+            session.add(SiteGrant(user_id=user.id, site_id=None))
             for code in ("HOME", RELEASED):
-                create_location(
-                    session,
-                    "ada",
-                    kind=LocationKind.SITE,
-                    code=code,
-                    name=f"Campus {code}",
-                    parent_id=None,
-                )
+                session.add(Location(kind="site", code=code, name=f"Campus {code}"))
             _add_asset(session, "HOME")
         yield engine
     finally:

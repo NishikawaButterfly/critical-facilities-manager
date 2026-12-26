@@ -37,15 +37,15 @@ async def test_site_scoped_engineer_cannot_write_on_another_site(client: AsyncCl
     renamed = await client.patch(
         f"/api/v1/assets/{asset_b['id']}", json={"name": "Renamed"}, headers=eng_a
     )
-    assert renamed.status_code == 403
-    assert renamed.json()["error_code"] == "auth.scope_forbidden"
+    assert renamed.status_code == 404
+    assert renamed.json()["error_code"] == "asset.not_found"
 
     transitioned = await client.post(
         f"/api/v1/assets/{asset_b['id']}/transition",
         json={"to_status": "installed"},
         headers=eng_a,
     )
-    assert transitioned.status_code == 403
+    assert transitioned.status_code == 404
 
     created = await client.post(
         "/api/v1/assets",
@@ -58,7 +58,7 @@ async def test_site_scoped_engineer_cannot_write_on_another_site(client: AsyncCl
         },
         headers=eng_a,
     )
-    assert created.status_code == 403
+    assert created.status_code == 422
 
     order = await client.post(
         "/api/v1/maintenance-orders",
@@ -70,14 +70,14 @@ async def test_site_scoped_engineer_cannot_write_on_another_site(client: AsyncCl
         },
         headers=eng_a,
     )
-    assert order.status_code == 403
+    assert order.status_code == 422
 
     incident = await client.post(
         "/api/v1/incidents",
         json={"asset_id": asset_b["id"], "severity": "low", "title": "Alarm"},
         headers=eng_a,
     )
-    assert incident.status_code == 403
+    assert incident.status_code == 422
 
     # The same user retains full write authority on their own site.
     asset_a = await create_asset(client, site_a["room"]["id"], tag="UPS-A-01")
@@ -86,8 +86,8 @@ async def test_site_scoped_engineer_cannot_write_on_another_site(client: AsyncCl
     )
     assert allowed.status_code == 200
 
-    # Reads follow the same grants: site B's asset is not there to be read,
-    # and answers what a missing asset answers (see tests/test_read_scope.py).
+    # Reads follow the same grants, and both answer what a missing asset
+    # answers (see tests/test_read_scope.py and tests/test_write_scope.py).
     fetched = await client.get(f"/api/v1/assets/{asset_b['id']}", headers=eng_a)
     assert fetched.status_code == 404
     assert fetched.json()["error_code"] == "asset.not_found"
@@ -202,16 +202,6 @@ async def test_unsited_objects_require_an_installation_wide_grant(client: AsyncC
     )
     assert new_site.status_code == 403
 
-    # So does deleting one, even an empty site.
-    empty = await client.post(
-        "/api/v1/locations",
-        json={"kind": "site", "code": "CAMP-E", "name": "Campus E"},
-        headers=ACTOR,
-    )
-    assert empty.status_code == 201
-    deleted = await client.delete(f"/api/v1/locations/{empty.json()['id']}", headers=eng_a)
-    assert deleted.status_code == 403
-
     # An installation-wide engineer creates procedures as before.
     allowed = await client.post(
         "/api/v1/procedures",
@@ -237,8 +227,8 @@ async def test_moving_an_asset_across_sites_requires_both_grants(client: AsyncCl
         json={"location_id": site_b["room"]["id"]},
         headers=eng_a,
     )
-    assert denied.status_code == 403
-    assert denied.json()["error_code"] == "auth.scope_forbidden"
+    assert denied.status_code == 422
+    assert denied.json()["error_code"] == "asset.location_not_found"
 
     moved = await client.patch(
         f"/api/v1/assets/{asset['id']}",
@@ -267,8 +257,8 @@ async def test_four_eyes_flows_enforce_the_second_actors_scope(client: AsyncClie
 
     # The issuer differs from the requester but is scoped to the wrong site.
     denied = await client.post(f"/api/v1/work-permits/{permit_id}/issue", headers=eng_b)
-    assert denied.status_code == 403
-    assert denied.json()["error_code"] == "auth.scope_forbidden"
+    assert denied.status_code == 404
+    assert denied.json()["error_code"] == "work_permit.not_found"
 
     # A second site-A engineer may issue it.
     issued = await client.post(f"/api/v1/work-permits/{permit_id}/issue", headers=eng_a2)
@@ -283,7 +273,7 @@ async def test_four_eyes_flows_enforce_the_second_actors_scope(client: AsyncClie
         json={"closing_note": "Fixed."},
         headers=eng_b,
     )
-    assert close_denied.status_code == 403
+    assert close_denied.status_code == 404
     close_allowed = await client.post(
         f"/api/v1/punch-items/{punch['id']}/close",
         json={"closing_note": "Fixed."},
@@ -403,7 +393,7 @@ async def test_grants_api_lifecycle(client: AsyncClient) -> None:
         },
         headers=headers,
     )
-    assert denied.status_code == 403
+    assert denied.status_code == 422
     allowed = await client.post(
         "/api/v1/assets",
         json={

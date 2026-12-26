@@ -17,7 +17,6 @@ from ..domain import (
 )
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Asset, Location, PunchItem
-from .locks import lock_row
 
 ENTITY_TYPE = "punch_item"
 
@@ -46,13 +45,6 @@ def _not_found(punch_item_id: str) -> NotFoundError:
     )
 
 
-def get_punch_item(session: Session, punch_item_id: str) -> PunchItem:
-    item = session.get(PunchItem, punch_item_id)
-    if item is None:
-        raise _not_found(punch_item_id)
-    return item
-
-
 def read_punch_item(
     session: Session, punch_item_id: str, readable: ColumnElement[bool]
 ) -> PunchItem:
@@ -71,34 +63,16 @@ def create_punch_item(
     session: Session,
     actor: str,
     *,
-    asset_id: str | None,
-    location_id: str | None,
+    scope: Asset | Location,
     category: PunchItemCategory,
     severity: PunchItemSeverity,
     title: str,
     description: str | None,
     due_date: date | None,
 ) -> PunchItem:
-    if (asset_id is None) == (location_id is None):
-        raise RuleViolationError(
-            "A punch item is scoped to exactly one of an asset or a location.",
-            error_code="punch_item.exactly_one_scope",
-        )
-    if asset_id is not None and session.get(Asset, asset_id) is None:
-        raise RuleViolationError(
-            f"Asset {asset_id} was not found.",
-            error_code="punch_item.asset_not_found",
-        )
-    if location_id is not None and (
-        lock_row(session, Location, location_id, exclusive=False) is None
-    ):
-        raise RuleViolationError(
-            f"Location {location_id} was not found.",
-            error_code="punch_item.location_not_found",
-        )
     item = PunchItem(
-        asset_id=asset_id,
-        location_id=location_id,
+        asset_id=scope.id if isinstance(scope, Asset) else None,
+        location_id=scope.id if isinstance(scope, Location) else None,
         category=category.value,
         severity=severity.value,
         status=PunchItemStatus.OPEN.value,
