@@ -6,6 +6,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `uv.lock` pins the version and the hashes of every package. CI tests those and
+  checks them against known advisories, also once a week. It used to take the
+  newest versions on the day of the run.
+
 ### Fixed
 
 - Two requests at the same moment for one maintenance order no longer overwrite

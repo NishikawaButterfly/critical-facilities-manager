@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Mondays, so that a new advisory on a locked package fails a run within a
+    # week even when nothing is pushed.
+    - cron: "23 6 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -30,11 +34,18 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
 
       - name: Install project
-        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+        # The versions of uv.lock, each file checked against its hash. It
+        # fails if the lock does not match pyproject.toml.
+        run: |
+          uv sync --locked --extra dev --python "$(which python)"
+          echo "${PWD}/.venv/bin" >> "${GITHUB_PATH}"
 
       - name: Check formatting
         run: ruff format --check --diff .
@@ -51,6 +62,17 @@ jobs:
         # not. Local runs skip coverage to stay fast; this is the only
         # place the threshold lives.
         run: python -m pytest --cov=cfm --cov-fail-under=96
+
+      - name: Audit the locked packages
+        # What an installation needs, against the advisories of OSV. The lock
+        # keeps a version until somebody raises it, so an advisory on one has
+        # to fail here.
+        if: ${{ !cancelled() }}
+        run: |
+          uv export --quiet --locked --no-default-groups --no-emit-project \
+            --output-file "${RUNNER_TEMP}/requirements.txt"
+          pip-audit --requirement "${RUNNER_TEMP}/requirements.txt" --require-hashes \
+            --disable-pip --strict --vulnerability-service osv --progress-spinner off
 
       - name: Migration chain against a fresh database
         env:
@@ -97,11 +119,16 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
 
       - name: Install project
-        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+        run: |
+          uv sync --locked --extra dev --python "$(which python)"
+          echo "${PWD}/.venv/bin" >> "${GITHUB_PATH}"
 
       - name: Migration chain against PostgreSQL
         # The first real execution of every PostgreSQL branch in the
@@ -145,11 +172,16 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
 
       - name: Install project
-        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev,browser]"
+        run: |
+          uv sync --locked --extra dev --extra browser --python "$(which python)"
+          echo "${PWD}/.venv/bin" >> "${GITHUB_PATH}"
 
       - name: Resolve the browser cache key
         # Playwright refuses to drive a browser build other than the one

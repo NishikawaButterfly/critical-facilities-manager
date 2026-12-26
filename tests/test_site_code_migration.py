@@ -30,7 +30,7 @@ def _insert(engine: Engine, location_id: str, code: str, parent_id: str | None =
     kind = "site" if parent_id is None else "building"
     values = {"id": location_id, "kind": kind, "code": code, "parent_id": parent_id}
     with engine.begin() as connection:
-        connection.execute(statement, {**values, "now": datetime.now(UTC)})
+        connection.execute(statement, {**values, "now": str(datetime.now(UTC))})
 
 
 @pytest.fixture

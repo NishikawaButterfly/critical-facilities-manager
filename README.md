@@ -270,6 +270,10 @@ python scripts/bootstrap_admin.py your-admin-name  # first run only; prints the 
 uvicorn cfm.main:app --reload
 ```
 
+That takes the newest version of each package that `pyproject.toml` allows. CI
+tests the versions that `uv.lock` pins, and `uv sync --locked --extra dev`
+installs those. After a change of the requirements, run `uv lock`.
+
 The bootstrap script refuses to run once any user exists; from then on,
 users and tokens are managed through the API with an admin token.
 
