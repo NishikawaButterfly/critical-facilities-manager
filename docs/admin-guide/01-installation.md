@@ -7,7 +7,8 @@
 - **Python 3.12 or newer.** The package declares `requires-python = ">=3.12"`.
   CI builds and tests on 3.12 and 3.13; this guide was verified on CPython
   3.13.3.
-- **A checkout of the repository.** Not just the package — see
+- **A checkout of the repository, or the source archive of a
+  [release](../releases.md).** Not just the package — see
   [what the package ships](#what-the-package-ships) below.
 - **A writable directory for the evidence store** and, if you use SQLite, for
   the database file.
@@ -30,6 +31,12 @@ uvicorn, SQLAlchemy, Alembic, psycopg, pydantic, pydantic-settings, and
 python-multipart. Add the `dev` extra (`pip install -e ".[dev]"`) if you also
 want to run the test suite on the deployment host; it pulls in pytest, mypy,
 ruff, and httpx, none of which the application needs at runtime.
+
+It takes the newest version of each package that `pyproject.toml` allows. To get
+the versions that CI tests, which `uv.lock` pins with their hashes, use
+[uv](https://docs.astral.sh/uv/) instead: `uv sync --locked` makes `.venv` and
+installs them into it. The [files of a release](../releases.md#install-a-release)
+have the same versions, for an installation with `pip`.
 
 The PostgreSQL driver is a hard dependency, not an extra: `psycopg[binary]`
 installs whether or not you use PostgreSQL. That means a SQLite deployment
@@ -110,8 +117,9 @@ head revision: 0009 | database now at: 0009
 bootstrapped: installed-admin | token length: 43
 ```
 
-**Recommendation: deploy from a checkout.** Install with `pip install -e .`
-from the cloned repository and keep the working tree in place. You then have
+**Recommendation: deploy from a checkout**, or from the source archive of a
+release, which has the same files. Install with `pip install -e .` from the
+cloned repository and keep the working tree in place. You then have
 `alembic.ini`, both scripts, and `.env.example` where the rest of this guide
 expects them. A wheel-only install is supported, but every migration and
 bootstrap step becomes a `python -c` invocation of the helpers above.

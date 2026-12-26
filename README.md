@@ -299,7 +299,9 @@ given in [Locks](docs/architecture/locks.md).
 
 Installing, configuring, migrating, securing, backing up, restoring, and
 upgrading a deployment are covered chapter by chapter in the
-[Administrator and Deployment Guide](docs/admin-guide/README.md).
+[Administrator and Deployment Guide](docs/admin-guide/README.md). A release has
+files to install, with a signature that shows where they were built: see
+[Releases](docs/releases.md).
 
 ## Demo dataset
 
