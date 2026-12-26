@@ -4,10 +4,12 @@ Uploading is always an attach: the file arrives as multipart form data on
 the domain object it evidences, the site-scope check guards it exactly
 like any other write on that target, and the audit entry carries the
 content hash. Reads follow the scope of that target too, all the way
-down: a listing answers only for a record the caller may read, and object
-metadata and content answer only while at least one of the object's
-attachments hangs off a record the caller may read — so evidence is not a
-side door into another site's work. The bytes are re-verified against the
+down: a listing answers only for a record the caller may read, an attachment
+follows its record, and object metadata and content answer only while at least
+one of the object's attachments hangs off a record the caller may read — so
+evidence is not a side door into another site's work. What was declared about
+a file comes from an attachment the caller may read as well, never from the
+first upload of the same bytes. The bytes are re-verified against the
 recorded hash before they are served, always with an attachment
 disposition and ``nosniff`` because the content type is a client
 declaration. There is no delete endpoint anywhere below: evidence is
@@ -19,18 +21,26 @@ from __future__ import annotations
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, File, Form, Response, UploadFile
+from fastapi import APIRouter, File, Form, Path, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from ..config import Settings
 from ..evidence import EvidenceStore
-from ..models import CommissioningTest, EvidenceObject, MaintenanceOrder, PunchItem, WorkPermit
+from ..models import (
+    CommissioningTest,
+    EvidenceAttachment,
+    MaintenanceOrder,
+    PunchItem,
+    WorkPermit,
+)
 from ..schemas import EvidenceAttachmentResponse, EvidenceObjectResponse
 from ..services.commissioning import read_test
 from ..services.evidence import (
     AttachTarget,
     attachments_for,
-    read_evidence_object,
+    file_shown_as,
+    read_attachment,
+    read_object_attachment,
     store_and_attach,
     verified_content,
 )
@@ -53,6 +63,10 @@ NoteDep = Annotated[
     str | None,
     Form(description="Optional note recording why this file evidences the target."),
 ]
+AttachmentId = Annotated[
+    int, Path(ge=1, le=2**31 - 1, description="The number of the attachment, as listed.")
+]
+"""Bounded by the column, so that no number makes the database fail."""
 
 
 def _attach(
@@ -215,12 +229,22 @@ def list_permit_evidence(
     return [evidence_attachment_response(entry) for entry in attachments_for(session, permit)]
 
 
+@router.get("/evidence-attachments/{attachment_id}", response_model=EvidenceAttachmentResponse)
+def get_evidence_attachment_endpoint(
+    attachment_id: AttachmentId, session: SessionDep, access: SiteAccessDep
+) -> EvidenceAttachmentResponse:
+    return evidence_attachment_response(
+        read_attachment(session, attachment_id, access.readable(EvidenceAttachment))
+    )
+
+
 @router.get("/evidence-objects/{object_id}", response_model=EvidenceObjectResponse)
 def get_evidence_object_endpoint(
     object_id: str, session: SessionDep, access: SiteAccessDep
 ) -> EvidenceObjectResponse:
+    """The object, with the declaration of its earliest attachment the caller may read."""
     return evidence_object_response(
-        read_evidence_object(session, object_id, access.readable(EvidenceObject))
+        read_object_attachment(session, object_id, access.readable(EvidenceAttachment))
     )
 
 
@@ -239,23 +263,42 @@ def _content_disposition(filename: str) -> str:
     return f"attachment; filename=\"{fallback or 'evidence'}\"; filename*=UTF-8''{encoded}"
 
 
-@router.get("/evidence-objects/{object_id}/content", response_class=Response)
-def download_evidence_object(
-    object_id: str, session: SessionDep, access: SiteAccessDep, store: EvidenceStoreDep
-) -> Response:
-    """The stored bytes, re-verified against the recorded SHA-256 first.
+def _download(store: EvidenceStore, attachment: EvidenceAttachment) -> Response:
+    """The stored bytes under what this attachment declares, re-verified first.
 
     A corrupted or missing object answers 500 instead of serving silently
     wrong bytes. Content is always served as an attachment with
     ``nosniff`` because the content type is a client declaration.
     """
-    evidence_object = read_evidence_object(session, object_id, access.readable(EvidenceObject))
-    content = verified_content(store, evidence_object)
+    filename, content_type = file_shown_as(attachment)
     return Response(
-        content=content,
-        media_type=evidence_object.content_type,
+        content=verified_content(store, attachment.evidence_object),
+        media_type=content_type,
         headers={
-            "Content-Disposition": _content_disposition(evidence_object.filename),
+            "Content-Disposition": _content_disposition(filename),
             "X-Content-Type-Options": "nosniff",
         },
+    )
+
+
+@router.get("/evidence-attachments/{attachment_id}/content", response_class=Response)
+def download_evidence_attachment(
+    attachment_id: AttachmentId,
+    session: SessionDep,
+    access: SiteAccessDep,
+    store: EvidenceStoreDep,
+) -> Response:
+    """The stored bytes, re-verified, under the name declared with this attachment."""
+    return _download(
+        store, read_attachment(session, attachment_id, access.readable(EvidenceAttachment))
+    )
+
+
+@router.get("/evidence-objects/{object_id}/content", response_class=Response)
+def download_evidence_object(
+    object_id: str, session: SessionDep, access: SiteAccessDep, store: EvidenceStoreDep
+) -> Response:
+    """The stored bytes, re-verified, under the name that the object's metadata shows."""
+    return _download(
+        store, read_object_attachment(session, object_id, access.readable(EvidenceAttachment))
     )

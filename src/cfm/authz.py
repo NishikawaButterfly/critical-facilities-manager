@@ -50,7 +50,6 @@ from .models import (
     Constraint,
     ConstraintMember,
     EvidenceAttachment,
-    EvidenceObject,
     Incident,
     Location,
     MaintenanceOrder,
@@ -130,9 +129,6 @@ READ_SCOPES: Final[dict[type[Base], Callable[[Sequence[str]], ColumnElement[bool
     ),
     ConstraintMember: _memberships_of,
     EvidenceAttachment: _attachments_of,
-    EvidenceObject: lambda sites: EvidenceObject.id.in_(
-        select(EvidenceAttachment.evidence_object_id).where(_attachments_of(sites))
-    ),
     # The audit trail is filtered on what each entry recorded when it was
     # written, never on where the entity sits today: an asset that later
     # moved between sites must not carry its old history into the new one.
@@ -142,8 +138,9 @@ READ_SCOPES: Final[dict[type[Base], Callable[[Sequence[str]], ColumnElement[bool
 
 Every such table appears here exactly once, so the read boundary can be
 read off in one place. A table that is not here has none by decision
-(procedures, users, tokens, grants) or is read only inside another record
-(commissioning evidence), and asking for its read filter raises
+(procedures, users, tokens, grants) or is read only through another record
+(commissioning evidence, and the evidence objects and declarations behind an
+attachment), and asking for its read filter raises
 :class:`KeyError` rather than silently admitting everything.
 """
 

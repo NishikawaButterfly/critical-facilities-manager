@@ -19,6 +19,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from sqlalchemy import Engine, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from cfm.authz import SiteAccess
@@ -29,14 +30,16 @@ from cfm.main import create_app
 from cfm.migrate import upgrade_to_head
 from cfm.models import (
     Asset,
+    AuditEntry,
     EvidenceAttachment,
+    EvidenceDeclaration,
     EvidenceObject,
     Location,
     MaintenanceOrder,
     SiteGrant,
     User,
 )
-from cfm.services.evidence import store_and_attach
+from cfm.services.evidence import declaration_of, file_shown_as, store_and_attach
 
 from .conftest import (
     ACTOR,
@@ -398,3 +401,52 @@ def test_a_record_that_closes_during_the_upload_takes_no_evidence(
     assert refusal(engine, _upload(store, "SOUTH")) == "evidence.target_not_active"
     with Session(engine) as session:
         assert session.scalars(select(EvidenceAttachment)).all() == []
+
+
+def test_an_attachment_inserted_by_hand_has_no_recorded_declaration(
+    engine: Engine, tmp_path: Path
+) -> None:
+    refusal(engine, _upload(EvidenceStore(tmp_path / "evidence"), "SOUTH"))
+    with Session(engine) as session:
+        stored = session.scalars(select(EvidenceObject)).one()
+        order = select(MaintenanceOrder.id).where(MaintenanceOrder.title == "NORTH")
+        session.add(
+            EvidenceAttachment(
+                evidence_object_id=stored.id,
+                order_id=session.scalars(order).one(),
+                attached_by="ben",
+            )
+        )
+        session.commit()
+        by_upload, by_hand = session.scalars(
+            select(EvidenceAttachment).order_by(EvidenceAttachment.id)
+        )
+        assert declaration_of(by_upload).origin == "attach"
+        entry = session.scalars(select(AuditEntry)).one()
+        assert declaration_of(by_upload).source_audit_entry_id == entry.id
+        assert file_shown_as(by_upload) == ("south.jpg", "image/jpeg")
+        assert declaration_of(by_hand).origin == "unrecorded"
+        assert file_shown_as(by_hand) == (
+            f"evidence-{stored.sha256[:12]}",
+            "application/octet-stream",
+        )
+
+
+@pytest.mark.parametrize(
+    "contradiction",
+    [
+        {"origin": "guessed", "filename": "a.pdf", "content_type": "application/pdf"},
+        {"origin": "attach"},
+        {"origin": "unrecorded", "filename": "a.pdf", "content_type": "application/pdf"},
+        {"origin": "attach", "filename": "a.pdf"},
+    ],
+    ids=["unknown_origin", "attach_without_a_file", "unrecorded_with_a_file", "half_a_file"],
+)
+def test_the_database_refuses_a_declaration_that_contradicts_itself(
+    engine: Engine, contradiction: dict[str, str]
+) -> None:
+    """The constraints are looked at before the attachment, so none is needed here."""
+    with Session(engine) as session:
+        session.add(EvidenceDeclaration(attachment_id=1, **contradiction))
+        with pytest.raises(IntegrityError, match="ck_evidence_declarations"):
+            session.commit()

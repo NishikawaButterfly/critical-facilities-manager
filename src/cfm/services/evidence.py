@@ -123,26 +123,66 @@ def _capped_chunks(
         chunk = stream.read(UPLOAD_CHUNK_BYTES)
 
 
-def read_evidence_object(
+def read_object_attachment(
     session: Session, object_id: str, readable: ColumnElement[bool]
-) -> EvidenceObject:
-    """The stored object addressed by ``object_id``, if this request may read it.
+) -> EvidenceAttachment:
+    """The earliest attachment of the object that this request may read.
 
     An evidence object is readable through the domain objects it evidences:
     the same bytes may hang off several targets, and one attachment the
     caller's grants cover is enough. An object with no such attachment
     answers exactly what a missing one answers, so evidence cannot become a
-    way around the scope of the record it belongs to.
+    way around the scope of the record it belongs to. The attachment also
+    says what the caller is shown of the object's origin.
     """
-    evidence_object = session.scalar(
-        select(EvidenceObject).where(EvidenceObject.id == object_id, readable)
-    )
-    if evidence_object is None:
+    attachment = session.scalars(
+        select(EvidenceAttachment)
+        .where(EvidenceAttachment.evidence_object_id == object_id, readable)
+        .order_by(EvidenceAttachment.id)
+        .limit(1)
+    ).first()
+    if attachment is None:
         raise NotFoundError(
             f"Evidence object {object_id} was not found.",
             error_code="evidence.not_found",
         )
-    return evidence_object
+    return attachment
+
+
+def read_attachment(
+    session: Session, attachment_id: int, readable: ColumnElement[bool]
+) -> EvidenceAttachment:
+    """The attachment with this number, if this request may read the record it is on.
+
+    One on a record outside the caller's grants answers what a missing one does.
+    """
+    attachment = session.scalar(
+        select(EvidenceAttachment).where(EvidenceAttachment.id == attachment_id, readable)
+    )
+    if attachment is None:
+        raise NotFoundError(
+            f"Evidence attachment {attachment_id} was not found.",
+            error_code="evidence.attachment_not_found",
+        )
+    return attachment
+
+
+def declaration_of(attachment: EvidenceAttachment) -> EvidenceDeclaration:
+    """What was declared with this attachment. A row inserted by hand has nothing recorded."""
+    return attachment.declaration or EvidenceDeclaration(origin=DeclarationOrigin.UNRECORDED)
+
+
+def file_shown_as(attachment: EvidenceAttachment) -> tuple[str, str]:
+    """The filename and the content type to serve the bytes of this attachment under.
+
+    Where none was recorded the name is made from the hash. The object's row
+    has a name too, but it may come from a site that the reader cannot read.
+    """
+    declaration = declaration_of(attachment)
+    return (
+        declaration.filename or f"evidence-{attachment.evidence_object.sha256[:12]}",
+        declaration.content_type or DEFAULT_CONTENT_TYPE,
+    )
 
 
 def attachments_for(session: Session, target: AttachTarget) -> Sequence[EvidenceAttachment]:
