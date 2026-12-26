@@ -49,7 +49,7 @@ is the whole reason `CFM_DB_AUTO_UPGRADE` defaults to off
 
 ```
 $ alembic current
-0006 (head)
+0007 (head)
 $ alembic check
 No new upgrade operations detected.
 ```
@@ -98,7 +98,15 @@ another site took its past along. From 0.3.1 each of those records keeps the
 site where it was recorded. Migration `0006` gives a site to the ones that exist
 already, worked out from the audit trail. If no asset ever moved between two
 sites, and no location with punch items was deleted, nobody will see a
-difference.
+difference in them.
+
+Migration `0007` adds to each new audit entry the site that it concerns. A token
+limited to some sites then reads the entries about them, whichever grant covered
+the work. The entries that exist already did not record their site, and the
+migration does not guess it: they get none, and keep the rule of 0.3.0. The
+manual says [what is shown of
+them](../user-guide/14-audit-trail.md#entries-older-than-release-031). There is
+nothing to decide before this one, and it changes no stored row.
 
 ### Look before you migrate
 
@@ -201,6 +209,10 @@ down why, because the audit trail will not show it:
 UPDATE maintenance_orders SET site_id = '<id of the site>' WHERE id = '<id of the order>';
 ```
 
+A script of your own that writes to `audit_entries` has to name the site in
+`resource_scope`, as `site:<id>` or `installation`. Without it the database
+refuses the row.
+
 ## Downtime
 
 There is downtime, and the design assumes it. The service must be stopped while
@@ -220,13 +232,13 @@ models, and the refuse-to-start check only runs at startup.
 **Restore the backup. Do not downgrade.**
 
 Alembic's downgrades are schema operations, and removing a schema removes the
-data in it. So `0006` refuses to go back once the database holds an order, a
-permit, an incident, a test or a punch item, because the site of each would be
-lost:
+data in it. So `0007` refuses to go back once an audit entry has recorded its
+site, and `0006` once the database holds an order, a permit, an incident, a test
+or a punch item, because the site of each would be lost:
 
 ```
-$ alembic downgrade 0005
-FAILED: Refusing to downgrade 0006: the site of every record (16) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+$ alembic downgrade 0006
+FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```
 
 On a database without any, `alembic downgrade base` runs, and leaves

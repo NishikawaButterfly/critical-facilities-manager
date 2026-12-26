@@ -86,6 +86,7 @@ def create_incident(
         entity_type=ENTITY_TYPE,
         entity_id=incident.id,
         action="created",
+        site_id=incident.site_id,
         before=None,
         after=incident_snapshot(incident),
     )
@@ -129,6 +130,7 @@ def transition_incident(
         entity_type=ENTITY_TYPE,
         entity_id=incident.id,
         action="status_changed",
+        site_id=incident.site_id,
         before=before,
         after=after,
     )
@@ -180,6 +182,7 @@ def create_corrective_order(
         entity_type=ORDER_ENTITY_TYPE,
         entity_id=order.id,
         action="created",
+        site_id=order.site_id,
         before=None,
         after=order_snapshot(order),
     )
@@ -189,6 +192,7 @@ def create_corrective_order(
         entity_type=ORDER_ENTITY_TYPE,
         entity_id=order.id,
         action="created_from_incident",
+        site_id=order.site_id,
         before=None,
         after={"incident_id": incident.id},
     )
@@ -198,6 +202,7 @@ def create_corrective_order(
         entity_type=ENTITY_TYPE,
         entity_id=incident.id,
         action="corrective_order_created",
+        site_id=incident.site_id,
         before={"corrective_order_id": None},
         after={"corrective_order_id": order.id},
     )

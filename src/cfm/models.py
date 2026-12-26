@@ -12,10 +12,12 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 
@@ -458,15 +460,27 @@ class AuditEntry(Base):
     Nothing in the code base updates or deletes these rows, and the API only
     exposes reads. ``scope`` records the authorization scope a domain write
     was covered by ("installation" or "site:<id>"); it is null for actions
-    that carry no site-scope check, such as user and token management. That
-    stored label is also what read authorization uses: a site-scoped reader
-    sees an entry when the scope recorded at write time is one of their
-    grants, so history is judged by the evidence written with it rather
-    than by where the entity happens to sit today. Entries about accounts
-    are the admin role's to read, whatever their label (see :mod:`cfm.authz`).
+    that carry no site-scope check, such as user and token management.
+    ``resource_scope`` records what the entry concerns, in the same labels: the
+    site of the record when it was written, or the installation for what belongs
+    to no site. It is null in the entries that are older than the column, and a
+    trigger refuses a new one without it. Read authorization uses these stored
+    labels, so history is judged by the evidence written with it rather than by
+    where the entity happens to sit today (see :mod:`cfm.audit_view`). Entries
+    about accounts are the admin role's to read (see :mod:`cfm.authz`).
     """
 
     __tablename__ = "audit_entries"
+    __table_args__ = (
+        Index("ix_audit_entries_resource_scope_id", "resource_scope", "id"),
+        Index(
+            "ix_audit_entries_legacy_scope_id",
+            "scope",
+            "id",
+            sqlite_where=text("resource_scope IS NULL"),
+            postgresql_where=text("resource_scope IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     occurred_at: Mapped[datetime] = mapped_column(
@@ -477,6 +491,7 @@ class AuditEntry(Base):
     entity_id: Mapped[str] = mapped_column(String(36), index=True)
     action: Mapped[str] = mapped_column(String(32), index=True)
     scope: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    resource_scope: Mapped[str | None] = mapped_column(String(64), nullable=True)
     before: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     after: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

@@ -14,10 +14,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..audit import record_audit
-from ..authz import scope_label
 from ..domain import LocationKind
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Location, SiteGrant, User
+from ..scopes import scope_label
 from .locks import lock_row
 
 ENTITY_TYPE = "site_grant"
@@ -129,6 +129,7 @@ def create_site_grant(
         entity_type=ENTITY_TYPE,
         entity_id=grant.id,
         action="created",
+        site_id=None,
         before=None,
         after=grant_snapshot(grant),
     )
@@ -143,6 +144,7 @@ def delete_site_grant(session: Session, actor: str, grant: SiteGrant) -> None:
         entity_type=ENTITY_TYPE,
         entity_id=grant.id,
         action="deleted",
+        site_id=None,
         before=grant_snapshot(grant),
         after=None,
     )

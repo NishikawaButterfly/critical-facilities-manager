@@ -46,15 +46,16 @@ one, which reports healthy and fails only on download
 ([Backups](11-backups.md#why-a-database-backup-alone-is-incoherent)).
 
 **The append-only triggers came back with the schema.** They are part of the
-schema, created by migrations `0004`, `0005` and `0006`, so a restore of the
-database restores them. On another restored database, at `0006` and with 68
-audit entries:
+schema, created by migrations `0004` to `0007`, so a restore of the database
+restores them. On another restored database, at `0007` and with 69 audit
+entries:
 
 ```
 $ sqlite3 cfm.db "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"
 trg_audit_entries_no_delete
 trg_audit_entries_no_replace
 trg_audit_entries_no_update
+trg_audit_entries_resource_scope_required
 trg_commissioning_evidence_no_delete
 trg_commissioning_evidence_no_replace
 trg_commissioning_evidence_no_update
@@ -69,8 +70,9 @@ trg_site_attributions_no_replace
 trg_site_attributions_no_update
 ```
 
-Fifteen triggers, three per protected table: one refuses `UPDATE`, one
-`DELETE`, and one an `INSERT` that names a stored key. And they fire — every
+Sixteen triggers. Three per protected table: one refuses `UPDATE`, one
+`DELETE`, and one an `INSERT` that names a stored key. And one that refuses an
+audit entry without the site it concerns. And they fire — every
 one of these was attempted against that database on a direct connection, and
 every one was refused:
 
@@ -85,15 +87,19 @@ DELETE FROM evidence_attachments
   -> IntegrityError: evidence_attachments is append-only: DELETE is not allowed
 UPDATE commissioning_evidence SET note='rewritten'
   -> IntegrityError: commissioning_evidence is append-only: UPDATE is not allowed
-INSERT OR REPLACE INTO audit_entries (id, occurred_at, actor, entity_type, entity_id, action)
-     SELECT id, occurred_at, 'someone-else', entity_type, entity_id, action
+INSERT OR REPLACE INTO audit_entries (id, occurred_at, actor, entity_type, entity_id, action, resource_scope)
+     SELECT id, occurred_at, 'someone-else', entity_type, entity_id, action, resource_scope
        FROM audit_entries WHERE id = 68
   -> IntegrityError: audit_entries is append-only: an INSERT colliding with an existing row is not allowed
+INSERT INTO audit_entries (occurred_at, actor, entity_type, entity_id, action)
+     VALUES ('2026-01-02', 'someone-else', 'asset', 'x', 'updated')
+  -> IntegrityError: audit_entries requires a resource scope on every new entry
 ```
 
-On PostgreSQL the same protection is one statement-level trigger per table
-plus a `plpgsql` function. It also covers `TRUNCATE`, and an
-`INSERT … ON CONFLICT DO UPDATE` or a `MERGE` that updates fires it;
+On PostgreSQL the same protection is one statement-level trigger per table over
+a `plpgsql` function, and one more trigger, with its own function, for the audit
+entry without a site. The statement-level triggers also cover `TRUNCATE`, and an
+`INSERT … ON CONFLICT DO UPDATE` or a `MERGE` that updates fires them;
 PostgreSQL has no `REPLACE`. That branch is exercised by CI rather than here.
 
 **Run this check after every restore.** Autogenerate cannot see triggers, so
@@ -108,7 +114,7 @@ $ curl -s $API/health
 $ curl -s -H "Authorization: Bearer $TOKEN" "$API/audit-entries?limit=1" | grep -o '"total":[0-9]*'
 $ curl -s -o /tmp/probe -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" \
     $API/evidence-objects/<a known object id>/content
-$ sqlite3 cfm.db "SELECT count(*) FROM sqlite_master WHERE type='trigger'"     # expect 15
+$ sqlite3 cfm.db "SELECT count(*) FROM sqlite_master WHERE type='trigger'"     # expect 16
 ```
 
 Keep a known object id with the backup documentation. Hunting for one during a

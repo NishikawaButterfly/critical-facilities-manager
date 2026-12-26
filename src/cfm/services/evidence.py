@@ -229,6 +229,7 @@ def store_and_attach(
         entity_type=entity_type,
         entity_id=target.id,
         action="evidence_attached",
+        site_id=target.site_id,
         before=None,
         after={
             "attachment_id": attachment.id,

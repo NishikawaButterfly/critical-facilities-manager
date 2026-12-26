@@ -95,7 +95,7 @@ CREATE DATABASE cfm OWNER cfm;
 ```
 
 The role needs ordinary DDL rights on its own database, because migrations
-create tables, indexes, a `plpgsql` function, and triggers. It does **not** need
+create tables, indexes, `plpgsql` functions, and triggers. It does **not** need
 superuser.
 
 ### Version requirement

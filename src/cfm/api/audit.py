@@ -37,12 +37,13 @@ def list_audit_entries(
     if actor is not None:
         query = query.where(AuditEntry.actor == actor)
         count_query = count_query.where(AuditEntry.actor == actor)
+    sites = access.readable_sites()
     total = session.scalar(count_query) or 0
     entries = session.scalars(
         query.order_by(AuditEntry.id.desc()).offset(page.offset).limit(page.limit)
     ).all()
     return Page[AuditEntryResponse](
-        items=[audit_entry_response(entry) for entry in entries],
+        items=[audit_entry_response(entry, sites) for entry in entries],
         total=total,
         limit=page.limit,
         offset=page.offset,

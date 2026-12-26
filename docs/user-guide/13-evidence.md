@@ -174,11 +174,12 @@ otherwise read — it reaches you through the reused `evidence_object` in the
 attach response, not through any field of the attachment itself. Separately,
 the audit entry written for the attachment records
 `content_already_stored`, which says whether identical bytes were already in
-the store; that flag lives in the trail, not in the attach response. Neither
-is content and neither grants access, but both are information crossing the
-site boundary; see
-[Known limitations](19-known-limitations.md). Whether the declaration should
-be recorded per attachment instead is an open decision.
+the store. A reader limited to some sites is
+[not shown that flag](14-audit-trail.md#what-you-see-of-the-trail). The
+declaration is not content and grants no access, but it is information crossing
+the site boundary; see
+[Known limitations](19-known-limitations.md). Whether it should be recorded per
+attachment instead is an open decision.
 
 ## Downloading and verifying
 
@@ -270,11 +271,15 @@ Every attachment writes an audit entry against the record it evidences:
 ```
 
 `content_already_stored` says whether these bytes were already in the store —
-`true` means this upload deduplicated onto content that arrived earlier. One
+`true` means this upload deduplicated onto content that arrived earlier. It is
+shown to installation-wide readers alone. One
 consequence is worth stating: the object's `filename` and `uploaded_by` are the
 declaration made by whoever uploaded the bytes *first*, which on a
 multi-site installation may be somebody on a site you cannot read. Your own
 attachment's audit entry records the declaration your request made.
+
+Entries made since release 0.3.1 also carry `resource_scope` and `withheld`
+([The audit trail](14-audit-trail.md#what-one-entry-contains)).
 
 Because the hash is in the audit trail, and the audit trail cannot be altered,
 the link between "this record" and "these exact bytes" is fixed at the moment of

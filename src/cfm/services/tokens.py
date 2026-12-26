@@ -99,6 +99,7 @@ def create_token(
         entity_type=ENTITY_TYPE,
         entity_id=token.id,
         action="created",
+        site_id=None,
         before=None,
         after=token_snapshot(token),
     )
@@ -119,6 +120,7 @@ def revoke_token(session: Session, actor: str, token: ApiToken) -> ApiToken:
         entity_type=ENTITY_TYPE,
         entity_id=token.id,
         action="revoked",
+        site_id=None,
         before={"revoked": False},
         after={"revoked": True},
     )

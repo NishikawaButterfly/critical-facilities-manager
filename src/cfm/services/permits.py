@@ -101,6 +101,7 @@ def create_permit(
         entity_type=ENTITY_TYPE,
         entity_id=permit.id,
         action="created",
+        site_id=permit.site_id,
         before=None,
         after=permit_snapshot(permit),
     )
@@ -154,6 +155,7 @@ def transition_permit(
         entity_type=ENTITY_TYPE,
         entity_id=permit.id,
         action="status_changed",
+        site_id=permit.site_id,
         before=before,
         after=after,
     )

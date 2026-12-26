@@ -8,11 +8,12 @@ database that is not at the newest one.
 
 ## The chain
 
-Six revisions, linear, no branches:
+Seven revisions, linear, no branches:
 
 ```
 $ alembic history
-0005 -> 0006 (head), A site of their own for the records of work.
+0006 -> 0007 (head), The site that each audit entry concerns, next to the authority behind it.
+0005 -> 0006, A site of their own for the records of work.
 0004 -> 0005, Refuse, on SQLite, an insert that names the key of an append-only row.
 0003 -> 0004, Database-level append-only enforcement for audit and evidence tables.
 0002 -> 0003, Verifiable file evidence.
@@ -20,7 +21,7 @@ $ alembic history
 <base> -> 0001, Schema baseline.
 ```
 
-`alembic heads` prints `0006 (head)`. Every command below reads
+`alembic heads` prints `0007 (head)`. Every command below reads
 `CFM_DATABASE_URL` (or `.env`, or the SQLite default) through the same settings
 object the application uses, so `alembic` always targets the database the
 application would serve. There is deliberately no `sqlalchemy.url` in
@@ -39,9 +40,10 @@ INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, Verifiable file 
 INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, Database-level append-only enforcement for audit and evidence tables.
 INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, Refuse, on SQLite, an insert that names the key of an append-only row.
 INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, A site of their own for the records of work.
+INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, The site that each audit entry concerns, next to the authority behind it.
 
 $ alembic current
-0006 (head)
+0007 (head)
 ```
 
 For SQLite the file is created by this command if it does not exist.
@@ -325,7 +327,7 @@ ERROR:    Application startup failed. Exiting.
 **A database behind head** (this one was stamped `0003`):
 
 ```
-cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0006. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
+cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0007. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
 ```
 
 **A database with tables but no Alembic stamp:**
@@ -356,7 +358,7 @@ rows a schema it does not know about.
 `CFM_DB_AUTO_UPGRADE=true` makes the application run `upgrade head` itself
 during startup. Verified: pointed at a database stamped `0003`, the process
 started and answered `{"status":"ok","version":"0.3.0","database":"ok"}`, with
-the database at `0006` afterwards.
+the database at `0007` afterwards.
 
 Safe when **all** of these hold:
 
@@ -386,9 +388,10 @@ INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, Verifiable file 
 INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, Database-level append-only enforcement for audit and evidence tables.
 INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, Refuse, on SQLite, an insert that names the key of an append-only row.
 INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, A site of their own for the records of work.
+INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, The site that each audit entry concerns, next to the authority behind it.
 
 $ alembic current
-0006 (head)
+0007 (head)
 $ alembic check
 No new upgrade operations detected.
 ```
@@ -433,8 +436,7 @@ FAILED: Target database is not up to date.
 ```
 
 What `check` does **not** prove is as important. Alembic's autogenerate cannot
-see triggers, so the append-only triggers installed by `0004`, `0005` and
-`0006` are invisible to it. A green `check` says nothing about whether they
+see triggers, so the ones installed by `0004` to `0007` are invisible to it. A green `check` says nothing about whether they
 exist. The project's test suite asserts them separately; on a live database,
 look for yourself
 ([Restore and disaster recovery](12-restore-and-disaster-recovery.md)
@@ -443,10 +445,12 @@ shows the query).
 ## Downgrades, and why they are not a rollback
 
 Every migration has a `downgrade`. On a database with no orders, permits,
-incidents, tests or punch items, the whole chain reverses cleanly:
+incidents, tests or punch items, and no audit entry made since `0007`, the whole
+chain reverses cleanly:
 
 ```
 $ alembic downgrade base
+INFO  [alembic.runtime.migration] Running downgrade 0007 -> 0006, …
 INFO  [alembic.runtime.migration] Running downgrade 0006 -> 0005, …
 INFO  [alembic.runtime.migration] Running downgrade 0005 -> 0004, …
 INFO  [alembic.runtime.migration] Running downgrade 0004 -> 0003, …
@@ -458,15 +462,23 @@ INFO  [alembic.runtime.migration] Running downgrade 0001 -> , Schema baseline.
 After which the only table left is `alembic_version` — verified. `downgrade
 base` is not a rollback, it is a delete of everything.
 
-With one such record in it, `0006` refuses, and the database stays as it was.
-Executed on a database with 16:
+With one such audit entry in it, `0007` refuses, because the site it concerns
+would be lost. Executed on a database with 69:
+
+```
+$ alembic downgrade 0006
+FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+```
+
+`0006` refuses in the same way if there is one record of work. Either way the
+database stays as it was. Executed on a database at `0006` with 16 of them:
 
 ```
 $ alembic downgrade 0005
 FAILED: Refusing to downgrade 0006: the site of every record (16) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```
 
-The revisions below it do not ask. On a database that is at `0005` or earlier,
+The revisions below `0006` do not ask. On a database that is at `0005` or earlier,
 `alembic downgrade 0002` drops the evidence tables with every row in them, and
 upgrading again brings back empty ones. The files stay on disk, and nothing says
 any more what they are.

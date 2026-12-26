@@ -115,6 +115,7 @@ def create_test(
         entity_type=ENTITY_TYPE,
         entity_id=test.id,
         action="created",
+        site_id=test.site_id,
         before=None,
         after=test_snapshot(test),
     )
@@ -138,6 +139,7 @@ def _append_evidence(
         entity_type=ENTITY_TYPE,
         entity_id=test.id,
         action="evidence_added",
+        site_id=test.site_id,
         before=None,
         after={"evidence_id": entry.id, "note": note},
     )
@@ -235,6 +237,7 @@ def record_result(
         entity_type=ENTITY_TYPE,
         entity_id=test.id,
         action="status_changed",
+        site_id=test.site_id,
         before={"status": current.value, "executed_by": None, "witnessed_by": None},
         after={
             "status": outcome.value,
@@ -299,6 +302,7 @@ def create_punch_item_from_test(
         entity_type=PUNCH_ITEM_ENTITY_TYPE,
         entity_id=item.id,
         action="created",
+        site_id=item.site_id,
         before=None,
         after=punch_item_snapshot(item),
     )
@@ -308,6 +312,7 @@ def create_punch_item_from_test(
         entity_type=PUNCH_ITEM_ENTITY_TYPE,
         entity_id=item.id,
         action="created_from_commissioning_test",
+        site_id=item.site_id,
         before=None,
         after={"commissioning_test_id": test.id},
     )
@@ -317,6 +322,7 @@ def create_punch_item_from_test(
         entity_type=ENTITY_TYPE,
         entity_id=test.id,
         action="punch_item_created",
+        site_id=test.site_id,
         before={"punch_item_id": None},
         after={"punch_item_id": item.id},
     )

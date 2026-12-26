@@ -89,6 +89,7 @@ def create_procedure(
         entity_type=ENTITY_TYPE,
         entity_id=procedure.id,
         action="created",
+        site_id=None,
         before=None,
         after=procedure_snapshot(procedure),
     )
@@ -129,6 +130,7 @@ def update_procedure(
         entity_type=ENTITY_TYPE,
         entity_id=procedure.id,
         action="updated",
+        site_id=None,
         before=changes_before,
         after=changes_after,
     )
@@ -152,6 +154,7 @@ def approve_procedure(session: Session, actor: str, procedure: Procedure) -> Pro
         entity_type=ENTITY_TYPE,
         entity_id=procedure.id,
         action="status_changed",
+        site_id=None,
         before={"status": current.value, "approved_by": None},
         after={"status": ProcedureStatus.APPROVED.value, "approved_by": actor},
     )
@@ -168,6 +171,7 @@ def retire_procedure(session: Session, actor: str, procedure: Procedure) -> Proc
         entity_type=ENTITY_TYPE,
         entity_id=procedure.id,
         action="status_changed",
+        site_id=None,
         before={"status": current.value},
         after={"status": ProcedureStatus.RETIRED.value},
     )
@@ -206,6 +210,7 @@ def create_new_version(session: Session, actor: str, procedure: Procedure) -> Pr
         entity_type=ENTITY_TYPE,
         entity_id=new_version.id,
         action="created",
+        site_id=None,
         before=None,
         after=procedure_snapshot(new_version),
     )

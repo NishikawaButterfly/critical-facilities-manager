@@ -489,5 +489,19 @@ class AuditEntryResponse(BaseModel):
             '"site:<id>"); null for actions that carry no site-scope check.'
         )
     )
+    resource_scope: str | None = Field(
+        description=(
+            'What the entry concerns: "site:<id>" for a record that belonged to a site when '
+            'it was written, "installation" for what belongs to none; null in the entries '
+            "that are older than this field."
+        )
+    )
     before: dict[str, Any] | None
     after: dict[str, Any] | None
+    withheld: list[str] = Field(
+        default_factory=list,
+        description=(
+            "The parts of the stored entry left out of this answer because they may tell of a "
+            "site the caller cannot read; empty for an installation-wide reader."
+        ),
+    )

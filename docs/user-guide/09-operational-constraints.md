@@ -156,6 +156,10 @@ leaves both on the record with the period each was in force. That is deliberate:
 a constraint that silently changed membership would make the audit trail
 unreadable.
 
+Creating and retiring a constraint is also recorded on each asset that it binds,
+as `constraint_joined` and `constraint_retired`, for the
+[readers of that asset's site](14-audit-trail.md#the-actions).
+
 ## Retiring a constraint
 
 ```

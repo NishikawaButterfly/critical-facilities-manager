@@ -86,6 +86,7 @@ def create_order(
         entity_type=ENTITY_TYPE,
         entity_id=order.id,
         action="created",
+        site_id=order.site_id,
         before=None,
         after=order_snapshot(order),
     )
@@ -127,6 +128,7 @@ def update_order(
         entity_type=ENTITY_TYPE,
         entity_id=order.id,
         action="updated",
+        site_id=order.site_id,
         before=changes_before,
         after=changes_after,
     )
@@ -272,6 +274,7 @@ def transition_order(
         entity_type=ENTITY_TYPE,
         entity_id=order.id,
         action="status_changed",
+        site_id=order.site_id,
         before=before,
         after=after,
     )

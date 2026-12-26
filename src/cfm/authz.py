@@ -5,11 +5,12 @@ grants say *where* that authority reaches — reads included. Every domain
 object resolves to the site it belongs to: an asset is on the site where it
 stands, locations walk up the tree, orders, permits, incidents, tests and
 punch items keep the site they were created on, evidence follows whatever
-it is attached to, and an audit entry carries the scope recorded when the
-write happened. A read only sees rows a grant covers, and a write looks up
-its target, and whatever its body names, with the same filter. An object
-outside the grants answers what a missing one does, so an id that exists out
-of scope cannot be told apart from an id that never existed.
+it is attached to, and an audit entry carries the site it concerned when it
+was written (:mod:`cfm.audit_view`). A read only sees rows a grant covers,
+and a write looks up its target, and whatever its body names, with the same
+filter. An object outside the grants answers what a missing one does, so an
+id that exists out of scope cannot be told apart from an id that never
+existed.
 
 Accounts are not site-scoped. The audit entries about users, tokens and
 grants follow the admin role, as ``/users`` does, and no grant opens them.
@@ -21,12 +22,12 @@ whoever can read one of the assets it binds, so the one that blocks an
 order is readable to the engineer it stops.
 
 Write checks run inside the endpoint functions, after the role gate
-admitted the write and the filter admitted the target. They must stay in
-that call frame: an admitted check records the scope it used in
-:data:`cfm.audit.current_scope`, which the service's audit write reads from
-the same request context. Read filters run inside the query instead —
-before ``COUNT``, ``OFFSET``, ``LIMIT`` and serialization — so a page never
-counts, skips, or reveals a row the caller may not read.
+admitted the write and the filter admitted the target. An admitted check
+notes the grant it used on the session, under :data:`cfm.scopes.ADMISSIONS`.
+The service's audit write looks up there the grant that covered the site of
+its entry, and fails if no check asked for that site. Read filters run inside
+the query instead — before ``COUNT``, ``OFFSET``, ``LIMIT`` and serialization
+— so a page never counts, skips, or reveals a row the caller may not read.
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ from sqlalchemy import ColumnElement, Select, and_, not_, or_, select, true
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.expression import CTE
 
-from .audit import current_scope
+from .audit_view import entries_of
 from .database import Base
 from .domain import UserRole
 from .errors import PermissionDeniedError
@@ -58,23 +59,8 @@ from .models import (
     User,
     WorkPermit,
 )
+from .scopes import ACCOUNT_ENTITY_TYPES, ADMISSIONS, INSTALLATION_SCOPE, site_scope
 from .services.locations import resolve_site_id
-
-INSTALLATION_SCOPE = "installation"
-"""Scope label of an installation-wide grant, which covers every site."""
-
-ACCOUNT_ENTITY_TYPES: Final = ("api_token", "site_grant", "user")
-"""The audit entries that say who has an account, and which tokens and grants."""
-
-
-def site_scope(site_id: str) -> str:
-    """The scope label of a grant on one site."""
-    return f"site:{site_id}"
-
-
-def scope_label(site_id: str | None) -> str:
-    """The scope label of a grant row (``None`` meaning installation-wide)."""
-    return INSTALLATION_SCOPE if site_id is None else site_scope(site_id)
 
 
 def _location_sites() -> CTE:
@@ -147,10 +133,10 @@ READ_SCOPES: Final[dict[type[Base], Callable[[Sequence[str]], ColumnElement[bool
     EvidenceObject: lambda sites: EvidenceObject.id.in_(
         select(EvidenceAttachment.evidence_object_id).where(_attachments_of(sites))
     ),
-    # The audit trail is filtered on the scope stored when the write
-    # happened, never on where the entity sits today: an asset that later
+    # The audit trail is filtered on what each entry recorded when it was
+    # written, never on where the entity sits today: an asset that later
     # moved between sites must not carry its old history into the new one.
-    AuditEntry: lambda sites: AuditEntry.scope.in_([site_scope(site) for site in sites]),
+    AuditEntry: entries_of,
 }
 """How each table with a site boundary narrows to the sites a request may read.
 
@@ -175,6 +161,8 @@ class SiteAccess:
         self._session = session
         self._user = user
         self._granted: frozenset[str | None] | None = None
+        self._admissions: dict[str | None, str] = {}
+        session.info[ADMISSIONS] = self._admissions
 
     def _grants(self) -> frozenset[str | None]:
         if self._granted is None:
@@ -186,12 +174,12 @@ class SiteAccess:
         return self._granted
 
     def require_site(self, site_id: str) -> None:
-        """Require a grant covering ``site_id`` and record the scope used.
+        """Require a grant covering ``site_id`` and note the one used.
 
-        A site grant is recorded over an installation-wide one when both
-        cover the target; when several checks guard one write (moving an
-        asset between sites), the scope recorded in the audit trail is the
-        one covering the last check — the site the object ends up under.
+        A site grant is noted over an installation-wide one when both cover
+        the target. When several checks guard one write (moving an asset
+        between sites), each site keeps the grant that covered it, and each
+        audit entry records the one of its own site.
 
         A write reads its target through :meth:`readable` first, and that
         filter follows the same grants, so nothing should be refused here.
@@ -200,10 +188,10 @@ class SiteAccess:
         """
         grants = self._grants()
         if site_id in grants:
-            current_scope.set(site_scope(site_id))
+            self._admissions[site_id] = site_scope(site_id)
             return
         if None in grants:
-            current_scope.set(INSTALLATION_SCOPE)
+            self._admissions[site_id] = INSTALLATION_SCOPE
             return
         raise PermissionDeniedError(
             f"User {self._user.username!r} holds no grant covering the site of this record; "
@@ -211,7 +199,7 @@ class SiteAccess:
             error_code="auth.scope_forbidden",
         )
 
-    def _readable_sites(self) -> tuple[str, ...] | None:
+    def readable_sites(self) -> tuple[str, ...] | None:
         """The sites this request may read, or ``None`` for every site.
 
         ``None`` is the installation-wide grant: it covers every site,
@@ -234,7 +222,7 @@ class SiteAccess:
         Audit entries about accounts are the admin role's to read, whatever
         the grants, because that is who ``/users`` answers.
         """
-        sites = self._readable_sites()
+        sites = self.readable_sites()
         in_scope = true() if sites is None else READ_SCOPES[entity](sites)
         if entity is not AuditEntry:
             return in_scope
@@ -246,7 +234,7 @@ class SiteAccess:
     def require_installation(self) -> None:
         """Require an installation-wide grant, for objects no single site owns."""
         if None in self._grants():
-            current_scope.set(INSTALLATION_SCOPE)
+            self._admissions[None] = INSTALLATION_SCOPE
             return
         raise PermissionDeniedError(
             f"User {self._user.username!r} holds no installation-wide grant; "

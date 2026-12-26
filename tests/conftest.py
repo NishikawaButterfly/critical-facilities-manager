@@ -7,7 +7,6 @@ import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import ExitStack, asynccontextmanager, contextmanager
-from contextvars import copy_context
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -420,10 +419,10 @@ async def populate_site(client: AsyncClient, suffix: str) -> dict[str, Any]:
 def request_on(
     endpoint: Callable[..., object], session: Session, *arguments: object, username: str = "ben"
 ) -> object:
-    """Call an endpoint as the server does: each request has a context of its own."""
+    """Call an endpoint as the server does, with the checks of one request."""
     user = session.scalars(select(User).where(User.username == username)).one()
     access = SiteAccess(session, user)
-    return copy_context().run(endpoint, *arguments, session, "ada", access)
+    return endpoint(*arguments, session, "ada", access)
 
 
 def refusal(engine: Engine, work: Work) -> str | None:

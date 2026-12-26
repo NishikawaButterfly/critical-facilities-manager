@@ -8,6 +8,24 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- The audit trail records the site that each entry concerns, as `resource_scope`,
+  next to the grant that covered the write. A token limited to some sites reads
+  the entries about them whoever wrote them; until now it missed the work done
+  there under an installation-wide grant. A move between two sites used to be one
+  entry with both sites in it. Now it is `transferred_out` on the one and
+  `transferred_in` on the other, matched by a `transfer_id`, and neither names
+  the other site. Creating or retiring a constraint is also recorded on each
+  asset it binds. A write whose site no check of the request admitted fails
+  instead of being recorded. Migration `0007` adds the column, two indexes for
+  the filter and, on both databases, a trigger that refuses a new entry without
+  a site. Existing entries are not given one: they keep the rule of 0.3.0, except
+  that an old move is shown to the readers of either site without the other's
+  half. Site readers are also no longer told, in the entry of an attached file,
+  whether its bytes were stored before. Compatibility: tokens limited to some
+  sites see more entries than before; a move between sites is no longer an
+  `updated` entry; an insert by hand into `audit_entries` has to name
+  `resource_scope`; and `0007` refuses to be downgraded once an entry has
+  recorded its site. (#51)
 - Work stays on the site where it was done. An order, permit, incident,
   commissioning test or punch item used to be read with its asset, so moving an
   asset to another site showed the new site its past work, and the names in it,
@@ -88,9 +106,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   punch item that SQLite had left without its location, which any engineer could
   change, takes a grant like the rest. Compatibility: a client that looked
   for `403 auth.scope_forbidden` on these writes gets the `404` or the `422`, and
-  a grant on one site no longer lets its holder rename that site. The audit
-  entry of such a renaming says `installation`, so readers of the site alone no
-  longer see it. (#62)
+  a grant on one site no longer lets its holder rename that site. (#62)
 - On SQLite, an insert can no longer take the place of an append-only row.
   `INSERT OR REPLACE` deletes the stored row it collides with, and that
   deletion did not fire the delete trigger. It does now on the application's
@@ -117,6 +133,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Audit entries carry `resource_scope`, and `withheld`, which lists what an
+  answer leaves out of the stored entry. The audit page shows both. (#51)
 - The answers for maintenance orders, work permits, incidents, commissioning
   tests and punch items carry the `site_id` of the record. (#66)
 - `scripts/preflight_upgrade_0_3_1.py` shows what migration `0006` would do to a

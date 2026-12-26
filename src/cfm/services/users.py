@@ -97,6 +97,7 @@ def create_user(
         entity_type=ENTITY_TYPE,
         entity_id=user.id,
         action="created",
+        site_id=None,
         before=None,
         after={**user_snapshot(user), "site_scopes": site_scopes},
     )
@@ -131,6 +132,7 @@ def deactivate_user(session: Session, actor: str, user: User) -> User:
         entity_type=ENTITY_TYPE,
         entity_id=user.id,
         action="deactivated",
+        site_id=None,
         before={"is_active": True},
         after={"is_active": False},
     )
