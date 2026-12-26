@@ -55,6 +55,7 @@ and that one waits for nothing more.
 | Edit or move an asset | The asset, exclusively; its new location, shared | Nobody opens work on it while it moves |
 | Open an order, incident, commissioning test or punch item | The asset or location it names, shared | That does not move or disappear meanwhile |
 | Create an asset, or a location under another | The location it goes into, shared | That is not deleted meanwhile |
+| Rename a location | The location, exclusively | It is not deleted meanwhile, and the audit entry starts from what the last rename left |
 | Delete a location | The location, exclusively | It waits for requests that are adding a reference to it |
 | Edit an order or a procedure; start a new version of a procedure; attach a note or a file to a record | The order, procedure or record, exclusively | Its status still allows it, and a procedure gets one successor |
 | Open the corrective order of an incident, or the punch item of a failed test | The asset, shared; the incident or the test, exclusively | The link is made once |
@@ -68,8 +69,8 @@ and that one waits for nothing more.
 | Create a site grant | The user, exclusively; the site, shared | The user is active and gets each grant once |
 | Delete a site grant | The grant, exclusively | It is deleted, and recorded, once |
 
-A rename of a location locks nothing before its check. Whether its code is free is
-decided as [below](#unique-values).
+The lock of a rename does not say whether the new code is free. That is decided as
+[below](#unique-values).
 
 A constraint gets its members when it is created and no others later, so there
 is no case of a member that joins during a start.
