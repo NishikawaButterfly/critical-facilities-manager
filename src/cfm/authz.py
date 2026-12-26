@@ -21,12 +21,12 @@ whoever can read one of the assets it binds, so the one that blocks an
 order is readable to the engineer it stops.
 
 Write checks run inside the endpoint functions, after the role gate
-admitted the write and the filter admitted the target. They must stay in
-that call frame: an admitted check records the scope it used in
-:data:`cfm.audit.current_scope`, which the service's audit write reads from
-the same request context. Read filters run inside the query instead —
-before ``COUNT``, ``OFFSET``, ``LIMIT`` and serialization — so a page never
-counts, skips, or reveals a row the caller may not read.
+admitted the write and the filter admitted the target. An admitted check
+notes the grant it used on the session, under :data:`cfm.scopes.ADMISSIONS`.
+The service's audit write looks up there the grant that covered the site of
+its entry, and fails if no check asked for that site. Read filters run inside
+the query instead — before ``COUNT``, ``OFFSET``, ``LIMIT`` and serialization
+— so a page never counts, skips, or reveals a row the caller may not read.
 """
 
 from __future__ import annotations
@@ -38,7 +38,6 @@ from sqlalchemy import ColumnElement, Select, and_, not_, or_, select, true
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.expression import CTE
 
-from .audit import current_scope
 from .database import Base
 from .domain import UserRole
 from .errors import PermissionDeniedError
@@ -58,23 +57,8 @@ from .models import (
     User,
     WorkPermit,
 )
+from .scopes import ACCOUNT_ENTITY_TYPES, ADMISSIONS, INSTALLATION_SCOPE, site_scope
 from .services.locations import resolve_site_id
-
-INSTALLATION_SCOPE = "installation"
-"""Scope label of an installation-wide grant, which covers every site."""
-
-ACCOUNT_ENTITY_TYPES: Final = ("api_token", "site_grant", "user")
-"""The audit entries that say who has an account, and which tokens and grants."""
-
-
-def site_scope(site_id: str) -> str:
-    """The scope label of a grant on one site."""
-    return f"site:{site_id}"
-
-
-def scope_label(site_id: str | None) -> str:
-    """The scope label of a grant row (``None`` meaning installation-wide)."""
-    return INSTALLATION_SCOPE if site_id is None else site_scope(site_id)
 
 
 def _location_sites() -> CTE:
@@ -175,6 +159,8 @@ class SiteAccess:
         self._session = session
         self._user = user
         self._granted: frozenset[str | None] | None = None
+        self._admissions: dict[str | None, str] = {}
+        session.info[ADMISSIONS] = self._admissions
 
     def _grants(self) -> frozenset[str | None]:
         if self._granted is None:
@@ -186,12 +172,12 @@ class SiteAccess:
         return self._granted
 
     def require_site(self, site_id: str) -> None:
-        """Require a grant covering ``site_id`` and record the scope used.
+        """Require a grant covering ``site_id`` and note the one used.
 
-        A site grant is recorded over an installation-wide one when both
-        cover the target; when several checks guard one write (moving an
-        asset between sites), the scope recorded in the audit trail is the
-        one covering the last check — the site the object ends up under.
+        A site grant is noted over an installation-wide one when both cover
+        the target. When several checks guard one write (moving an asset
+        between sites), each site keeps the grant that covered it, and each
+        audit entry records the one of its own site.
 
         A write reads its target through :meth:`readable` first, and that
         filter follows the same grants, so nothing should be refused here.
@@ -200,10 +186,10 @@ class SiteAccess:
         """
         grants = self._grants()
         if site_id in grants:
-            current_scope.set(site_scope(site_id))
+            self._admissions[site_id] = site_scope(site_id)
             return
         if None in grants:
-            current_scope.set(INSTALLATION_SCOPE)
+            self._admissions[site_id] = INSTALLATION_SCOPE
             return
         raise PermissionDeniedError(
             f"User {self._user.username!r} holds no grant covering the site of this record; "
@@ -246,7 +232,7 @@ class SiteAccess:
     def require_installation(self) -> None:
         """Require an installation-wide grant, for objects no single site owns."""
         if None in self._grants():
-            current_scope.set(INSTALLATION_SCOPE)
+            self._admissions[None] = INSTALLATION_SCOPE
             return
         raise PermissionDeniedError(
             f"User {self._user.username!r} holds no installation-wide grant; "

@@ -9,6 +9,8 @@ from fastapi import Request
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
+from .scopes import ADMISSIONS
+
 
 class Base(DeclarativeBase):
     pass
@@ -44,4 +46,6 @@ def build_session_factory(engine: Engine) -> sessionmaker[Session]:
 def get_session(request: Request) -> Generator[Session, None, None]:
     session_factory: sessionmaker[Session] = request.app.state.session_factory
     with session_factory() as session:
+        # From here on an audit entry needs a check that admitted its site.
+        session.info[ADMISSIONS] = {}
         yield session

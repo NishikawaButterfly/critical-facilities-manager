@@ -17,6 +17,8 @@ from ..audit import record_audit
 from ..domain import CONSTRAINT_TRANSITIONS, ConstraintKind, ConstraintStatus
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Asset, Constraint, ConstraintMember
+from .assets import ENTITY_TYPE as ASSET_ENTITY_TYPE
+from .locks import lock_row
 
 ENTITY_TYPE = "constraint"
 
@@ -32,6 +34,54 @@ def constraint_snapshot(constraint: Constraint) -> dict[str, Any]:
         "status": constraint.status,
         "asset_ids": [member.asset_id for member in constraint.members],
     }
+
+
+def _member_assets(session: Session, asset_ids: list[str]) -> list[Asset]:
+    """The assets that a constraint binds, none of which can move until it is recorded.
+
+    They are locked in the order of their ids, so that two requests which name
+    the same assets do not wait for each other.
+    """
+    found = {
+        asset_id: lock_row(session, Asset, asset_id, exclusive=False)
+        for asset_id in sorted(asset_ids)
+    }
+    assets: list[Asset] = []
+    for asset_id in asset_ids:
+        asset = found[asset_id]
+        if asset is None:
+            raise RuleViolationError(
+                f"Asset {asset_id} was not found.",
+                error_code="constraint.asset_not_found",
+            )
+        assets.append(asset)
+    return assets
+
+
+def _record_on_members(
+    session: Session, actor: str, constraint: Constraint, assets: list[Asset], *, joined: bool
+) -> None:
+    """Record on each asset, for the readers of its site, that the constraint binds it or did.
+
+    The constraint's own entry names all of its members, so it stays the
+    installation's. These name the constraint and no other asset.
+    """
+    bound = {
+        "constraint_id": constraint.id,
+        "kind": constraint.kind,
+        "name": constraint.name,
+    }
+    for asset in assets:
+        record_audit(
+            session,
+            actor=actor,
+            entity_type=ASSET_ENTITY_TYPE,
+            entity_id=asset.id,
+            action="constraint_joined" if joined else "constraint_retired",
+            site_id=asset.site_id,
+            before=None if joined else bound,
+            after=bound if joined else None,
+        )
 
 
 def read_constraint(
@@ -78,12 +128,7 @@ def create_constraint(
             "An advisory constraint carries its guidance as free text; a description is required.",
             error_code="constraint.description_required",
         )
-    for asset_id in asset_ids:
-        if session.get(Asset, asset_id) is None:
-            raise RuleViolationError(
-                f"Asset {asset_id} was not found.",
-                error_code="constraint.asset_not_found",
-            )
+    assets = _member_assets(session, asset_ids)
     constraint = Constraint(
         kind=kind.value,
         name=name,
@@ -101,9 +146,11 @@ def create_constraint(
         entity_type=ENTITY_TYPE,
         entity_id=constraint.id,
         action="created",
+        site_id=None,
         before=None,
         after=constraint_snapshot(constraint),
     )
+    _record_on_members(session, actor, constraint, assets, joined=True)
     session.commit()
     return constraint
 
@@ -118,6 +165,7 @@ def retire_constraint(session: Session, actor: str, constraint: Constraint) -> C
             f"allowed: {allowed_names}.",
             error_code="constraint.invalid_transition",
         )
+    assets = _member_assets(session, [member.asset_id for member in constraint.members])
     constraint.status = ConstraintStatus.RETIRED.value
     record_audit(
         session,
@@ -125,8 +173,10 @@ def retire_constraint(session: Session, actor: str, constraint: Constraint) -> C
         entity_type=ENTITY_TYPE,
         entity_id=constraint.id,
         action="status_changed",
+        site_id=None,
         before={"status": current.value},
         after={"status": ConstraintStatus.RETIRED.value},
     )
+    _record_on_members(session, actor, constraint, assets, joined=False)
     session.commit()
     return constraint

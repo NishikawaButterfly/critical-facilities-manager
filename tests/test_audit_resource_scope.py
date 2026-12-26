@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import Engine, inspect, select, text
 from sqlalchemy.exc import DatabaseError
@@ -23,7 +23,7 @@ from cfm.api.assets import create_asset_endpoint, update_asset_endpoint
 from cfm.api.constraints import create_constraint_endpoint, retire_constraint_endpoint
 from cfm.audit import record_audit
 from cfm.authz import SiteAccess
-from cfm.database import build_engine
+from cfm.database import build_engine, get_session
 from cfm.domain import AssetCriticality, ConstraintKind
 from cfm.migrate import upgrade_to_head
 from cfm.models import Asset, AuditEntry, Constraint, Location, SiteGrant, User
@@ -558,6 +558,23 @@ async def test_a_route_that_forgets_its_check_writes_nothing(
     assert refused.status_code == 500
     assert await _trail(client, ACTOR) == before
     assert (await client.get("/api/v1/assets")).json()["total"] == 0
+
+
+async def test_a_route_without_any_check_cannot_write_an_entry(app: FastAPI) -> None:
+    """The session of a request starts with nothing admitted, before a check is set up."""
+    sessions = get_session(Request({"type": "http", "app": app}))
+    with pytest.raises(RuntimeError, match="no check admitted"):
+        record_audit(
+            next(sessions),
+            actor="ada",
+            entity_type="asset",
+            entity_id="some-id",
+            action="updated",
+            site_id="some-site",
+            before=None,
+            after=None,
+        )
+    sessions.close()
 
 
 def _the_asset(session: Session, tag: str = "UPS-01") -> Asset:

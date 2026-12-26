@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from ..authz import scope_label
 from ..domain import (
     AssetCriticality,
     AssetStatus,
@@ -62,6 +61,7 @@ from ..schemas import (
     UserResponse,
     WorkPermitResponse,
 )
+from ..scopes import scope_label
 
 
 def ensure_utc(value: datetime) -> datetime:

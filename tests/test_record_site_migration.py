@@ -20,7 +20,7 @@ from alembic.util import CommandError
 from sqlalchemy import Connection, MetaData, func, inspect, select, text
 
 from cfm.database import build_engine
-from cfm.migrate import build_alembic_config, current_revision, upgrade_to_head
+from cfm.migrate import build_alembic_config, current_revision, head_revision, upgrade_to_head
 from cfm.models import APPEND_ONLY_TABLES
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -632,4 +632,4 @@ def test_the_preflight_reads_a_database_that_has_not_been_upgraded(
 
     legacy.upgrade()
     assert _preflight(legacy.url) == 1
-    assert "at revision 0006" in capsys.readouterr().err
+    assert f"at revision {head_revision()}" in capsys.readouterr().err

@@ -119,7 +119,7 @@ message does not say that the table is append-only.
 
 ROWS_BY_HAND: dict[str, str] = {
     "audit_entries": (
-        "(id, occurred_at, actor, entity_type, entity_id, action, scope) VALUES (:rowid,"
+        "(id, occurred_at, actor, entity_type, entity_id, action, resource_scope) VALUES (:rowid,"
         " '2026-01-02 00:00:00', 'mallory', 'asset', 'asset-by-hand', 'updated', 'installation')"
     ),
     "commissioning_evidence": (
@@ -155,6 +155,7 @@ APPLICATION_ROWS: dict[str, Callable[[int], Any]] = {
         entity_id=f"asset-{n}",
         action="updated",
         scope="installation",
+        resource_scope="installation",
     ),
     "commissioning_evidence": lambda n: CommissioningEvidence(
         test_id="test-1", note=f"Reading {n} nominal.", actor="ben"
@@ -261,6 +262,7 @@ def _seed_one_row_per_protected_table(engine: Engine) -> None:
                 entity_id=asset.id,
                 action="created",
                 scope="installation",
+                resource_scope=f"site:{site.id}",
                 before=None,
                 after={"tag": "UPS-T-01"},
             )
@@ -366,17 +368,19 @@ def _trigger_names(engine: Engine) -> set[str]:
 
 
 def _expected_trigger_names(engine: Engine) -> set[str]:
-    """The trigger names migrations 0004 to 0006 create on this dialect.
+    """The trigger names migrations 0004 to 0007 create on this dialect.
 
     PostgreSQL gets one statement-level trigger per table covering all
     three operations, and nothing for inserts: it has no REPLACE, and its
     upsert and MERGE fire that trigger. SQLite needs one row-level trigger
     per operation because it has no statement-level triggers and no
     TRUNCATE, plus one that refuses an insert colliding with a stored row.
+    Both ask a new audit entry for the site it concerns.
     """
+    required = {"trg_audit_entries_resource_scope_required"}
     if engine.dialect.name == "postgresql":
-        return {f"trg_{table}_append_only" for table in PROTECTED_TABLES}
-    return {
+        return required | {f"trg_{table}_append_only" for table in PROTECTED_TABLES}
+    return required | {
         f"trg_{table}_no_{operation}"
         for table in PROTECTED_TABLES
         for operation in ("update", "delete", "replace")
@@ -507,8 +511,8 @@ def test_an_id_that_changes_while_it_is_inserted_replaces_nothing(seeded_sqlite:
     ids = iter([99, stored[0][0]])
     statement = (
         "INSERT OR REPLACE INTO audit_entries (id, occurred_at, actor, entity_type, entity_id,"
-        " action, scope) VALUES (next_id(), '2026-01-01 00:00:00', 'mallory', 'asset', 'asset-1',"
-        " 'deleted', 'installation')"
+        " action, resource_scope) VALUES (next_id(), '2026-01-01 00:00:00', 'mallory', 'asset',"
+        " 'asset-1', 'deleted', 'installation')"
     )
     with seeded_sqlite.connect() as connection:
         connection.connection.driver_connection.create_function("next_id", 0, lambda: next(ids))
@@ -735,6 +739,7 @@ def test_ordinary_inserts_still_pass(seeded: Engine) -> None:
                     entity_id=test.asset_id,
                     action="updated",
                     scope="installation",
+                    resource_scope="installation",
                     before={"name": "UPS under test"},
                     after={"name": "UPS 1"},
                 ),
@@ -767,8 +772,8 @@ def test_ordinary_inserts_still_pass(seeded: Engine) -> None:
         connection.execute(
             text(
                 "INSERT INTO audit_entries (id, occurred_at, actor, entity_type, entity_id,"
-                " action, scope) VALUES (1000, '2026-01-01 00:00:00', 'ben', 'asset', 'a-1',"
-                " 'updated', 'installation')"
+                " action, resource_scope) VALUES (1000, '2026-01-01 00:00:00', 'ben', 'asset',"
+                " 'a-1', 'updated', 'installation')"
             )
         )
     with seeded.connect() as connection:

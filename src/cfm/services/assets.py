@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -28,6 +29,7 @@ from ..models import (
     MaintenanceOrder,
     PunchItem,
     WorkPermit,
+    utc_now,
 )
 from .locations import resolve_site_id
 from .locks import lock_row
@@ -188,11 +190,39 @@ def create_asset(
         entity_type=ENTITY_TYPE,
         entity_id=asset.id,
         action="created",
+        site_id=asset.site_id,
         before=None,
         after=asset_snapshot(asset),
     )
     session.commit()
     return asset
+
+
+def _record_transfer(
+    session: Session, actor: str, before: dict[str, Any], after: dict[str, Any]
+) -> None:
+    """Record a move between two sites: an entry on each, without the other's side.
+
+    Each entry has the whole asset as it was on its own site. What says that
+    they are one move is a number of its own, which names neither site.
+    """
+    link = {"transfer_id": str(uuid4())}
+    now = utc_now()
+    for action, side, was, became in (
+        ("transferred_out", before, before, link),
+        ("transferred_in", after, link, after),
+    ):
+        record_audit(
+            session,
+            actor=actor,
+            entity_type=ENTITY_TYPE,
+            entity_id=side["id"],
+            action=action,
+            site_id=side["site_id"],
+            before=was,
+            after=became,
+            occurred_at=now,
+        )
 
 
 def update_asset(
@@ -235,17 +265,22 @@ def update_asset(
             tag=changes_after.get("tag", asset.tag),
             exclude_id=asset.id,
         )
+    as_it_was = asset_snapshot(asset)
     for field_name, new_value in changes_after.items():
         setattr(asset, field_name, new_value)
-    record_audit(
-        session,
-        actor=actor,
-        entity_type=ENTITY_TYPE,
-        entity_id=asset.id,
-        action="updated",
-        before=changes_before,
-        after=changes_after,
-    )
+    if "site_id" in changes_after:
+        _record_transfer(session, actor, as_it_was, asset_snapshot(asset))
+    else:
+        record_audit(
+            session,
+            actor=actor,
+            entity_type=ENTITY_TYPE,
+            entity_id=asset.id,
+            action="updated",
+            site_id=asset.site_id,
+            before=changes_before,
+            after=changes_after,
+        )
     session.commit()
     return asset
 
@@ -272,6 +307,7 @@ def transition_asset(
         entity_type=ENTITY_TYPE,
         entity_id=asset.id,
         action="status_changed",
+        site_id=asset.site_id,
         before={"status": current.value},
         after={"status": to_status.value},
     )

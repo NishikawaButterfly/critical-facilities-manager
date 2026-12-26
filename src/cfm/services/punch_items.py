@@ -93,6 +93,7 @@ def create_punch_item(
         entity_type=ENTITY_TYPE,
         entity_id=item.id,
         action="created",
+        site_id=item.site_id,
         before=None,
         after=punch_item_snapshot(item),
     )
@@ -149,6 +150,7 @@ def transition_punch_item(
         entity_type=ENTITY_TYPE,
         entity_id=item.id,
         action="status_changed",
+        site_id=item.site_id,
         before=before,
         after=after,
     )

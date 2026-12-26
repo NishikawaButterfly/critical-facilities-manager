@@ -36,7 +36,7 @@ def test_seed_demo_populates_a_fresh_database(tmp_path: Path) -> None:
     assert counts["punch_items"] == 2
     assert counts["constraints"] == 2
     # Every create plus every recorded transition, edit, evidence note, and link.
-    assert counts["audit_entries"] == 65
+    assert counts["audit_entries"] == 69
 
 
 def test_seed_demo_returns_one_token_per_crew_member(tmp_path: Path) -> None:
@@ -135,7 +135,7 @@ async def test_seeded_audit_trail_shows_the_crew_as_actors(tmp_path: Path) -> No
         ) as client,
     ):
         engineer_audit = await client.get("/api/v1/audit-entries", params={"actor": SEED_ENGINEER})
-        assert engineer_audit.json()["total"] == 54
+        assert engineer_audit.json()["total"] == 58
 
         reviewer_audit = await client.get("/api/v1/audit-entries", params={"actor": SEED_REVIEWER})
         assert reviewer_audit.json()["total"] == 3

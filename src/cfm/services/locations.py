@@ -131,6 +131,7 @@ def create_location(
         entity_type=ENTITY_TYPE,
         entity_id=location.id,
         action="created",
+        site_id=resolve_site_id(session, location),
         before=None,
         after=location_snapshot(location),
     )
@@ -171,6 +172,7 @@ def update_location(
         entity_type=ENTITY_TYPE,
         entity_id=location.id,
         action="updated",
+        site_id=resolve_site_id(session, location),
         before=changes_before,
         after=changes_after,
     )
@@ -235,6 +237,7 @@ def delete_location(session: Session, actor: str, location: Location) -> None:
         entity_type=ENTITY_TYPE,
         entity_id=location.id,
         action="deleted",
+        site_id=resolve_site_id(session, location),
         before=location_snapshot(location),
         after=None,
     )
