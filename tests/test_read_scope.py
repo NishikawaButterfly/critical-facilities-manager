@@ -511,8 +511,10 @@ def test_every_table_has_a_declared_read_boundary() -> None:
     administration = {"users", "api_tokens", "site_grants"}
     # Read only through the test it belongs to.
     inside_another_record = {"commissioning_evidence"}
+    # Written by the upgrade, for whoever runs the database.
+    not_served = {"site_attributions"}
     scoped = {model.__tablename__ for model in READ_SCOPES}
-    declared = [scoped, installation_wide, administration, inside_another_record]
+    declared = [scoped, installation_wide, administration, inside_another_record, not_served]
     assert set().union(*declared) == set(Base.metadata.tables)
     assert sum(len(tables) for tables in declared) == len(Base.metadata.tables)
 

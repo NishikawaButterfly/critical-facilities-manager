@@ -217,6 +217,7 @@ class MaintenanceOrderResponse(BaseModel):
     order_type: MaintenanceOrderType
     status: MaintenanceOrderStatus
     asset_id: str
+    site_id: str
     title: str
     description: str | None
     due_date: date
@@ -277,6 +278,7 @@ class WorkPermitRevoke(BaseModel):
 class WorkPermitResponse(BaseModel):
     id: str
     order_id: str
+    site_id: str
     procedure_id: str | None
     scope: str
     status: WorkPermitStatus
@@ -319,6 +321,7 @@ class IncidentCorrectiveOrder(BaseModel):
 class IncidentResponse(BaseModel):
     id: str
     asset_id: str
+    site_id: str
     severity: IncidentSeverity
     status: IncidentStatus
     title: str
@@ -351,6 +354,7 @@ class PunchItemResponse(BaseModel):
     id: str
     asset_id: str | None
     location_id: str | None
+    site_id: str
     category: PunchItemCategory
     severity: PunchItemSeverity
     status: PunchItemStatus
@@ -413,6 +417,7 @@ class CommissioningEvidenceResponse(BaseModel):
 class CommissioningTestResponse(BaseModel):
     id: str
     asset_id: str
+    site_id: str
     procedure_id: str | None
     title: str
     planned_date: date

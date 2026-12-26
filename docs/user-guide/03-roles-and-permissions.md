@@ -105,10 +105,16 @@ How each object resolves to a site:
 |--------|--------------------|
 | Location (building, floor, room) | Walk up the tree to the site above it |
 | Asset | Recorded on the asset when it is created or moved |
-| Maintenance order, incident, commissioning test | The site of its asset |
-| Work permit | The site of its order's asset |
-| Punch item | The site of its asset, or of its location |
+| Maintenance order, incident, commissioning test | The one its asset was on when it was created |
+| Work permit | The one of its order |
+| Punch item | The one its asset or location was on when it was raised; from a failed test, the one of the test |
 | Evidence upload | The site of whatever it attaches to |
+
+An asset can move to another site. Its orders, permits, incidents, tests and
+punch items cannot: each carries the site where it was recorded as `site_id`,
+which never changes. So after a move, reading the asset and reading its earlier
+work can take different grants. See
+[Moving an asset](05-assets.md#moving-an-asset).
 
 Three kinds of object belong to no single site — **sites themselves**,
 **procedures**, and **constraints**. Writing those requires an

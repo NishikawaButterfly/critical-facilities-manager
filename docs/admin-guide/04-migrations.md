@@ -8,18 +8,19 @@ database that is not at the newest one.
 
 ## The chain
 
-Five revisions, linear, no branches:
+Six revisions, linear, no branches:
 
 ```
 $ alembic history
-0004 -> 0005 (head), Refuse, on SQLite, an insert that names the key of an append-only row.
+0005 -> 0006 (head), A site of their own for the records of work.
+0004 -> 0005, Refuse, on SQLite, an insert that names the key of an append-only row.
 0003 -> 0004, Database-level append-only enforcement for audit and evidence tables.
 0002 -> 0003, Verifiable file evidence.
 0001 -> 0002, Site-scoped write authority.
 <base> -> 0001, Schema baseline.
 ```
 
-`alembic heads` prints `0005 (head)`. Every command below reads
+`alembic heads` prints `0006 (head)`. Every command below reads
 `CFM_DATABASE_URL` (or `.env`, or the SQLite default) through the same settings
 object the application uses, so `alembic` always targets the database the
 application would serve. There is deliberately no `sqlalchemy.url` in
@@ -37,9 +38,10 @@ INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, Site-scoped writ
 INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, Verifiable file evidence.
 INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, Database-level append-only enforcement for audit and evidence tables.
 INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, Refuse, on SQLite, an insert that names the key of an append-only row.
+INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, A site of their own for the records of work.
 
 $ alembic current
-0005 (head)
+0006 (head)
 ```
 
 For SQLite the file is created by this command if it does not exist.
@@ -179,7 +181,7 @@ was over were executed on SQLite.
 `BEGIN IMMEDIATE` takes the database's write lock before the run reads
 anything, and the run holds it until it commits. Two upgrades of one file
 started at the same moment therefore run one after the other. Executed three
-times: each time the first applied all five revisions and the second found
+times: each time the first applied all six revisions and the second found
 nothing left to do. Up to 0.3.0, the second failed with
 `table audit_entries already exists` all three times.
 
@@ -287,9 +289,15 @@ The helpers in `cfm.migrate` pass a URL and never need any of this.
 
 `alembic upgrade --sql` prints a run as SQL instead of executing it, wrapped
 the same way in one `BEGIN;` and one `COMMIT;`, on SQLite as on PostgreSQL. A
-script cannot include `0002`, whose data migration reads the `users` table and
-so needs a live database; `alembic upgrade 0002:head --sql` prints the rest of
-the chain.
+script cannot include `0002` or `0006`, which read what is in the database: the
+first the `users` table, the second the records and the audit trail.
+`alembic upgrade 0002:0005 --sql` prints what is between them. A range that
+takes in `0006` stops with a message:
+
+```
+$ alembic upgrade 0002:head --sql
+FAILED: Revision 0006 works out from the audit trail which site each record belongs to, so it needs the database and cannot be printed with --sql.
+```
 
 On SQLite, applying such a script is one transaction only if whatever applies
 it stops at the first error without committing. Executed with a script whose
@@ -317,7 +325,7 @@ ERROR:    Application startup failed. Exiting.
 **A database behind head** (this one was stamped `0003`):
 
 ```
-cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0005. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
+cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0006. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
 ```
 
 **A database with tables but no Alembic stamp:**
@@ -348,7 +356,7 @@ rows a schema it does not know about.
 `CFM_DB_AUTO_UPGRADE=true` makes the application run `upgrade head` itself
 during startup. Verified: pointed at a database stamped `0003`, the process
 started and answered `{"status":"ok","version":"0.3.0","database":"ok"}`, with
-the database at `0005` afterwards.
+the database at `0006` afterwards.
 
 Safe when **all** of these hold:
 
@@ -377,9 +385,10 @@ INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, Site-scoped writ
 INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, Verifiable file evidence.
 INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, Database-level append-only enforcement for audit and evidence tables.
 INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, Refuse, on SQLite, an insert that names the key of an append-only row.
+INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, A site of their own for the records of work.
 
 $ alembic current
-0005 (head)
+0006 (head)
 $ alembic check
 No new upgrade operations detected.
 ```
@@ -424,18 +433,21 @@ FAILED: Target database is not up to date.
 ```
 
 What `check` does **not** prove is as important. Alembic's autogenerate cannot
-see triggers, so the append-only triggers installed by `0004` and `0005` are
-invisible to it. A green `check` says nothing about whether they exist. The
-project's test suite asserts them separately; on a live database, look for
-yourself ([Restore and disaster recovery](12-restore-and-disaster-recovery.md)
+see triggers, so the append-only triggers installed by `0004`, `0005` and
+`0006` are invisible to it. A green `check` says nothing about whether they
+exist. The project's test suite asserts them separately; on a live database,
+look for yourself
+([Restore and disaster recovery](12-restore-and-disaster-recovery.md)
 shows the query).
 
 ## Downgrades, and why they are not a rollback
 
-Every migration has a `downgrade`, and the whole chain reverses cleanly:
+Every migration has a `downgrade`. On a database with no orders, permits,
+incidents, tests or punch items, the whole chain reverses cleanly:
 
 ```
 $ alembic downgrade base
+INFO  [alembic.runtime.migration] Running downgrade 0006 -> 0005, …
 INFO  [alembic.runtime.migration] Running downgrade 0005 -> 0004, …
 INFO  [alembic.runtime.migration] Running downgrade 0004 -> 0003, …
 INFO  [alembic.runtime.migration] Running downgrade 0003 -> 0002, …
@@ -446,19 +458,18 @@ INFO  [alembic.runtime.migration] Running downgrade 0001 -> , Schema baseline.
 After which the only table left is `alembic_version` — verified. `downgrade
 base` is not a rollback, it is a delete of everything.
 
-Partial downgrades are lossy in the same way. Executed on a copy of a database
-holding evidence:
+With one such record in it, `0006` refuses, and the database stays as it was.
+Executed on a database with 16:
 
-| Step | `evidence_objects` | `evidence_attachments` |
-|------|--------------------|------------------------|
-| At head | 3 rows | 4 rows |
-| After `alembic downgrade 0002` | table does not exist | table does not exist |
-| After `alembic upgrade head` again | 0 rows | 0 rows |
+```
+$ alembic downgrade 0005
+FAILED: Refusing to downgrade 0006: the site of every record (16) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+```
 
-The object files stayed on disk — 3 of them, untouched — but every row
-referencing them is gone, and nothing will ever link them again. Migration
-`0003` drops the tables on the way down because that is what "remove this
-feature from the schema" means.
+The revisions below it do not ask. On a database that is at `0005` or earlier,
+`alembic downgrade 0002` drops the evidence tables with every row in them, and
+upgrading again brings back empty ones. The files stay on disk, and nothing says
+any more what they are.
 
 **The rollback for this system is a restore, not a downgrade.** See
 [Upgrades](13-upgrades.md).

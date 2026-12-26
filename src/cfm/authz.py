@@ -2,9 +2,9 @@
 
 A user's role says *what* they may do (viewer, engineer, admin); their site
 grants say *where* that authority reaches — reads included. Every domain
-object resolves to the site it belongs to: assets carry a derived
-``site_id``, locations walk up the tree, orders, permits, incidents, tests,
-and punch items follow their asset or location, evidence follows whatever
+object resolves to the site it belongs to: an asset is on the site where it
+stands, locations walk up the tree, orders, permits, incidents, tests and
+punch items keep the site they were created on, evidence follows whatever
 it is attached to, and an audit entry carries the scope recorded when the
 write happened. A read only sees rows a grant covers, and a write looks up
 its target, and whatever its body names, with the same filter. An object
@@ -108,31 +108,24 @@ def _assets_of(sites: Sequence[str]) -> Select[Any]:
     return select(Asset.id).where(_assets_on(sites))
 
 
-def _orders_of(sites: Sequence[str]) -> Select[Any]:
-    return select(MaintenanceOrder.id).where(MaintenanceOrder.asset_id.in_(_assets_of(sites)))
-
-
 def _memberships_of(sites: Sequence[str]) -> ColumnElement[bool]:
     return ConstraintMember.asset_id.in_(_assets_of(sites))
 
 
 def _attachments_of(sites: Sequence[str]) -> ColumnElement[bool]:
-    """An attachment is readable when the object it evidences is."""
+    """An attachment is readable when the record it evidences is."""
     return or_(
         EvidenceAttachment.commissioning_test_id.in_(
-            select(CommissioningTest.id).where(CommissioningTest.asset_id.in_(_assets_of(sites)))
+            select(CommissioningTest.id).where(CommissioningTest.site_id.in_(sites))
         ),
         EvidenceAttachment.punch_item_id.in_(
-            select(PunchItem.id).where(
-                or_(
-                    PunchItem.asset_id.in_(_assets_of(sites)),
-                    PunchItem.location_id.in_(_locations_of(sites)),
-                )
-            )
+            select(PunchItem.id).where(PunchItem.site_id.in_(sites))
         ),
-        EvidenceAttachment.order_id.in_(_orders_of(sites)),
+        EvidenceAttachment.order_id.in_(
+            select(MaintenanceOrder.id).where(MaintenanceOrder.site_id.in_(sites))
+        ),
         EvidenceAttachment.permit_id.in_(
-            select(WorkPermit.id).where(WorkPermit.order_id.in_(_orders_of(sites)))
+            select(WorkPermit.id).where(WorkPermit.site_id.in_(sites))
         ),
     )
 
@@ -140,14 +133,12 @@ def _attachments_of(sites: Sequence[str]) -> ColumnElement[bool]:
 READ_SCOPES: Final[dict[type[Base], Callable[[Sequence[str]], ColumnElement[bool]]]] = {
     Location: lambda sites: Location.id.in_(_locations_of(sites)),
     Asset: _assets_on,
-    MaintenanceOrder: lambda sites: MaintenanceOrder.asset_id.in_(_assets_of(sites)),
-    WorkPermit: lambda sites: WorkPermit.order_id.in_(_orders_of(sites)),
-    Incident: lambda sites: Incident.asset_id.in_(_assets_of(sites)),
-    CommissioningTest: lambda sites: CommissioningTest.asset_id.in_(_assets_of(sites)),
-    PunchItem: lambda sites: or_(
-        PunchItem.asset_id.in_(_assets_of(sites)),
-        PunchItem.location_id.in_(_locations_of(sites)),
-    ),
+    # Work keeps the site it was created on, also after its asset has moved.
+    MaintenanceOrder: MaintenanceOrder.site_id.in_,
+    WorkPermit: WorkPermit.site_id.in_,
+    Incident: Incident.site_id.in_,
+    CommissioningTest: CommissioningTest.site_id.in_,
+    PunchItem: PunchItem.site_id.in_,
     Constraint: lambda sites: Constraint.id.in_(
         select(ConstraintMember.constraint_id).where(_memberships_of(sites))
     ),
@@ -194,7 +185,7 @@ class SiteAccess:
             )
         return self._granted
 
-    def require_site(self, site_id: str | None) -> None:
+    def require_site(self, site_id: str) -> None:
         """Require a grant covering ``site_id`` and record the scope used.
 
         A site grant is recorded over an installation-wide one when both
@@ -202,17 +193,13 @@ class SiteAccess:
         asset between sites), the scope recorded in the audit trail is the
         one covering the last check — the site the object ends up under.
 
-        ``None`` is the site of a record that no longer has one: a punch item
-        whose location SQLite once let go. Only a grant on every site covers
-        it.
-
         A write reads its target through :meth:`readable` first, and that
         filter follows the same grants, so nothing should be refused here.
         If something is, the message names no site, because the caller may
         not be able to read it.
         """
         grants = self._grants()
-        if site_id is not None and site_id in grants:
+        if site_id in grants:
             current_scope.set(site_scope(site_id))
             return
         if None in grants:
@@ -271,24 +258,3 @@ class SiteAccess:
 def site_of_location(session: Session, location: Location) -> str:
     """The site a location belongs to (a site node belongs to itself)."""
     return resolve_site_id(session, location)
-
-
-def site_of_asset_id(session: Session, asset_id: str) -> str:
-    """The site of the asset that a stored record names."""
-    return session.get_one(Asset, asset_id).site_id
-
-
-def site_of_order_id(session: Session, order_id: str) -> str:
-    """The site of the order that a stored record names."""
-    return site_of_asset_id(session, session.get_one(MaintenanceOrder, order_id).asset_id)
-
-
-def site_of_punch_item(session: Session, item: PunchItem) -> str | None:
-    """A punch item follows its asset or its location, whichever is set.
-
-    ``None`` if its location is gone, as :meth:`SiteAccess.require_site` says.
-    """
-    if item.asset_id is not None:
-        return site_of_asset_id(session, item.asset_id)
-    location = session.get(Location, item.location_id)
-    return None if location is None else resolve_site_id(session, location)

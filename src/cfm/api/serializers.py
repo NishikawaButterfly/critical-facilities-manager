@@ -148,6 +148,7 @@ def order_response(order: MaintenanceOrder) -> MaintenanceOrderResponse:
         order_type=MaintenanceOrderType(order.order_type),
         status=MaintenanceOrderStatus(order.status),
         asset_id=order.asset_id,
+        site_id=order.site_id,
         title=order.title,
         description=order.description,
         due_date=order.due_date,
@@ -177,6 +178,7 @@ def work_permit_response(permit: WorkPermit) -> WorkPermitResponse:
     return WorkPermitResponse(
         id=permit.id,
         order_id=permit.order_id,
+        site_id=permit.site_id,
         procedure_id=permit.procedure_id,
         scope=permit.scope,
         status=WorkPermitStatus(permit.status),
@@ -192,6 +194,7 @@ def incident_response(incident: Incident) -> IncidentResponse:
     return IncidentResponse(
         id=incident.id,
         asset_id=incident.asset_id,
+        site_id=incident.site_id,
         severity=IncidentSeverity(incident.severity),
         status=IncidentStatus(incident.status),
         title=incident.title,
@@ -208,6 +211,7 @@ def punch_item_response(item: PunchItem) -> PunchItemResponse:
         id=item.id,
         asset_id=item.asset_id,
         location_id=item.location_id,
+        site_id=item.site_id,
         category=PunchItemCategory(item.category),
         severity=PunchItemSeverity(item.severity),
         status=PunchItemStatus(item.status),
@@ -235,6 +239,7 @@ def commissioning_test_response(test: CommissioningTest) -> CommissioningTestRes
     return CommissioningTestResponse(
         id=test.id,
         asset_id=test.asset_id,
+        site_id=test.site_id,
         procedure_id=test.procedure_id,
         title=test.title,
         planned_date=test.planned_date,

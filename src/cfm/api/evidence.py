@@ -22,7 +22,6 @@ from urllib.parse import quote
 from fastapi import APIRouter, File, Form, Response, UploadFile
 from sqlalchemy.orm import Session
 
-from ..authz import site_of_asset_id, site_of_order_id, site_of_punch_item
 from ..config import Settings
 from ..evidence import EvidenceStore
 from ..models import CommissioningTest, EvidenceObject, MaintenanceOrder, PunchItem, WorkPermit
@@ -97,7 +96,7 @@ def attach_to_commissioning_test(
     note: NoteDep = None,
 ) -> EvidenceAttachmentResponse:
     test = read_test(session, test_id, access.readable(CommissioningTest))
-    access.require_site(site_of_asset_id(session, test.asset_id))
+    access.require_site(test.site_id)
     return _attach(
         session, actor=actor, store=store, settings=settings, target=test, file=file, note=note
     )
@@ -131,7 +130,7 @@ def attach_to_punch_item(
     note: NoteDep = None,
 ) -> EvidenceAttachmentResponse:
     item = read_punch_item(session, punch_item_id, access.readable(PunchItem))
-    access.require_site(site_of_punch_item(session, item))
+    access.require_site(item.site_id)
     return _attach(
         session, actor=actor, store=store, settings=settings, target=item, file=file, note=note
     )
@@ -165,7 +164,7 @@ def attach_to_order(
     note: NoteDep = None,
 ) -> EvidenceAttachmentResponse:
     order = read_order(session, order_id, access.readable(MaintenanceOrder))
-    access.require_site(site_of_asset_id(session, order.asset_id))
+    access.require_site(order.site_id)
     return _attach(
         session, actor=actor, store=store, settings=settings, target=order, file=file, note=note
     )
@@ -199,7 +198,7 @@ def attach_to_permit(
     note: NoteDep = None,
 ) -> EvidenceAttachmentResponse:
     permit = read_permit(session, permit_id, access.readable(WorkPermit))
-    access.require_site(site_of_order_id(session, permit.order_id))
+    access.require_site(permit.site_id)
     return _attach(
         session, actor=actor, store=store, settings=settings, target=permit, file=file, note=note
     )

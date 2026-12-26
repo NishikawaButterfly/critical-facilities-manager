@@ -7,7 +7,6 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
-from ..authz import site_of_asset_id
 from ..domain import IncidentSeverity, IncidentStatus
 from ..models import Asset, Incident
 from ..schemas import (
@@ -108,7 +107,7 @@ def start_investigation(
     access: SiteAccessDep,
 ) -> IncidentResponse:
     incident = read_incident(session, incident_id, access.readable(Incident))
-    access.require_site(site_of_asset_id(session, incident.asset_id))
+    access.require_site(incident.site_id)
     return incident_response(
         transition_incident(session, actor, incident, IncidentStatus.INVESTIGATING)
     )
@@ -123,7 +122,7 @@ def resolve_incident(
     access: SiteAccessDep,
 ) -> IncidentResponse:
     incident = read_incident(session, incident_id, access.readable(Incident))
-    access.require_site(site_of_asset_id(session, incident.asset_id))
+    access.require_site(incident.site_id)
     return incident_response(
         transition_incident(
             session,
@@ -144,7 +143,7 @@ def dismiss_incident(
     payload: IncidentDismiss | None = None,
 ) -> IncidentResponse:
     incident = read_incident(session, incident_id, access.readable(Incident))
-    access.require_site(site_of_asset_id(session, incident.asset_id))
+    access.require_site(incident.site_id)
     reason = payload.reason if payload is not None else None
     return incident_response(
         transition_incident(
@@ -170,7 +169,7 @@ def create_corrective_order_endpoint(
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
     incident = read_incident(session, incident_id, access.readable(Incident))
-    access.require_site(site_of_asset_id(session, incident.asset_id))
+    access.require_site(incident.site_id)
     order = create_corrective_order(
         session,
         actor,

@@ -7,7 +7,6 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
-from ..authz import site_of_asset_id
 from ..domain import CommissioningTestStatus
 from ..models import Asset, CommissioningTest
 from ..schemas import (
@@ -109,7 +108,7 @@ def add_evidence_endpoint(
     access: SiteAccessDep,
 ) -> CommissioningTestResponse:
     test = read_test(session, test_id, access.readable(CommissioningTest))
-    access.require_site(site_of_asset_id(session, test.asset_id))
+    access.require_site(test.site_id)
     return commissioning_test_response(add_evidence(session, actor, test, payload.note))
 
 
@@ -122,7 +121,7 @@ def record_pass(
     access: SiteAccessDep,
 ) -> CommissioningTestResponse:
     test = read_test(session, test_id, access.readable(CommissioningTest))
-    access.require_site(site_of_asset_id(session, test.asset_id))
+    access.require_site(test.site_id)
     return commissioning_test_response(
         record_result(
             session,
@@ -144,7 +143,7 @@ def record_fail(
     access: SiteAccessDep,
 ) -> CommissioningTestResponse:
     test = read_test(session, test_id, access.readable(CommissioningTest))
-    access.require_site(site_of_asset_id(session, test.asset_id))
+    access.require_site(test.site_id)
     return commissioning_test_response(
         record_result(
             session,
@@ -166,7 +165,7 @@ def create_punch_item_endpoint(
     access: SiteAccessDep,
 ) -> PunchItemResponse:
     test = read_test(session, test_id, access.readable(CommissioningTest))
-    access.require_site(site_of_asset_id(session, test.asset_id))
+    access.require_site(test.site_id)
     item = create_punch_item_from_test(
         session,
         actor,

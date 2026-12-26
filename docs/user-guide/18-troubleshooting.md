@@ -146,6 +146,14 @@ $ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?status=issued"
 Then close or revoke the ones whose orders are no longer active. Nothing does
 this for you and nothing surfaces it.
 
+### An asset has no earlier work, or a record names an asset that answers 404
+
+The asset has probably moved between sites. Its earlier orders, permits,
+incidents, tests and punch items stay on the site where they were recorded, so
+reading the asset and reading them take a grant on each site
+([Assets](05-assets.md#moving-an-asset)). Ask an administrator for the one you
+are missing.
+
 ### A punch item has the wrong severity or title
 
 There is no edit. Close it — which needs a second person — with a note

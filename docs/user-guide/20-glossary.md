@@ -145,7 +145,9 @@ recorded on the object, in the audit entry, and in the store's path. Recomputed
 before any download is served.
 
 **Site** — The top of the location hierarchy, and the unit of write authority.
-Every asset belongs to exactly one, derived from its location.
+Every asset belongs to exactly one, derived from its location. An order, permit,
+incident, test or punch item keeps the one it was recorded on, even if its asset
+moves.
 
 **Site grant** — A row saying where one user's authority applies: one site and
 everything under it, or the whole installation. It scopes reads as well as

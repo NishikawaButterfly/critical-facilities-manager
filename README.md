@@ -51,11 +51,12 @@ describes what the platform is and how it is built.
   whole subtree, or the whole installation (`site_id` null) — the default for
   new users, and what every user existing before migration `0002` was carried
   to, so behavior did not change for existing tokens. Every domain object
-  resolves to its owning site (an order follows its asset, a permit its order,
-  a punch item its asset or location, evidence whatever it is attached to): a
-  write requires a covering grant, and a read is filtered to covered rows
-  inside the query, so listings, their `total`, and direct fetches by id all
-  stop at the grant boundary. A write looks up its target, and every record
+  has an owning site. An asset has the site of its location; an order, permit,
+  incident, test or punch item keeps the one it was recorded on, wherever its
+  asset goes later; evidence has the site of what it is attached to. A write
+  requires a covering grant, and a read is filtered to covered rows inside the
+  query, so listings, their `total`, and direct fetches by id all stop at the
+  grant boundary. A write looks up its target, and every record
   its body names, with the same filter. An object outside it answers what a
   missing object answers, to a read and to a write — an id that exists out of
   scope is not distinguishable from one that never existed. No role bypasses
@@ -69,7 +70,8 @@ describes what the platform is and how it is built.
   the conflicting work only to a caller who could have read it. Scoped reads are a
   boundary over site-owned records, not tenant isolation — see
   [Known limitations](docs/user-guide/19-known-limitations.md). Moving an asset
-  across sites requires authority over both. Every audit entry records the
+  across sites requires authority over both, and no open work on it where it
+  leaves. Every audit entry records the
   scope that covered the write
   (`installation` or `site:<id>`), and that stored label is what filters the
   trail on the way out, so history is never reinterpreted from an entity's

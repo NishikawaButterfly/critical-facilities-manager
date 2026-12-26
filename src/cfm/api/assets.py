@@ -12,7 +12,13 @@ from ..authz import SiteAccess, site_of_location
 from ..domain import AssetCriticality, AssetStatus
 from ..models import Asset, Location
 from ..schemas import AssetCreate, AssetResponse, AssetTransition, AssetUpdate, Page
-from ..services.assets import create_asset, read_asset, transition_asset, update_asset
+from ..services.assets import (
+    asset_to_change,
+    create_asset,
+    read_asset,
+    transition_asset,
+    update_asset,
+)
 from ..services.references import referenced
 from .deps import ActorDep, PageDep, SessionDep, SiteAccessDep
 from .serializers import asset_response
@@ -106,7 +112,7 @@ def update_asset_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> AssetResponse:
-    asset = read_asset(session, asset_id, access.readable(Asset))
+    asset = asset_to_change(session, asset_id, access.readable(Asset))
     access.require_site(asset.site_id)
     updates = payload.model_dump(exclude_unset=True, exclude_none=True)
     destination = None
@@ -124,6 +130,6 @@ def transition_asset_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> AssetResponse:
-    asset = read_asset(session, asset_id, access.readable(Asset))
+    asset = asset_to_change(session, asset_id, access.readable(Asset))
     access.require_site(asset.site_id)
     return asset_response(transition_asset(session, actor, asset, payload.to_status))

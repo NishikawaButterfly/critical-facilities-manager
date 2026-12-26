@@ -45,7 +45,7 @@ asks you to read source to find a default.
 | 10 | [Rate limiting in production](10-rate-limiting.md) | Per-process counters, worker counts, tuning |
 | 11 | [Backups](11-backups.md) | Why the database and the evidence directory are one backup |
 | 12 | [Restore and disaster recovery](12-restore-and-disaster-recovery.md) | The verified restore, and what comes back with it |
-| 13 | [Upgrades](13-upgrades.md) | Back up, migrate, restart, verify — and how to go back |
+| 13 | [Upgrades](13-upgrades.md) | Back up, migrate, restart, verify — what 0.3.1 does to older records, and how to go back |
 | 14 | [Monitoring and health](14-monitoring-and-health.md) | What `/health` proves, what it does not, what to alert on |
 | 15 | [Security hardening](15-security-hardening.md) | The checklist, in the order it matters |
 | 16 | [Retention and legal hold](16-retention-and-legal-hold.md) | The open decision, stated plainly, and today's route |

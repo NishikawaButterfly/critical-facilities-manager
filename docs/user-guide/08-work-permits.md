@@ -74,6 +74,7 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA_TOKEN" -H "Content-Type: applica
 {
   "id": "58722f9c-3b33-462a-a807-8b3bdf362c5c",
   "order_id": "af881c0d-29e8-404c-9d1d-692b677dd31a",
+  "site_id": "6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf",
   "procedure_id": "a9bfa826-957c-4449-93b4-63996ac0c511",
   "scope": "Replace battery string A of UPS-C-01 in Electrical Room 1A; UPS on maintenance bypass.",
   "status": "requested",
@@ -107,7 +108,7 @@ cannot be raised against work that is already done or cancelled.
 Omit `procedure_id` entirely if the work needs no written procedure; the field
 is optional and the system never asks why it is empty.
 
-**Permission:** the site of the order's asset. `requested_by` is taken from your
+**Permission:** the site of the order. `requested_by` is taken from your
 token — you cannot request a permit on someone else's behalf.
 
 ## Issuing a permit

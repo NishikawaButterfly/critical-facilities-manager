@@ -4,8 +4,10 @@ import os
 import socket
 import threading
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import ExitStack, asynccontextmanager, contextmanager
+from contextvars import copy_context
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -15,13 +17,19 @@ import pytest
 import uvicorn
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, event, select, text
+from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
+from cfm.authz import SiteAccess
 from cfm.config import Settings
+from cfm.errors import DomainError
 from cfm.main import create_app
 from cfm.models import ApiToken, SiteGrant, User
 from cfm.services.tokens import hash_token
+
+Work = Callable[[Session], object]
+"""What one request does with its session."""
 
 STARTUP_TIMEOUT = 30.0
 """Seconds to wait for a test server to come up, and to go back down."""
@@ -407,6 +415,50 @@ async def populate_site(client: AsyncClient, suffix: str) -> dict[str, Any]:
         "punch_item": punch_item,
         "room_punch_item": room_punch_item,
     }
+
+
+def request_on(
+    endpoint: Callable[..., object], session: Session, *arguments: object, username: str = "ben"
+) -> object:
+    """Call an endpoint as the server does: each request has a context of its own."""
+    user = session.scalars(select(User).where(User.username == username)).one()
+    access = SiteAccess(session, user)
+    return copy_context().run(endpoint, *arguments, session, "ada", access)
+
+
+def refusal(engine: Engine, work: Work) -> str | None:
+    """The error code that a piece of work is refused with, or ``None`` if it goes through."""
+    with Session(engine) as session:
+        try:
+            work(session)
+        except DomainError as error:
+            return error.error_code
+    return None
+
+
+def interleave(engine: Engine, first: Work, stops_before: str, second: Work) -> list[str | None]:
+    """Run ``second`` while ``first`` waits before its statement ``stops_before``.
+
+    Returns what each was refused with, or ``None`` if it went through.
+    """
+    stopped, go_on = threading.Event(), threading.Event()
+
+    def pause(_c: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        if statement.startswith(stops_before) and not stopped.is_set():
+            stopped.set()
+            assert go_on.wait(20)
+
+    event.listen(engine, "before_cursor_execute", pause)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            paused = pool.submit(refusal, engine, first)
+            assert stopped.wait(20)
+            other = pool.submit(refusal, engine, second)
+            wait([other], timeout=0.5)
+            go_on.set()
+            return [paused.result(), other.result()]
+    finally:
+        event.remove(engine, "before_cursor_execute", pause)
 
 
 def without_identifier(body: dict[str, Any], identifier: str) -> dict[str, Any]:

@@ -2005,14 +2005,14 @@ def test_an_offline_script_is_one_transaction(url: str) -> None:
     PostgreSQL scripts always had them. SQLite scripts had none, so each
     statement of an applied script committed on its own. Offline mode
     renders SQL without connecting, so neither case needs a database. The
-    script starts after 0002, whose data migration reads the users table and
-    so cannot be rendered offline.
+    script lies between 0002 and 0006, whose data migrations read the tables
+    and so cannot be rendered offline.
     """
     buffer = io.StringIO()
     config = Config(output_buffer=buffer)
     config.set_main_option("script_location", str(SCRIPTS_PATH))
     config.attributes["database_url"] = url
-    command.upgrade(config, "0002:head", sql=True)
+    command.upgrade(config, "0002:0005", sql=True)
     lines = [line for line in buffer.getvalue().splitlines() if line.strip()]
     assert lines[0] == "BEGIN;"
     assert lines[-1] == "COMMIT;"

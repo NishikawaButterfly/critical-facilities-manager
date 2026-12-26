@@ -1,12 +1,12 @@
 """Database-level append-only enforcement on audit and evidence tables.
 
-The four append-only tables (``audit_entries``, ``commissioning_evidence``,
-``evidence_attachments``, ``evidence_objects``) were append-only by
-convention: the application exposes no update or delete path for them. A
-bug, a migration mistake, or anyone holding database credentials could
-still rewrite history silently. Migration ``0004`` binds the invariant to
-the schema itself with ``BEFORE UPDATE`` / ``BEFORE DELETE`` triggers that
-abort the statement.
+The first four append-only tables (``audit_entries``,
+``commissioning_evidence``, ``evidence_attachments``, ``evidence_objects``)
+were append-only by convention: the application exposes no update or delete
+path for them. A bug, a migration mistake, or anyone holding database
+credentials could still rewrite history silently. Migration ``0004`` binds
+the invariant to the schema itself with ``BEFORE UPDATE`` / ``BEFORE
+DELETE`` triggers that abort the statement.
 
 On SQLite those two triggers leave an insert free to rewrite a row.
 ``INSERT OR REPLACE`` resolves a key collision by deleting the stored row,
@@ -17,6 +17,9 @@ a stored key, for the connections that do not. PostgreSQL has no
 ``REPLACE``: its upsert and ``MERGE`` take the update path, which the
 statement-level trigger from ``0004`` refuses, and the tests below show
 that it does.
+
+``site_attributions`` came with migration ``0006``, which gives it the same
+triggers.
 
 Triggers are invisible to Alembic autogenerate — the
 ``test_autogenerate_after_upgrade_head_is_empty`` drift check stays green
@@ -64,6 +67,7 @@ from cfm.models import (
     Location,
     MaintenanceOrder,
     PunchItem,
+    SiteAttribution,
     WorkPermit,
 )
 
@@ -74,18 +78,21 @@ PROTECTED_TABLES: tuple[str, ...] = (
     "commissioning_evidence",
     "evidence_attachments",
     "evidence_objects",
+    "site_attributions",
 )
 
-ACTOR_COLUMNS: dict[str, str] = {
+FORGED_COLUMNS: dict[str, str] = {
     "audit_entries": "actor",
     "commissioning_evidence": "actor",
     "evidence_attachments": "attached_by",
     "evidence_objects": "uploaded_by",
+    "site_attributions": "site_id",
 }
-"""The column that names who wrote each protected row.
+"""The column of each protected table that an auditor would read first.
 
-A forged insert below rewrites it, so that a replaced row differs from the
-stored one in the value an auditor would read first.
+It names who wrote the row or, in ``site_attributions``, where the record was
+placed. A forged insert below rewrites it, so that a replaced row differs from
+the stored one.
 """
 
 ATTACHMENT_TARGETS: tuple[str, ...] = (
@@ -128,6 +135,11 @@ ROWS_BY_HAND: dict[str, str] = {
         f" VALUES (:rowid, 'object-by-hand', '{'f' * 64}', 4, 'by-hand.pdf', 'application/pdf',"
         " 'mallory', '2026-01-02 00:00:00')"
     ),
+    "site_attributions": (
+        "(id, table_name, record_id, site_id, method, flags, revision, recorded_at) VALUES"
+        " (:rowid, 'incidents', 'incident-by-hand', 'mallory', 'status_quo', '[]', '0006',"
+        " '2026-01-02 00:00:00')"
+    ),
 }
 """What follows ``INSERT INTO <table>`` for a row under the rowid ``:rowid``.
 
@@ -157,6 +169,14 @@ APPLICATION_ROWS: dict[str, Callable[[int], Any]] = {
         content_type="application/pdf",
         uploaded_by="ben",
     ),
+    "site_attributions": lambda n: SiteAttribution(
+        table_name="incidents",
+        record_id=f"incident-{n}",
+        site_id="site-1",
+        method="status_quo",
+        flags=[],
+        revision="0006",
+    ),
 }
 """The ``n``-th row of each protected table, built as the application builds it.
 
@@ -166,9 +186,10 @@ The models leave the integer id and the rowid to the database.
 SQLITE_0004_TRIGGERS: frozenset[str] = frozenset(
     f"trg_{table}_no_{operation}"
     for table in PROTECTED_TABLES
+    if table != "site_attributions"
     for operation in ("update", "delete")
 )
-"""The triggers migration 0004 leaves on SQLite: one per table and operation."""
+"""The triggers migration 0004 leaves on SQLite: one per operation on each table of its time."""
 
 
 def _sqlite_url(tmp_path: Path, name: str = "append-only.db") -> str:
@@ -199,12 +220,23 @@ def _seed_one_row_per_protected_table(engine: Engine) -> None:
         session.flush()
         test = CommissioningTest(
             asset_id=asset.id,
+            site_id=site.id,
             title="Load transfer",
             planned_date=datetime.now(UTC).date(),
             status="pending",
         )
         session.add(test)
         session.flush()
+        session.add(
+            SiteAttribution(
+                table_name="commissioning_tests",
+                record_id=test.id,
+                site_id=site.id,
+                method="open_work",
+                flags=[],
+                revision="0006",
+            )
+        )
         session.add(CommissioningEvidence(test_id=test.id, note="Reading nominal.", actor="ada"))
         evidence_object = EvidenceObject(
             sha256="0" * 64,
@@ -249,11 +281,13 @@ def _attach_the_object_to_every_kind_of_record(engine: Engine) -> None:
             order_type="preventive",
             status="draft",
             asset_id=asset.id,
+            site_id=asset.site_id,
             title="Quarterly inspection",
             due_date=date(2026, 9, 1),
         )
         punch_item = PunchItem(
             asset_id=asset.id,
+            site_id=asset.site_id,
             category="defect",
             severity="major",
             status="open",
@@ -263,6 +297,7 @@ def _attach_the_object_to_every_kind_of_record(engine: Engine) -> None:
         session.flush()
         permit = WorkPermit(
             order_id=order.id,
+            site_id=order.site_id,
             scope="Work confined to the unit enclosure.",
             status="requested",
             requested_by="ada",
@@ -331,7 +366,7 @@ def _trigger_names(engine: Engine) -> set[str]:
 
 
 def _expected_trigger_names(engine: Engine) -> set[str]:
-    """The trigger names migrations 0004 and 0005 create on this dialect.
+    """The trigger names migrations 0004 to 0006 create on this dialect.
 
     PostgreSQL gets one statement-level trigger per table covering all
     three operations, and nothing for inserts: it has no REPLACE, and its
@@ -349,12 +384,12 @@ def _expected_trigger_names(engine: Engine) -> set[str]:
 
 
 def _collision_message(table: str) -> str:
-    """What the guard from migration 0005 answers, on every table alike."""
+    """What the guards of migrations 0005 and 0006 answer, on every table alike."""
     return f"{table} is append-only: an INSERT colliding with an existing row is not allowed"
 
 
 def _forged_insert(engine: Engine, table: str, verb: str, clause: str = "") -> str:
-    """A ``verb`` that copies every stored row of ``table``, actor rewritten.
+    """A ``verb`` that copies every stored row of ``table``, one column rewritten.
 
     Each copy carries every key of the row it copies, so it collides with
     that row on all of them. ``clause`` follows the copy, for the
@@ -364,7 +399,7 @@ def _forged_insert(engine: Engine, table: str, verb: str, clause: str = "") -> s
     names = [column["name"] for column in inspect(engine).get_columns(table)]
     columns = ", ".join(quote(name) for name in names)
     values = ", ".join(
-        "'mallory'" if name == ACTOR_COLUMNS[table] else quote(name) for name in names
+        "'mallory'" if name == FORGED_COLUMNS[table] else quote(name) for name in names
     )
     # Table and column names come from this file and the schema, never from
     # input. SQLite needs the WHERE to read a following ON CONFLICT as the
@@ -495,14 +530,32 @@ def test_an_id_that_changes_while_it_is_inserted_replaces_nothing(seeded_sqlite:
             "(id, sha256, size_bytes, filename, content_type, uploaded_by, created_at)"
             " SELECT id, 'other-hash', 4, 'forged.pdf', 'text/plain', 'mallory', created_at",
         ),
+        (
+            "site_attributions",
+            "(id, table_name, record_id, site_id, method, flags, revision, recorded_at)"
+            " SELECT id, table_name, 'other-record', 'mallory', method, flags, revision,"
+            " recorded_at",
+        ),
     ),
 )
 def test_a_stored_id_is_refused_with_no_other_key(
     other_client: Engine, table: str, row: str
 ) -> None:
-    """The other keys that these two tables have do not collide here."""
+    """The other keys that these tables have do not collide here."""
     statement = f"INSERT OR REPLACE INTO {table} {row} FROM {table}"
     _assert_refused_and_intact(other_client, table, statement, _collision_message(table))
+
+
+def test_the_site_of_a_record_cannot_be_replaced_through_the_record(other_client: Engine) -> None:
+    """The record is the second key of its row, and this insert leaves the id to SQLite."""
+    statement = (
+        "INSERT OR REPLACE INTO site_attributions (table_name, record_id, site_id, method,"
+        " flags, revision, recorded_at) SELECT table_name, record_id, 'mallory', method, flags,"
+        " revision, recorded_at FROM site_attributions"
+    )
+    _assert_refused_and_intact(
+        other_client, "site_attributions", statement, _collision_message("site_attributions")
+    )
 
 
 def test_evidence_objects_cannot_be_replaced_through_their_hash(other_client: Engine) -> None:
@@ -592,7 +645,7 @@ def test_an_upsert_cannot_rewrite_a_protected_row(seeded: Engine, table: str) ->
     statement reaches a row, which is the refusal the PostgreSQL job checks
     word for word.
     """
-    actor = ACTOR_COLUMNS[table]
+    column = FORGED_COLUMNS[table]
     message = f"{table} is append-only"
     if seeded.dialect.name == "postgresql":
         message += ": UPDATE is not allowed"
@@ -600,7 +653,10 @@ def test_an_upsert_cannot_rewrite_a_protected_row(seeded: Engine, table: str) ->
         seeded,
         table,
         _forged_insert(
-            seeded, table, "INSERT", f" ON CONFLICT (id) DO UPDATE SET {actor} = excluded.{actor}"
+            seeded,
+            table,
+            "INSERT",
+            f" ON CONFLICT (id) DO UPDATE SET {column} = excluded.{column}",
         ),
         message,
     )
@@ -624,7 +680,7 @@ def test_merge_cannot_rewrite_a_protected_row(database_url: str, table: str) -> 
         statement = (
             f"MERGE INTO {table} AS stored USING (SELECT id FROM {table}) AS forged"  # noqa: S608
             f" ON stored.id = forged.id"
-            f" WHEN MATCHED THEN UPDATE SET {ACTOR_COLUMNS[table]} = 'mallory'"
+            f" WHEN MATCHED THEN UPDATE SET {FORGED_COLUMNS[table]} = 'mallory'"
         )
         _assert_refused_and_intact(
             engine, table, statement, f"{table} is append-only: UPDATE is not allowed"
@@ -649,6 +705,7 @@ def test_ordinary_inserts_still_pass(seeded: Engine) -> None:
         stored_object = session.scalars(select(EvidenceObject)).one()
         second_test = CommissioningTest(
             asset_id=test.asset_id,
+            site_id=test.site_id,
             title="Black start",
             planned_date=date(2026, 9, 2),
             status="pending",
@@ -657,6 +714,7 @@ def test_ordinary_inserts_still_pass(seeded: Engine) -> None:
             order_type="preventive",
             status="draft",
             asset_id=test.asset_id,
+            site_id=test.site_id,
             title="Quarterly inspection",
             due_date=date(2026, 9, 1),
         )
@@ -681,6 +739,14 @@ def test_ordinary_inserts_still_pass(seeded: Engine) -> None:
                     after={"name": "UPS 1"},
                 ),
                 CommissioningEvidence(test_id=test.id, note="Second reading nominal.", actor="ben"),
+                SiteAttribution(
+                    table_name="commissioning_tests",
+                    record_id=second_test.id,
+                    site_id=test.site_id,
+                    method="open_work",
+                    flags=[],
+                    revision="0006",
+                ),
                 EvidenceAttachment(
                     evidence_object_id=stored_object.id,
                     commissioning_test_id=second_test.id,
@@ -715,6 +781,7 @@ def test_ordinary_inserts_still_pass(seeded: Engine) -> None:
         "commissioning_evidence": 2,
         "evidence_attachments": 4,
         "evidence_objects": 2,
+        "site_attributions": 2,
     }
 
 

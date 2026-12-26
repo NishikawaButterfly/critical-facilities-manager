@@ -85,6 +85,7 @@ def create_permit(
             )
     permit = WorkPermit(
         order_id=order.id,
+        site_id=order.site_id,
         procedure_id=procedure_id,
         scope=scope,
         status=WorkPermitStatus.REQUESTED.value,

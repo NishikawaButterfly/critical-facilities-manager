@@ -4,14 +4,33 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..audit import record_audit
-from ..domain import ASSET_TRANSITIONS, AssetCriticality, AssetStatus
+from ..domain import (
+    ASSET_TRANSITIONS,
+    COMMISSIONING_TRANSITIONS,
+    INCIDENT_TRANSITIONS,
+    ORDER_TRANSITIONS,
+    PUNCH_ITEM_TRANSITIONS,
+    AssetCriticality,
+    AssetStatus,
+    WorkPermitStatus,
+    open_statuses,
+)
 from ..errors import ConflictError, NotFoundError
-from ..models import Asset, Location
+from ..models import (
+    Asset,
+    CommissioningTest,
+    Incident,
+    Location,
+    MaintenanceOrder,
+    PunchItem,
+    WorkPermit,
+)
 from .locations import resolve_site_id
+from .locks import lock_row
 
 ENTITY_TYPE = "asset"
 
@@ -44,6 +63,81 @@ def read_asset(session: Session, asset_id: str, readable: ColumnElement[bool]) -
     if asset is None:
         raise _not_found(asset_id)
     return asset
+
+
+def asset_to_change(session: Session, asset_id: str, readable: ColumnElement[bool]) -> Asset:
+    """The asset that a write addresses, locked until the transaction ends.
+
+    A move decides who may write on an asset and where new work on it goes. So
+    a request that waited for one judges the asset as the move left it, and
+    nobody creates work on it while it is moving.
+    """
+    asset = lock_row(session, Asset, asset_id, readable, exclusive=True)
+    if asset is None:
+        raise _not_found(asset_id)
+    return asset
+
+
+def _open_work(session: Session, asset: Asset) -> dict[str, int]:
+    """How many unfinished records of each kind the asset has on its site.
+
+    A permit that is only requested does not count once its order is finished.
+    It can still be issued, on the site that keeps it (#57).
+    """
+    open_orders = MaintenanceOrder.status.in_(open_statuses(ORDER_TRANSITIONS))
+    unfinished = {
+        "maintenance orders": select(MaintenanceOrder.id).where(
+            MaintenanceOrder.asset_id == asset.id,
+            MaintenanceOrder.site_id == asset.site_id,
+            open_orders,
+        ),
+        "work permits": select(WorkPermit.id)
+        .join(MaintenanceOrder, MaintenanceOrder.id == WorkPermit.order_id)
+        .where(
+            MaintenanceOrder.asset_id == asset.id,
+            WorkPermit.site_id == asset.site_id,
+            or_(
+                WorkPermit.status == WorkPermitStatus.ISSUED.value,
+                and_(WorkPermit.status == WorkPermitStatus.REQUESTED.value, open_orders),
+            ),
+        ),
+        "incidents": select(Incident.id).where(
+            Incident.asset_id == asset.id,
+            Incident.site_id == asset.site_id,
+            Incident.status.in_(open_statuses(INCIDENT_TRANSITIONS)),
+        ),
+        "commissioning tests": select(CommissioningTest.id).where(
+            CommissioningTest.asset_id == asset.id,
+            CommissioningTest.site_id == asset.site_id,
+            CommissioningTest.status.in_(open_statuses(COMMISSIONING_TRANSITIONS)),
+        ),
+        "punch items": select(PunchItem.id).where(
+            PunchItem.asset_id == asset.id,
+            PunchItem.site_id == asset.site_id,
+            PunchItem.status.in_(open_statuses(PUNCH_ITEM_TRANSITIONS)),
+        ),
+    }
+    counts = {
+        kind: session.scalar(select(func.count()).select_from(ids.subquery())) or 0
+        for kind, ids in unfinished.items()
+    }
+    return {kind: count for kind, count in counts.items() if count}
+
+
+def _check_no_open_work(session: Session, asset: Asset) -> None:
+    """Refuse to move an asset away from work that is not finished.
+
+    Records stay on the site where they were created. What is still open would
+    be left on a site that the equipment is no longer on.
+    """
+    counts = _open_work(session, asset)
+    if counts:
+        listed = ", ".join(f"{kind}: {count}" for kind, count in counts.items())
+        raise ConflictError(
+            f"Asset {asset.tag!r} cannot move to another site while it has open work on "
+            f"its current site ({listed}); finish, cancel or close that work first.",
+            error_code="asset.has_open_work",
+        )
 
 
 def _check_tag_free(
@@ -109,7 +203,10 @@ def update_asset(
     *,
     destination: Location | None = None,
 ) -> Asset:
-    """Change an asset's own fields, and its location if there is a destination."""
+    """Change an asset's own fields, and its location if there is a destination.
+
+    The asset has to come from :func:`asset_to_change`.
+    """
     changes_before: dict[str, Any] = {}
     changes_after: dict[str, Any] = {}
 
@@ -129,6 +226,8 @@ def update_asset(
         stage("criticality", AssetCriticality(updates["criticality"]).value)
     if not changes_after:
         return asset
+    if "site_id" in changes_after:
+        _check_no_open_work(session, asset)
     if "site_id" in changes_after or "tag" in changes_after:
         _check_tag_free(
             session,
