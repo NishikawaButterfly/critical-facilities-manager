@@ -49,7 +49,7 @@ is the whole reason `CFM_DB_AUTO_UPGRADE` defaults to off
 
 ```
 $ alembic current
-0008 (head)
+0009 (head)
 $ alembic check
 No new upgrade operations detected.
 ```
@@ -254,7 +254,50 @@ refuses the row.
 
 ## Upgrading from 0.3.1
 
-There is no migration. From this version on, a permit is issued only while its
+### Sites that share a code
+
+Migration `0009` lets the database refuse a second site with the same code. The
+application refused it too, but not when both were created at the same moment.
+If two sites share a code already, the upgrade stops before it changes anything:
+
+```
+$ alembic upgrade head
+FAILED: Refusing to upgrade to 0009: some sites share a code (1), and nothing has been changed. See 'Upgrading from 0.3.1' in docs/admin-guide/13-upgrades.md.
+CAMP-A: 0d5e3c1a-7f0b-4d53-9a35-2b8f6c1e4a77, 9b1f64d2-3c58-4e0e-8a6d-51c7e2f09b34
+```
+
+This query finds them before you stop the service, on SQLite as on PostgreSQL:
+
+```sql
+SELECT id, code, name, created_at
+  FROM locations
+ WHERE parent_id IS NULL
+   AND code IN (SELECT code FROM locations WHERE parent_id IS NULL
+                 GROUP BY code HAVING count(*) > 1)
+ ORDER BY code, created_at;
+```
+
+Give all but one of them another code while the old version still runs, with
+[`PATCH /locations/{id}`](../user-guide/04-sites-and-locations.md#renaming-a-location),
+so that the audit trail records it. If the service is stopped already, change it
+in the database and write down why, because the audit trail will not show it:
+
+```sql
+UPDATE locations SET code = '<another code>' WHERE id = '<id of the site>';
+```
+
+Then run the upgrade again. Everything on a site refers to its id, so nothing
+else changes with the code.
+
+### A revision of your own after 0008
+
+If you added one, as [Retention and legal
+hold](16-retention-and-legal-hold.md) shows, run `alembic merge heads` once
+before the upgrade.
+
+### Permits issued on an order that is over
+
+From this version on, a permit is issued only while its
 order is `scheduled` or `in_progress`. Until 0.3.1, a permit that had been
 requested could still be issued after its order was done or cancelled. This query
 finds the permits that are issued on such an order, on SQLite as on PostgreSQL:
@@ -339,6 +382,7 @@ same four checks.
 
 ```
 [ ] Note the current version and `alembic current`
+[ ] From 0.3.1 or earlier: look for sites that share a code
 [ ] Stop the service
 [ ] Back up the database AND the evidence directory
 [ ] Install the new code

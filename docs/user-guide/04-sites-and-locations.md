@@ -117,7 +117,7 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
 | Field | Rules |
 |-------|-------|
 | `kind` | Required: `site`, `building`, `floor`, or `room` |
-| `code` | Required, 1–64 characters, unique among siblings |
+| `code` | Required, 1–64 characters, unique among siblings; for a site, among all the sites |
 | `name` | Required, 1–255 characters |
 | `parent_id` | Required for everything except a site; must be omitted or null for a site |
 

@@ -146,6 +146,10 @@ The request was well-formed and you were allowed to make it. The record is not
 in a state that permits it. **This is the most common refusal in normal use, and
 it is usually the system working correctly.**
 
+A request that changes a status waits for one that is already changing it. The
+second is judged on what the first left, and gets one of these if that rules it
+out.
+
 ### Wrong state for this transition
 
 Every object's transition table produces the same shape, naming what *is*
@@ -261,7 +265,7 @@ identical one) rather than the intended one.
 | `location.has_site_grants` | Remove the grants that name this site first |
 | `asset.duplicate_tag` | That tag is already used in this site |
 | `asset.has_open_work` | Finish, cancel or close the work it counts, then [move the asset](05-assets.md#moving-an-asset) |
-| `location.duplicate_code` | That code is already used under this parent |
+| `location.duplicate_code` | That code is already used under this parent, or by another site |
 | `user.last_active_admin` | Create another admin before deactivating this one |
 
 ---
