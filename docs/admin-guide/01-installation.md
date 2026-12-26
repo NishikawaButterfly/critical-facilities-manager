@@ -58,8 +58,9 @@ Building and installing the wheel (`pip install .`) puts this into
 - Every application module: `main.py`, `config.py`, `database.py`,
   `migrate.py`, `evidence.py`, `ratelimit.py`, `bodylimit.py`, `bootstrap.py`,
   `demo.py`, the `api/` routers, and the `services/` layer.
-- **The migration chain**: `migrations/env.py`, `migrations/script.py.mako`,
-  and `migrations/versions/0001_baseline.py` through
+- **The migration chain**: `migrations/env.py`, the
+  `migrations/transaction.py` it imports, `migrations/script.py.mako`, and
+  `migrations/versions/0001_baseline.py` through
   `0004_append_only_triggers.py`.
 - **The web frontend**: `web/index.html`, `web/app.css`, `web/app.js`,
   `web/api.js`, `web/dom.js`, `web/order-actions.json`, and
