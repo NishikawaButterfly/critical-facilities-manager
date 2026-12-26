@@ -283,13 +283,21 @@ async def test_filters_do_not_reveal_another_sites_rows(client: AsyncClient) -> 
         ("/api/v1/punch-items", {"asset_id": site_b["asset"]["id"]}),
         ("/api/v1/punch-items", {"location_id": site_b["room"]["id"]}),
         ("/api/v1/audit-entries", {"entity_id": site_b["asset"]["id"]}),
-        ("/api/v1/audit-entries", {"actor": "test-engineer"}),
     )
     for path, params in probes:
         page = await client.get(path, params=params, headers=eng_a)
         assert page.status_code == 200, path
         assert page.json()["items"] == [], (path, params)
         assert page.json()["total"] == 0, (path, params)
+
+    # The author of the work on both sites: only what was done here is counted.
+    page = await client.get(
+        "/api/v1/audit-entries", params={"actor": "test-engineer"}, headers=eng_a
+    )
+    assert {entry["entity_id"] for entry in page.json()["items"]} == {
+        location["id"] for location in site_a.values()
+    }
+    assert page.json()["total"] == len(site_a)
 
 
 async def test_an_installation_wide_grant_still_reads_every_site(client: AsyncClient) -> None:
@@ -332,7 +340,7 @@ async def test_the_admin_role_is_no_implicit_read_bypass(client: AsyncClient) ->
     assert [item["site_id"] for item in grants.json()["items"]] == [site_a["site"]["id"]]
 
 
-async def test_audit_entries_follow_the_scope_recorded_at_write_time(client: AsyncClient) -> None:
+async def test_audit_entries_follow_the_site_recorded_at_write_time(client: AsyncClient) -> None:
     site_a = await create_hierarchy(client, "A")
     site_b = await populate_site(client, "B")
     _, eng_a = await create_scoped_user(client, "audited-reader", site_ids=[site_a["site"]["id"]])
@@ -351,13 +359,13 @@ async def test_audit_entries_follow_the_scope_recorded_at_write_time(client: Asy
     assert created.status_code == 201, created.text
 
     entries = await client.get("/api/v1/audit-entries", headers=eng_a)
-    scopes = {entry["scope"] for entry in entries.json()["items"]}
-    assert scopes == {f"site:{site_a['site']['id']}"}
+    sites = {entry["resource_scope"] for entry in entries.json()["items"]}
+    assert sites == {f"site:{site_a['site']['id']}"}
     assert entries.json()["total"] == len(entries.json()["items"])
     assert all(entry["entity_id"] != site_b["asset"]["id"] for entry in entries.json()["items"])
 
     # Filtering by another site's entity, or by the actor who wrote it, adds
-    # nothing: the recorded scope is what decides.
+    # nothing: the recorded site is what decides.
     probed = await client.get(
         "/api/v1/audit-entries",
         params={"entity_type": "asset", "entity_id": site_b["asset"]["id"]},

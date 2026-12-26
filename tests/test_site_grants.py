@@ -302,7 +302,9 @@ async def test_audit_entries_record_the_scope_used(client: AsyncClient) -> None:
         "/api/v1/audit-entries",
         params={"entity_type": "asset", "entity_id": created.json()["id"]},
     )
-    assert entries.json()["items"][0]["scope"] == f"site:{site_a['site']['id']}"
+    site = f"site:{site_a['site']['id']}"
+    assert entries.json()["items"][0]["scope"] == site
+    assert entries.json()["items"][0]["resource_scope"] == site
 
     # A write authorized by an installation-wide grant records that scope,
     # for site objects and unsited objects alike.
@@ -312,6 +314,7 @@ async def test_audit_entries_record_the_scope_used(client: AsyncClient) -> None:
         params={"entity_type": "asset", "entity_id": asset["id"]},
     )
     assert entries.json()["items"][0]["scope"] == "installation"
+    assert entries.json()["items"][0]["resource_scope"] == site
 
     procedure = await client.post(
         "/api/v1/procedures",
@@ -323,6 +326,7 @@ async def test_audit_entries_record_the_scope_used(client: AsyncClient) -> None:
         params={"entity_type": "procedure", "entity_id": procedure.json()["id"]},
     )
     assert entries.json()["items"][0]["scope"] == "installation"
+    assert entries.json()["items"][0]["resource_scope"] == "installation"
 
     # User management is not site-scoped; its entries carry no scope.
     entries = await client.get(
@@ -332,6 +336,7 @@ async def test_audit_entries_record_the_scope_used(client: AsyncClient) -> None:
     )
     assert entries.json()["total"] >= 1
     assert all(entry["scope"] is None for entry in entries.json()["items"])
+    assert {entry["resource_scope"] for entry in entries.json()["items"]} == {"installation"}
 
 
 async def test_grants_api_lifecycle(client: AsyncClient) -> None:
