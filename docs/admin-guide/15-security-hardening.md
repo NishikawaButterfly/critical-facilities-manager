@@ -42,11 +42,13 @@ directly ([Running behind a reverse proxy](09-reverse-proxy.md)).
 
 This one is easy to get wrong in a way that looks fine.
 
-uvicorn enables proxy headers by default and trusts `127.0.0.1`, so it can
-replace the client address from `X-Forwarded-For` before the application looks.
-The application answers that by refusing to count on an address it cannot
-verify: with `CFM_TRUSTED_PROXY` at its default of `false`, every request
-carrying the header counts into one shared `untrusted-forwarded` bucket.
+uvicorn enables proxy headers by default and trusts `127.0.0.1` and `::1`
+(`127.0.0.1` alone before uvicorn 0.53.0), so it can replace the client address
+from `X-Forwarded-For` before the application looks.
+The application answers that by never letting an address it cannot verify
+decide the count alone: with `CFM_TRUSTED_PROXY` at its default of `false`,
+every request carrying the header with a value counts into one shared
+`untrusted-forwarded` bucket as well as against that address.
 **Verified:** three failures under one forwarded address locked that bucket, and
 a fourth attempt under a different one was refused `429` — the header no longer
 buys a fresh budget.
@@ -64,7 +66,10 @@ The short version:
 | No proxy | `--no-proxy-headers` | `CFM_TRUSTED_PROXY=false` |
 
 Binding to loopback is what makes the first row safe: it means the only thing
-that can present a forged header is something already on the host.
+that can present a forged header is something already on the host, as long as the
+proxy does not pass request trailers on. A client's `X-Forwarded-For` trailer
+lands after the entry the proxy appended and is the one believed, in the second
+row as in the first ([What the proxy must do](09-reverse-proxy.md#what-the-proxy-must-do)).
 
 ## 4. Know how far the admin role reaches
 
@@ -163,6 +168,8 @@ should touch it.
 ```
 [ ] TLS terminated at the proxy; HTTP redirected; app bound to loopback/internal
 [ ] uvicorn proxy-header flags and CFM_TRUSTED_PROXY match the actual topology
+[ ] Proxy appends the client address without its port, last in X-Forwarded-For
+[ ] Proxy does not pass request trailers on, or uvicorn runs with --http h11
 [ ] CFM_DOCS_ENABLED=false on anything internet-facing
 [ ] CFM_CORS_ORIGINS=[] unless a separate browser app exists
 [ ] Proxy body limit >= CFM_EVIDENCE_MAX_MB + framing

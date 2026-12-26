@@ -98,7 +98,7 @@ process, the logs, and the filesystem.
 | **Evidence volume free space** | Filesystem, below a threshold you set | Nothing in the application watches it, and a full disk fails uploads with an unstructured `500` |
 | **Evidence store writability** | A synthetic upload, periodically | The only way to detect the failures health cannot see |
 | `500 evidence.corrupted` in access logs | Any occurrence | Storage fault, wrong directory, or a partial restore — never routine |
-| Authentication lockouts | `Locked authentication source …` in the log | Someone is guessing, or a dead token is being retried ([Rate limiting in production](10-rate-limiting.md)) |
+| Authentication lockouts | `Locked authentication source …` at the start of a log line | Someone is guessing, or a dead token is being retried ([Rate limiting in production](10-rate-limiting.md)) |
 | Unhandled tracebacks | `Traceback` in the log | Every one of the storage failures in this guide arrives this way |
 | Database size and audit growth | Row count or file size trend | The audit trail never shrinks; capacity planning is yours |
 
@@ -137,8 +137,8 @@ Two log-related cautions:
 1. HTTP check on `/api/v1/health` every 30 s, timeout 10 s, alert after two
    failures.
 2. Free-space check on the evidence volume and on the database volume.
-3. Log matches for `Locked authentication source`, `evidence.corrupted`,
-   `SchemaOutOfDateError`, and `Traceback`.
+3. Log matches for `Locked authentication source` at the start of a line, and for
+   `evidence.corrupted`, `SchemaOutOfDateError`, and `Traceback`.
 4. A daily synthetic upload-and-download against a scratch record, alerting on
    anything but `201` then `200`.
 5. A record of the expected `version` string, compared against what `/health`
