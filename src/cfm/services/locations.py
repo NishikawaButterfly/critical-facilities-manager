@@ -4,13 +4,22 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..audit import record_audit
 from ..domain import LOCATION_PARENT_KIND, LocationKind
 from ..errors import ConflictError, NotFoundError, RuleViolationError
-from ..models import Asset, Location, PunchItem, SiteGrant
+from ..models import (
+    Asset,
+    CommissioningTest,
+    Incident,
+    Location,
+    MaintenanceOrder,
+    PunchItem,
+    SiteGrant,
+    WorkPermit,
+)
 from .locks import lock_row
 
 ENTITY_TYPE = "location"
@@ -204,6 +213,13 @@ def delete_location(session: Session, actor: str, location: Location) -> None:
             "those are never deleted, so it stays.",
             error_code="location.has_punch_items",
         )
+    for record in (MaintenanceOrder, WorkPermit, Incident, CommissioningTest, PunchItem):
+        if session.scalar(select(exists().where(record.site_id == location.id))):
+            raise ConflictError(
+                f"Location {location.code!r} is the site of maintenance or commissioning "
+                "records; those are never deleted, so it stays.",
+                error_code="location.has_records",
+            )
     grant_count = session.scalar(
         select(func.count()).select_from(SiteGrant).where(SiteGrant.site_id == location.id)
     )

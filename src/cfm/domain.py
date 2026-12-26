@@ -5,6 +5,13 @@ from __future__ import annotations
 from enum import StrEnum
 
 
+def open_statuses[StatusT: StrEnum](
+    transitions: dict[StatusT, frozenset[StatusT]],
+) -> list[str]:
+    """The statuses that a record can still leave: its work is not finished."""
+    return [status.value for status, reachable in transitions.items() if reachable]
+
+
 class UserRole(StrEnum):
     """What an authenticated user is allowed to do across the API.
 

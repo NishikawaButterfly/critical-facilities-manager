@@ -32,6 +32,7 @@ from ..models import (
     SiteGrant,
     User,
 )
+from .locks import lock_row
 from .punch_items import ENTITY_TYPE as PUNCH_ITEM_ENTITY_TYPE
 from .punch_items import punch_item_snapshot
 
@@ -97,6 +98,7 @@ def create_test(
             )
     test = CommissioningTest(
         asset_id=asset.id,
+        site_id=asset.site_id,
         procedure_id=procedure_id,
         title=title,
         planned_date=planned_date,
@@ -165,8 +167,8 @@ def add_evidence(
     return test
 
 
-def _can_witness(session: Session, username: str, asset_id: str) -> bool:
-    """Whether this names an active user whose grants cover the asset's site.
+def _can_witness(session: Session, username: str, site_id: str) -> bool:
+    """Whether this names an active user whose grants cover the site.
 
     One query covers the three reasons to refuse, so that neither the answer
     nor the work behind it tells an unknown name from an account elsewhere.
@@ -178,8 +180,7 @@ def _can_witness(session: Session, username: str, asset_id: str) -> bool:
                     User.username == username,
                     User.is_active,
                     SiteGrant.user_id == User.id,
-                    Asset.id == asset_id,
-                    or_(SiteGrant.site_id.is_(None), SiteGrant.site_id == Asset.site_id),
+                    or_(SiteGrant.site_id.is_(None), SiteGrant.site_id == site_id),
                 )
             )
         )
@@ -216,7 +217,7 @@ def record_result(
             f"({actor!r}).",
             error_code="commissioning_test.witness_must_differ",
         )
-    if not _can_witness(session, cleaned_witness, test.asset_id):
+    if not _can_witness(session, cleaned_witness, test.site_id):
         raise RuleViolationError(
             "The witness must be an active user whose grants cover this test's site; "
             f"{cleaned_witness!r} is not.",
@@ -256,6 +257,8 @@ def create_punch_item_from_test(
     description: str | None,
     due_date: date | None,
 ) -> PunchItem:
+    asset = lock_row(session, Asset, test.asset_id, exclusive=False)
+    session.refresh(test)
     if CommissioningTestStatus(test.status) is not CommissioningTestStatus.FAILED:
         raise ConflictError(
             f"A punch item can only be opened from a failed commissioning test; "
@@ -267,9 +270,16 @@ def create_punch_item_from_test(
             f"Commissioning test {test.id} is already linked to punch item {test.punch_item_id}.",
             error_code="commissioning_test.punch_item_exists",
         )
+    if asset is None or asset.site_id != test.site_id:
+        raise ConflictError(
+            f"Commissioning test {test.id} belongs to a site its asset has since left; "
+            "open the punch item on the asset where it is now.",
+            error_code="commissioning_test.asset_moved",
+        )
     item = PunchItem(
         asset_id=test.asset_id,
         location_id=None,
+        site_id=test.site_id,
         category=category.value,
         severity=severity.value,
         status=PunchItemStatus.OPEN.value,

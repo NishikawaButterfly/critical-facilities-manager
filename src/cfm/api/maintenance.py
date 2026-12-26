@@ -7,7 +7,6 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
-from ..authz import site_of_asset_id
 from ..domain import MaintenanceOrderStatus, MaintenanceOrderType
 from ..models import Asset, MaintenanceOrder
 from ..schemas import (
@@ -111,7 +110,7 @@ def update_order_endpoint(
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
     order = read_order(session, order_id, access.readable(MaintenanceOrder))
-    access.require_site(site_of_asset_id(session, order.asset_id))
+    access.require_site(order.site_id)
     updates = payload.model_dump(exclude_unset=True, exclude_none=True)
     return order_response(update_order(session, actor, order, updates))
 
@@ -124,7 +123,7 @@ def schedule_order(
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
     order = read_order(session, order_id, access.readable(MaintenanceOrder))
-    access.require_site(site_of_asset_id(session, order.asset_id))
+    access.require_site(order.site_id)
     return order_response(
         transition_order(
             session,
@@ -144,7 +143,7 @@ def start_order(
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
     order = read_order(session, order_id, access.readable(MaintenanceOrder))
-    access.require_site(site_of_asset_id(session, order.asset_id))
+    access.require_site(order.site_id)
     return order_response(
         transition_order(
             session,
@@ -168,7 +167,7 @@ def complete_order(
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
     order = read_order(session, order_id, access.readable(MaintenanceOrder))
-    access.require_site(site_of_asset_id(session, order.asset_id))
+    access.require_site(order.site_id)
     return order_response(
         transition_order(
             session,
@@ -190,7 +189,7 @@ def cancel_order(
     payload: MaintenanceOrderCancel | None = None,
 ) -> MaintenanceOrderResponse:
     order = read_order(session, order_id, access.readable(MaintenanceOrder))
-    access.require_site(site_of_asset_id(session, order.asset_id))
+    access.require_site(order.site_id)
     reason = payload.reason if payload is not None else None
     return order_response(
         transition_order(

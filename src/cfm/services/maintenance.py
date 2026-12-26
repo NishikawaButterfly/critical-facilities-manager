@@ -73,6 +73,7 @@ def create_order(
         order_type=order_type.value,
         status=MaintenanceOrderStatus.DRAFT.value,
         asset_id=asset.id,
+        site_id=asset.site_id,
         title=title,
         description=description,
         due_date=due_date,

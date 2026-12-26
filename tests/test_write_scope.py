@@ -403,26 +403,24 @@ async def test_the_site_check_names_no_site(app: FastAPI, client: AsyncClient) -
     own = await populate_site(client, "A")
     hidden = await populate_site(client, "B")
     scoped, _ = await create_scoped_user(client, "checked-eng", site_ids=[own["site"]["id"]])
-    everywhere, _ = await create_scoped_user(client, "checked-everywhere")
 
     with app.state.session_factory() as session:
         access = SiteAccess(session, session.get_one(User, scoped["id"]))
         access.require_site(own["site"]["id"])
-        for site_id in (hidden["site"]["id"], None):
-            with pytest.raises(PermissionDeniedError) as refusal:
-                access.require_site(site_id)
-            assert hidden["site"]["id"] not in str(refusal.value)
-        # A record whose site cannot be told is for whoever covers every site.
-        SiteAccess(session, session.get_one(User, everywhere["id"])).require_site(None)
+        with pytest.raises(PermissionDeniedError) as refusal:
+            access.require_site(hidden["site"]["id"])
+        assert hidden["site"]["id"] not in str(refusal.value)
 
 
-async def test_a_punch_item_whose_location_is_gone_takes_an_installation_wide_grant(
+async def test_a_punch_item_whose_location_is_gone_stays_on_its_site(
     app: FastAPI, client: AsyncClient
 ) -> None:
     """SQLite used to let a location go while a punch item was on it."""
     own = await create_hierarchy(client, "A")
     item = await create_punch_item(client, location_id=own["room"]["id"])
+    other = await create_hierarchy(client, "B")
     _, caller = await create_scoped_user(client, "orphan-eng", site_ids=[own["site"]["id"]])
+    _, outsider = await create_scoped_user(client, "other-eng", site_ids=[other["site"]["id"]])
     with app.state.session_factory() as session:
         if session.get_bind().dialect.name != "sqlite":
             pytest.skip("PostgreSQL keeps the location")
@@ -430,16 +428,16 @@ async def test_a_punch_item_whose_location_is_gone_takes_an_installation_wide_gr
         session.commit()
     path = f"/api/v1/punch-items/{item['id']}/start"
 
-    missing = await client.post(path, headers=caller)
+    missing = await client.post(path, headers=outsider)
     assert missing.status_code == 404, missing.text
 
-    started = await client.post(path)
+    started = await client.post(path, headers=caller)
     assert started.status_code == 200, started.text
     trail = await client.get(
         "/api/v1/audit-entries", params={"entity_type": "punch_item", "entity_id": item["id"]}
     )
     assert trail.json()["items"][0]["action"] == "status_changed"
-    assert {entry["scope"] for entry in trail.json()["items"]} == {"installation"}
+    assert trail.json()["items"][0]["scope"] == f"site:{own['site']['id']}"
 
 
 async def test_every_write_records_the_grant_that_covered_it(  # noqa: PLR0915

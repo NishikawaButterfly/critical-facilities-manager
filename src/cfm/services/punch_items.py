@@ -17,6 +17,7 @@ from ..domain import (
 )
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Asset, Location, PunchItem
+from .locations import resolve_site_id
 
 ENTITY_TYPE = "punch_item"
 
@@ -73,6 +74,7 @@ def create_punch_item(
     item = PunchItem(
         asset_id=scope.id if isinstance(scope, Asset) else None,
         location_id=scope.id if isinstance(scope, Location) else None,
+        site_id=scope.site_id if isinstance(scope, Asset) else resolve_site_id(session, scope),
         category=category.value,
         severity=severity.value,
         status=PunchItemStatus.OPEN.value,

@@ -17,7 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 
 from .database import Base
 
@@ -51,6 +51,25 @@ class Location(Base):
     parent: Mapped[Location | None] = relationship(remote_side="Location.id")
 
 
+class KeepsItsSite:
+    """A record of something that happened on a site, and that stays there.
+
+    ``site_id`` is written when the record is created and never again: an asset
+    can move to another site, and the work that was done on it does not. Who may
+    read and write the record follows this column.
+    """
+
+    __tablename__: str
+
+    @declared_attr
+    @classmethod
+    def site_id(cls) -> Mapped[str]:
+        return mapped_column(
+            ForeignKey("locations.id", ondelete="RESTRICT", name=f"fk_{cls.__tablename__}_site_id"),
+            index=True,
+        )
+
+
 class Asset(Base):
     """A piece of equipment tracked at a location.
 
@@ -79,7 +98,7 @@ class Asset(Base):
     )
 
 
-class MaintenanceOrder(Base):
+class MaintenanceOrder(KeepsItsSite, Base):
     """Preventive or corrective work against a single asset."""
 
     __tablename__ = "maintenance_orders"
@@ -126,7 +145,7 @@ class Procedure(Base):
     )
 
 
-class WorkPermit(Base):
+class WorkPermit(KeepsItsSite, Base):
     """Authorization to carry out a maintenance order, optionally under a procedure."""
 
     __tablename__ = "work_permits"
@@ -149,7 +168,7 @@ class WorkPermit(Base):
     )
 
 
-class Incident(Base):
+class Incident(KeepsItsSite, Base):
     """An unplanned event observed on an asset.
 
     ``corrective_order_id`` links the corrective maintenance order created
@@ -174,7 +193,7 @@ class Incident(Base):
     )
 
 
-class PunchItem(Base):
+class PunchItem(KeepsItsSite, Base):
     """A defect or gap found during commissioning or operations.
 
     A punch item is scoped to exactly one of an asset or a location; the
@@ -207,7 +226,7 @@ class PunchItem(Base):
     )
 
 
-class CommissioningTest(Base):
+class CommissioningTest(KeepsItsSite, Base):
     """A witnessed acceptance test run on an asset before it enters service.
 
     Recording a result stores the executor (the request actor) and a witness
@@ -462,18 +481,49 @@ class AuditEntry(Base):
     after: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
 
+class SiteAttribution(Base):
+    """Where the upgrade to 0.3.1 placed a record that existed before it, and why.
+
+    Until then the site of a record was the one where its asset stood when
+    somebody looked. Migration ``0006`` worked out where each one belongs from
+    the audit trail and wrote one row here for each. ``method`` names the rule
+    that decided, ``record_entry_id`` and ``asset_entry_id`` the audit entries it
+    rests on, and ``flags`` what is worth a look. Nothing in the application
+    writes this table, and nothing but a person reads it.
+    """
+
+    __tablename__ = "site_attributions"
+    __table_args__ = (
+        UniqueConstraint("table_name", "record_id", name="uq_site_attributions_record"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    table_name: Mapped[str] = mapped_column(String(32))
+    record_id: Mapped[str] = mapped_column(String(36))
+    site_id: Mapped[str] = mapped_column(String(36))
+    method: Mapped[str] = mapped_column(String(32))
+    record_entry_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    asset_entry_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    creation_site_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    flags: Mapped[list[str]] = mapped_column(JSON)
+    revision: Mapped[str] = mapped_column(String(16))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 APPEND_ONLY_TABLES: Final[tuple[str, ...]] = (
     AuditEntry.__tablename__,
     CommissioningEvidence.__tablename__,
     EvidenceAttachment.__tablename__,
     EvidenceObject.__tablename__,
+    SiteAttribution.__tablename__,
 )
 """Tables whose rows are only ever inserted, enforced at the database layer.
 
 Migration ``0004`` installs ``BEFORE UPDATE`` / ``BEFORE DELETE`` triggers
 (plus ``TRUNCATE`` on PostgreSQL) on each of these tables, and ``0005`` a
 ``BEFORE INSERT`` trigger on SQLite, where ``INSERT OR REPLACE`` deletes
-the row it collides with. History therefore cannot be rewritten by an
+the row it collides with. ``0006`` creates ``site_attributions`` with both.
+History therefore cannot be rewritten by an
 application bug, a migration mistake, or an ordinary statement on a
 direct connection — whatever role it uses. Triggers are not part of this
 metadata, which keeps the autogenerate drift check blind to them; the

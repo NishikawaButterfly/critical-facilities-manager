@@ -18,6 +18,7 @@ from ..domain import (
 )
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import Asset, Incident, MaintenanceOrder
+from .locks import lock_row
 from .maintenance import ENTITY_TYPE as ORDER_ENTITY_TYPE
 from .maintenance import order_snapshot
 
@@ -69,6 +70,7 @@ def create_incident(
 ) -> Incident:
     incident = Incident(
         asset_id=asset.id,
+        site_id=asset.site_id,
         severity=severity.value,
         status=IncidentStatus.OPEN.value,
         title=title,
@@ -143,6 +145,11 @@ def create_corrective_order(
     title: str | None,
     description: str | None,
 ) -> MaintenanceOrder:
+    # An open incident keeps its asset from moving, and the order will in turn.
+    # The lock holds the asset between the two. The incident may have been
+    # closed, and the asset have left, before this request got it.
+    lock_row(session, Asset, incident.asset_id, exclusive=False)
+    session.refresh(incident)
     if IncidentStatus(incident.status) not in ACTIVE_STATUSES:
         raise ConflictError(
             f"A corrective order can only be created while the incident is open or "
@@ -159,6 +166,7 @@ def create_corrective_order(
         order_type=MaintenanceOrderType.CORRECTIVE.value,
         status=MaintenanceOrderStatus.DRAFT.value,
         asset_id=incident.asset_id,
+        site_id=incident.site_id,
         title=title or incident.title,
         description=description or incident.description,
         due_date=due_date,

@@ -7,7 +7,6 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
-from ..authz import site_of_asset_id, site_of_order_id
 from ..domain import WorkPermitStatus
 from ..models import MaintenanceOrder, WorkPermit
 from ..schemas import (
@@ -40,7 +39,7 @@ def create_permit_endpoint(
         name="Maintenance order",
         error_code="work_permit.order_not_found",
     )
-    access.require_site(site_of_asset_id(session, order.asset_id))
+    access.require_site(order.site_id)
     permit = create_permit(
         session,
         actor,
@@ -95,7 +94,7 @@ def issue_permit(
     access: SiteAccessDep,
 ) -> WorkPermitResponse:
     permit = read_permit(session, permit_id, access.readable(WorkPermit))
-    access.require_site(site_of_order_id(session, permit.order_id))
+    access.require_site(permit.site_id)
     return work_permit_response(transition_permit(session, actor, permit, WorkPermitStatus.ISSUED))
 
 
@@ -108,7 +107,7 @@ def close_permit(
     access: SiteAccessDep,
 ) -> WorkPermitResponse:
     permit = read_permit(session, permit_id, access.readable(WorkPermit))
-    access.require_site(site_of_order_id(session, permit.order_id))
+    access.require_site(permit.site_id)
     return work_permit_response(
         transition_permit(
             session,
@@ -129,7 +128,7 @@ def revoke_permit(
     payload: WorkPermitRevoke | None = None,
 ) -> WorkPermitResponse:
     permit = read_permit(session, permit_id, access.readable(WorkPermit))
-    access.require_site(site_of_order_id(session, permit.order_id))
+    access.require_site(permit.site_id)
     reason = payload.reason if payload is not None else None
     return work_permit_response(
         transition_permit(

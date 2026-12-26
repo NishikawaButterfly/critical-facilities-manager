@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import ColumnElement, and_, func, select
 
-from ..authz import site_of_location, site_of_punch_item
+from ..authz import site_of_location
 from ..domain import PunchItemCategory, PunchItemSeverity, PunchItemStatus
 from ..errors import RuleViolationError
 from ..models import Asset, Location, PunchItem
@@ -144,7 +144,7 @@ def start_punch_item(
     access: SiteAccessDep,
 ) -> PunchItemResponse:
     item = read_punch_item(session, punch_item_id, access.readable(PunchItem))
-    access.require_site(site_of_punch_item(session, item))
+    access.require_site(item.site_id)
     return punch_item_response(
         transition_punch_item(session, actor, item, PunchItemStatus.IN_PROGRESS)
     )
@@ -159,7 +159,7 @@ def close_punch_item(
     access: SiteAccessDep,
 ) -> PunchItemResponse:
     item = read_punch_item(session, punch_item_id, access.readable(PunchItem))
-    access.require_site(site_of_punch_item(session, item))
+    access.require_site(item.site_id)
     return punch_item_response(
         transition_punch_item(
             session,
