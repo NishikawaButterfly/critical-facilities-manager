@@ -213,7 +213,8 @@ The order is exactly the order the API reports — the page never re-sorts.
 ### What it will not do
 
 No filtering by entity, actor, action, or date; no search; no export; no link
-from an entry to the record it concerns. Everything that happened is here, in
+from an entry to the record it concerns. Everything
+[your token may read](14-audit-trail.md#what-you-see-of-the-trail) is here, in
 one stream, and finding one thing in it means paging or using the API's filters
 ([The audit trail](14-audit-trail.md#over-the-api)).
 

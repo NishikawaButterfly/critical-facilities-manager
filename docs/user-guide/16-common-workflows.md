@@ -445,7 +445,7 @@ Nor can somebody who does not hold an account here:
 ```
 $ curl … -d '{"witness":"someone-not-here"}' …/fail
 {"status":422,"error_code":"commissioning_test.witness_not_active_user",
- "detail":"The witness must be an active user; 'someone-not-here' is not."}
+ "detail":"The witness must be an active user whose grants cover this test's site; 'someone-not-here' is not."}
 ```
 
 With Marco witnessing:

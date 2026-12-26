@@ -39,6 +39,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   those of other sites included. The rest now answer like a constraint that does
   not exist, by id and in lists, filters and totals. Installation-wide readers
   see no change. (#64)
+- Audit entries about users, tokens and site grants are readable to the admin
+  role alone, as `/users` is, and to an administrator whatever their grants.
+  Until now every installation-wide grant opened them, and a new account gets one
+  unless its sites are named, so most tokens could read every username, role and
+  grant. For other roles, lists, filters and totals leave them out. (#63)
+- The witness of a commissioning result has to be an active user whose grants
+  cover the test's site. An unknown name, a deactivated account and one without
+  access to the site get the same refusal,
+  `422 commissioning_test.witness_not_active_user`; until now an engineer could
+  find out whether any username had an active account, on whatever site.
+  Compatibility: a witness without a grant on the site used to be accepted. (#63)
 - On SQLite, an insert can no longer take the place of an append-only row.
   `INSERT OR REPLACE` deletes the stored row it collides with, and that
   deletion did not fire the delete trigger. It does now on the application's

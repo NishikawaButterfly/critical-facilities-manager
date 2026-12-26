@@ -188,7 +188,9 @@ Two absences are deliberate and worth knowing:
   otherwise grow an append-only table without limit
   ([Rate limiting in production](10-rate-limiting.md)).
 
-To review token activity for a user, query the trail by actor:
+To review token activity for a user, query the trail by actor. The second query
+needs an administrator's token: nobody else
+[reads those entries](../user-guide/14-audit-trail.md#what-you-see-of-the-trail).
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" "$API/audit-entries?actor=priya-eng"

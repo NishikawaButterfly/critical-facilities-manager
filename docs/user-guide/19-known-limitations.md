@@ -120,12 +120,13 @@ casual shortcuts, not against determined circumvention.
 
 ## The commissioning witness must have an account here
 
-A witness is named by username and must be an active user of this installation.
-A client's representative, a third-party commissioning agent, or a
-manufacturer's engineer cannot be recorded as the witness unless somebody gives
-them an account. The usual workaround — an internal witness, with the external
-one named in an evidence note — is weaker than the record appears, and worth
-raising before an acceptance meeting rather than during one.
+A witness is named by username and must be an active user of this installation
+whose grants cover the test's site. A client's representative, a third-party
+commissioning agent, or a manufacturer's engineer cannot be recorded as the
+witness unless somebody gives them an account and a grant on that site. The usual
+workaround — an internal witness, with the external one named in an evidence
+note — is weaker than the record appears, and worth raising before an acceptance
+meeting rather than during one.
 
 The witness is also never asked. They do not confirm, sign, or receive
 notification of anything; the executor types their username.
@@ -234,9 +235,10 @@ a missing one does. Five edges are worth knowing before you rely on it.
 
 ## Administration is not site-scoped
 
-Any admin manages users, tokens, and grants anywhere in the installation. Their
-own grants scope their domain reads and writes, not whom they may administer,
-and there is no "administer only this site" role.
+Any admin manages users, tokens, and grants anywhere in the installation, and
+reads every audit entry about them. Their own grants scope their domain reads and
+writes, not whom they may administer, and there is no "administer only this site"
+role.
 
 ## What is not recorded
 

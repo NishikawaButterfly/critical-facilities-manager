@@ -352,7 +352,7 @@ the missing thing was a value in your body, not the resource the URL addressed:
 | `work_permit.order_not_active` | Schedule the order before requesting a permit |
 | `work_permit.procedure_not_approved` | Only approved procedures may be named on a permit |
 | `commissioning_test.procedure_not_approved` | Same, for tests |
-| `commissioning_test.witness_not_active_user` | The witness must hold an active account here |
+| `commissioning_test.witness_not_active_user` | The witness must hold an active account here, with a grant that covers the test's site |
 | `api_token.user_inactive`, `site_grant.user_inactive` | Inactive users take no tokens or grants |
 | `api_token.expiry_not_future` | The expiry must be in the future |
 
