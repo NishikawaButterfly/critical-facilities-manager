@@ -108,7 +108,7 @@ async def test_upload_records_the_hash_of_what_was_attached(client: AsyncClient)
     assert recorded["after"]["sha256"] == expected_sha
     assert recorded["after"]["filename"] == "breaker-thermal.jpg"
     assert recorded["after"]["note"] == "Thermal scan after the transfer"
-    assert recorded["after"]["content_already_stored"] is False
+    assert "content_already_stored" not in recorded["after"]
 
 
 async def test_identical_content_dedupes_into_one_object(client: AsyncClient) -> None:
@@ -129,13 +129,13 @@ async def test_identical_content_dedupes_into_one_object(client: AsyncClient) ->
     second_object = second.json()["evidence_object"]
     assert second_object["id"] == first_object["id"]
     assert second_object["sha256"] == first_object["sha256"]
-    # The object keeps the declaration made when the content first arrived;
-    # the second attach's own declaration lives in its audit entry.
-    assert second_object["filename"] == "breaker-thermal.jpg"
+    # The bytes are shared, and each attachment has the declaration made with it.
+    assert first_object["filename"] == "breaker-thermal.jpg"
+    assert second_object["filename"] == "same-bytes-different-name.jpg"
     entries = await audit_entries_for(client, "punch_item", item["id"])
     attach_entry = next(entry for entry in entries if entry["action"] == "evidence_attached")
     assert attach_entry["after"]["filename"] == "same-bytes-different-name.jpg"
-    assert attach_entry["after"]["content_already_stored"] is True
+    assert "content_already_stored" not in attach_entry["after"]
 
 
 async def test_the_same_object_attaches_to_one_target_only_once(client: AsyncClient) -> None:

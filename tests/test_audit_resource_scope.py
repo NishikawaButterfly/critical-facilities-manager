@@ -465,10 +465,8 @@ async def test_nothing_in_a_site_readers_trail_names_another_site(client: AsyncC
     assert await _trail(client, reader, entity_id=other["asset"]["id"]) == []
 
 
-async def test_a_site_reader_is_not_told_that_the_bytes_were_stored_before(
-    client: AsyncClient,
-) -> None:
-    """The flag would tell that another site holds the same file."""
+async def test_no_reader_is_told_that_the_bytes_were_stored_before(client: AsyncClient) -> None:
+    """The flag would tell that another site holds the same file. New entries have none."""
     own = await populate_site(client, "A")
     other = await populate_site(client, "B")
     _, reader = await create_scoped_user(client, "site-reader", site_ids=[own["site"]["id"]])
@@ -479,11 +477,9 @@ async def test_a_site_reader_is_not_told_that_the_bytes_were_stored_before(
     shown = (await _trail(client, reader, **order))[0]
     stored = (await _trail(client, ACTOR, **order))[0]
 
-    assert stored["after"]["content_already_stored"] is True
-    assert stored["withheld"] == []
-    assert shown["withheld"] == ["after.content_already_stored"]
-    del stored["after"]["content_already_stored"]
+    assert "content_already_stored" not in stored["after"]
     assert shown["after"] == stored["after"]
+    assert shown["withheld"] == stored["withheld"] == []
 
 
 async def test_the_site_of_an_entry_does_not_follow_the_asset(client: AsyncClient) -> None:
