@@ -33,6 +33,7 @@ from ..models import (
 )
 from .locations import resolve_site_id
 from .locks import lock_row
+from .unique_keys import flush_unique
 
 ENTITY_TYPE = "asset"
 
@@ -142,6 +143,13 @@ def _check_no_open_work(session: Session, asset: Asset) -> None:
         )
 
 
+def _tag_taken(tag: str) -> ConflictError:
+    return ConflictError(
+        f"Asset tag {tag!r} is already used within the same site.",
+        error_code="asset.duplicate_tag",
+    )
+
+
 def _check_tag_free(
     session: Session,
     *,
@@ -154,10 +162,7 @@ def _check_tag_free(
         conditions.append(Asset.id != exclude_id)
     duplicate_count = session.scalar(select(func.count()).select_from(Asset).where(*conditions))
     if duplicate_count:
-        raise ConflictError(
-            f"Asset tag {tag!r} is already used within the same site.",
-            error_code="asset.duplicate_tag",
-        )
+        raise _tag_taken(tag)
 
 
 def create_asset(
@@ -183,7 +188,7 @@ def create_asset(
         site_id=site_id,
     )
     session.add(asset)
-    session.flush()
+    flush_unique(session, _tag_taken(tag))
     record_audit(
         session,
         actor=actor,
@@ -268,6 +273,7 @@ def update_asset(
     as_it_was = asset_snapshot(asset)
     for field_name, new_value in changes_after.items():
         setattr(asset, field_name, new_value)
+    flush_unique(session, _tag_taken(asset.tag))
     if "site_id" in changes_after:
         _record_transfer(session, actor, as_it_was, asset_snapshot(asset))
     else:
@@ -291,6 +297,7 @@ def transition_asset(
     asset: Asset,
     to_status: AssetStatus,
 ) -> Asset:
+    """Move the asset to ``to_status``. It has to come from :func:`asset_to_change`."""
     current = AssetStatus(asset.status)
     allowed = ASSET_TRANSITIONS[current]
     if to_status not in allowed:

@@ -21,6 +21,7 @@ from cfm.api.procedures import create_new_version_endpoint
 from cfm.api.users import create_site_grant_endpoint, create_user_endpoint
 from cfm.database import build_engine
 from cfm.domain import AssetCriticality, LocationKind, UserRole
+from cfm.errors import ConflictError
 from cfm.migrate import upgrade_to_head
 from cfm.models import Asset, Location, Procedure, SiteGrant, User
 from cfm.schemas import (
@@ -31,8 +32,9 @@ from cfm.schemas import (
     SiteGrantCreate,
     UserCreate,
 )
+from cfm.services.unique_keys import flush_unique
 
-from .conftest import Work, refusal_of_the_second, request_on, trail
+from .conftest import Work, refusal, refusal_of_the_second, request_on, trail
 
 WRITES_ITS_ENTRY = "INSERT INTO audit_entries"
 """By then the value is in the table, and the transaction is still open."""
@@ -180,3 +182,13 @@ def test_the_database_refuses_two_sites_with_one_code(engine: Engine) -> None:
         insert(kind="site", code="HOME")
     insert(kind="building", code="HOME", parent_id="site")
     insert(kind="site", code="HALL")
+
+
+def test_another_error_of_the_database_is_not_taken_for_a_duplicate(engine: Engine) -> None:
+    def leave_out_the_name(session: Session) -> object:
+        session.add(Location(kind="site", code="NEW", name=None))
+        flush_unique(session, ConflictError("Not one.", error_code="location.duplicate_code"))
+        return None
+
+    with pytest.raises(IntegrityError):
+        refusal(engine, leave_out_the_name)

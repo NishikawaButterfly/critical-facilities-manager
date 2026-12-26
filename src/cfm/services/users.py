@@ -21,6 +21,7 @@ from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import User
 from .locks import lock_rows
 from .site_grants import create_initial_grants
+from .unique_keys import flush_unique
 
 ENTITY_TYPE = "user"
 
@@ -59,6 +60,13 @@ def get_user(session: Session, user_id: str) -> User:
     return user
 
 
+def _username_taken(username: str) -> ConflictError:
+    return ConflictError(
+        f"Username {username!r} is already taken.",
+        error_code="user.username_taken",
+    )
+
+
 def create_user(
     session: Session,
     actor: str,
@@ -79,10 +87,7 @@ def create_user(
     validate_username(username)
     existing = session.scalar(select(User).where(User.username == username))
     if existing is not None:
-        raise ConflictError(
-            f"Username {username!r} is already taken.",
-            error_code="user.username_taken",
-        )
+        raise _username_taken(username)
     user = User(
         username=username,
         display_name=display_name,
@@ -90,7 +95,7 @@ def create_user(
         is_active=True,
     )
     session.add(user)
-    session.flush()
+    flush_unique(session, _username_taken(username))
     site_scopes = create_initial_grants(session, user, site_ids)
     record_audit(
         session,
