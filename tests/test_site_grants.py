@@ -336,7 +336,9 @@ async def test_audit_entries_record_the_scope_used(client: AsyncClient) -> None:
 
     # User management is not site-scoped; its entries carry no scope.
     entries = await client.get(
-        "/api/v1/audit-entries", params={"entity_type": "user", "actor": "test-admin"}
+        "/api/v1/audit-entries",
+        params={"entity_type": "user", "actor": "test-admin"},
+        headers=ADMIN,
     )
     assert entries.json()["total"] >= 1
     assert all(entry["scope"] is None for entry in entries.json()["items"])

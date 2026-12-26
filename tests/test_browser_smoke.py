@@ -43,6 +43,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import httpx
 import pytest
 import uvicorn
 from fastapi import FastAPI
@@ -136,7 +137,7 @@ def serve(application: FastAPI) -> Iterator[str]:
 
 @dataclass(frozen=True)
 class Demo:
-    """A served demo installation: where it is, who may talk to it, what is in it."""
+    """A served demo installation: where it is, who may talk to it, what they find."""
 
     base_url: str
     tokens: dict[str, str]
@@ -160,7 +161,9 @@ def demo(tmp_path: Path) -> Iterator[Demo]:
 
     ``seed_demo`` hands back the plaintext token secrets it minted -- the only
     time they exist outside a hash -- which is how a test reaches the seeded
-    API as a named crew member without inventing fixtures of its own.
+    API as a named crew member without inventing fixtures of its own. The audit
+    figure is what the API tells the engineer, not the rows in the table: the
+    entries about accounts are for administrators.
     """
     database_url = f"sqlite:///{(tmp_path / 'browser-smoke.db').as_posix()}"
     seeded = seed_demo(database_url)
@@ -172,7 +175,12 @@ def demo(tmp_path: Path) -> Iterator[Demo]:
         )
     )
     with serve(application) as base_url:
-        yield Demo(base_url=base_url, tokens=seeded.tokens, counts=seeded.counts)
+        trail = httpx.get(
+            f"{base_url}/api/v1/audit-entries",
+            headers={"Authorization": f"Bearer {seeded.tokens[SEED_ENGINEER]}"},
+        )
+        counts = seeded.counts | {"audit_entries": trail.json()["total"]}
+        yield Demo(base_url=base_url, tokens=seeded.tokens, counts=counts)
 
 
 # --------------------------------------------------------------------------
