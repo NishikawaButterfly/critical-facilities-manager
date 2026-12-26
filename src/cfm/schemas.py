@@ -13,6 +13,7 @@ from .domain import (
     CommissioningTestStatus,
     ConstraintKind,
     ConstraintStatus,
+    DeclarationOrigin,
     IncidentSeverity,
     IncidentStatus,
     LocationKind,
@@ -437,16 +438,43 @@ class EvidenceObjectResponse(BaseModel):
     )
     size_bytes: int
     filename: str = Field(
-        description="Filename declared when this content first entered the store."
+        deprecated=True,
+        description=(
+            "Filename declared with the attachment this object is shown through: the one that "
+            "contains it or, for the object alone, the earliest that the reader may read. A "
+            "name made from the hash if none was recorded. Read it from the attachment instead."
+        ),
     )
-    content_type: str
-    uploaded_by: str
-    created_at: datetime
+    content_type: str = Field(
+        deprecated=True,
+        description="Content type declared with that attachment. Read it from there instead.",
+    )
+    uploaded_by: str = Field(
+        deprecated=True,
+        description="The `attached_by` of that attachment. Read it from there instead.",
+    )
+    created_at: datetime = Field(
+        deprecated=True,
+        description="The `attached_at` of that attachment. Read it from there instead.",
+    )
 
 
 class EvidenceAttachmentResponse(BaseModel):
     id: int
     evidence_object: EvidenceObjectResponse
+    filename: str | None = Field(
+        description="Filename declared with this attachment, or `null` if it was not recorded."
+    )
+    content_type: str | None = Field(
+        description="Content type declared with this attachment, or `null` if it was not recorded."
+    )
+    declaration_origin: DeclarationOrigin = Field(
+        description=(
+            "`attach` for a declaration recorded with the upload. An attachment made before "
+            "release 0.3.1 has the one in its audit entry (`audit_entry`), that of the object it "
+            "came with (`first_ingest`), or none (`unrecorded`)."
+        )
+    )
     commissioning_test_id: str | None
     punch_item_id: str | None
     order_id: str | None

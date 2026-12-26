@@ -24,7 +24,8 @@ from .scopes import INSTALLATION_SCOPE, site_scope
 DEDUPLICATION_FLAG = "content_already_stored"
 """In the entry of an attachment: whether the store held these bytes already.
 
-They may have come from another site, so a site's readers are not told.
+Releases up to 0.3.0 recorded it. The bytes may have come from another site, so
+a site's readers are not told, and new entries do not say it.
 """
 
 

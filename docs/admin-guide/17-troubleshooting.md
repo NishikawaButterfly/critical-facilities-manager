@@ -46,7 +46,7 @@ first one goes missing.
 ### "The database schema is at revision X but the application expects Y."
 
 ```
-cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0007. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
+cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0008. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
 ```
 
 **Cause.** New code, un-migrated database. The normal state between step 2 and
@@ -276,7 +276,7 @@ IntegrityError: audit_entries is append-only: an INSERT colliding with an existi
 IntegrityError: audit_entries requires a resource scope on every new entry
 ```
 
-**Cause.** Working as designed — the triggers from migrations `0004` to `0007`.
+**Cause.** Working as designed — the triggers from migrations `0004` to `0008`.
 The third answers, on SQLite, an insert that names a key a stored row
 already has: an id, an evidence object's hash, or an object already attached to
 the same record. The conflict clause makes no difference: `INSERT OR REPLACE`
@@ -318,24 +318,30 @@ refuses before comparing.
 **Fix.** `alembic upgrade head`, then `check` again. A clean check reads
 `No new upgrade operations detected.` — and says nothing about triggers.
 
-### "Refusing to upgrade to 0006" and "Refusing to downgrade"
+### "Refusing to upgrade to 0006" or "to 0008", and "Refusing to downgrade"
 
 ```
 FAILED: Refusing to upgrade to 0006: the data names no site for some records (3), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
+FAILED: Refusing to upgrade to 0008: the audit trail contradicts some evidence attachments (1), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
 FAILED: Refusing to downgrade 0006: the site of every record (16) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 FAILED: Refusing to downgrade 0007: dropping a column needs SQLite 3.35 or later, and this is 3.34.1. Rebuilding the table instead would lose its append-only triggers.
+FAILED: Refusing to downgrade 0008: what was declared with each evidence attachment would be lost (2). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```
 
 **Cause.** The first: the asset of a record is not in the database, or its site
 is not; or the record is on a location that is not there and that the audit
-trail does not place on a site. The second and the third: the database holds
-work, or audit entries that recorded their site, and a downgrade would drop it.
-The last: the downgrade could go ahead, but not with this SQLite.
+trail does not place on a site. The second: audit entries name an evidence
+attachment, and none agrees with it about its record and its object. Those that
+would lose something: the database holds work, audit entries that recorded their
+site, or evidence attachments, and a downgrade would drop what was added to them.
+The one about SQLite: the downgrade could go ahead, but not with this release of
+it.
 
-**Fix.** [Upgrading to 0.3.1](13-upgrades.md#upgrading-to-031) covers the first,
-[Rolling back](13-upgrades.md#rolling-back) the next two. For the last, run it
-with a Python whose `sqlite3.sqlite_version` is 3.35 or later.
+**Fix.** [Upgrading to 0.3.1](13-upgrades.md#upgrading-to-031) covers the first
+two, and [Rolling back](13-upgrades.md#rolling-back) those that would lose
+something. For the one about SQLite, run it with a Python whose
+`sqlite3.sqlite_version` is 3.35 or later.
 
 ### "table site_grants already exists"
 

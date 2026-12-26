@@ -55,8 +55,11 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" \
     "filename": "battery-cell-voltages.txt",
     "content_type": "text/plain",
     "uploaded_by": "priya-eng",
-    "created_at": "2026-08-13T18:25:37.635450Z"
+    "created_at": "2026-08-13T18:25:37.647015Z"
   },
+  "filename": "battery-cell-voltages.txt",
+  "content_type": "text/plain",
+  "declaration_origin": "attach",
   "commissioning_test_id": null,
   "punch_item_id": null,
   "order_id": "af881c0d-29e8-404c-9d1d-692b677dd31a",
@@ -86,17 +89,25 @@ the record later:
   what note. Also facts.
 
 `filename` and `content_type` are neither. They are what your client *declared*,
-recorded as such. A file named `signed-permit.pdf` proves nothing about its
-contents; the hash does.
+recorded as such with the attachment. A file named `signed-permit.pdf` proves
+nothing about its contents; the hash does.
+
+`declaration_origin` is `attach`: the declaration was recorded with the upload.
+Attachments made before release 0.3.1 [can say something
+else](#attachments-older-than-release-031).
+
+The `evidence_object` repeats `filename` and `content_type`, and has
+`uploaded_by` and `created_at` with the values of `attached_by` and
+`attached_at`. Those four are deprecated there since release 0.3.1 and stay at
+least until 0.4.0. Read them from the attachment.
 
 ### Deduplication
 
 Content is addressed by its hash, so uploading identical bytes twice stores them
-once. The second upload reuses the same `evidence_object` — including the
-filename and content type declared the *first* time — and creates a second
-attachment. Both attachments' audit entries record the declaration made in their
-own request, so nothing is lost, but the object metadata reflects the first
-sighting of those bytes.
+once, also when the two uploads happen at the same moment or on two sites. The
+second upload gets the same `evidence_object` id and a second attachment, with
+the filename and the content type that it declared itself. Nothing in the
+response says whether the bytes were there before.
 
 Attaching the same content to the *same* record twice is refused:
 
@@ -154,55 +165,46 @@ $ curl -H "Authorization: Bearer $TOKEN" \
 
 Returns a plain list — not a paged envelope — of attachments in the order they
 were made, each with its full `evidence_object`. The same endpoint pattern works
-for permits, commissioning tests, and punch items.
+for permits, commissioning tests, and punch items. One attachment alone is at
+`GET $API/evidence-attachments/{id}`, in the same form.
 
 Reading follows the record the evidence hangs off. Listing the attachments of
 an order on a site you hold no grant for answers `404` — the same answer a
-missing order gets — and so do the metadata and the content of the object
-behind it. An evidence object attached to several records is readable as soon
+missing order gets — and so do each of those attachments and the metadata and the
+content of the object behind it. An evidence object attached to several records is readable as soon
 as **one** of them is a record you may read, which is what keeps deduplicated
 bytes usable to everyone entitled to them.
 
-That covers the bytes, the attachments and every direct route to an object.
-It does not cover the **declaration**. Deduplication is by content hash across
-the whole installation, and the stored `filename`, `content_type`,
-`uploaded_by` and `created_at` are the ones recorded at the *first* upload of
-those bytes. If a file was first uploaded on another site and the same bytes
-are later attached on yours, the object you legitimately read reports that
-first upload's declaration — a filename and a username from a site you cannot
-otherwise read — it reaches you through the reused `evidence_object` in the
-attach response, not through any field of the attachment itself. Separately,
-the audit entry written for the attachment records
-`content_already_stored`, which says whether identical bytes were already in
-the store. A reader limited to some sites is
-[not shown that flag](14-audit-trail.md#what-you-see-of-the-trail). The
-declaration is not content and grants no access, but it is information crossing
-the site boundary; see
-[Known limitations](19-known-limitations.md). Whether it should be recorded per
-attachment instead is an open decision.
+What was declared about the file follows the same line. Deduplication is by
+content hash across the whole installation, and the bytes on your record may
+have been uploaded on another site first. You are shown the filename, the
+content type, the person and the time of an attachment that you may read, and
+not those from the other site.
+
+### Attachments older than release 0.3.1
+
+Until release 0.3.0 an attachment had no declaration of its own. The upgrade
+looked for it, and `declaration_origin` says where it was found:
+
+| `declaration_origin` | `filename` and `content_type` |
+|----------------------|-------------------------------|
+| `attach` | Recorded with the upload, since release 0.3.1 |
+| `audit_entry` | From the audit entry of the attachment |
+| `first_ingest` | The entry was missing, and this attachment came with the first upload of the bytes: what was recorded with those |
+| `unrecorded` | Not known. Both are `null` |
+
+An `unrecorded` file downloads as `evidence-` and the first 12 characters of its
+hash, with the type `application/octet-stream`, and its `evidence_object` shows
+the same two values.
 
 ## Downloading and verifying
 
-Fetch metadata by object id:
-
-```
-$ curl -H "Authorization: Bearer $TOKEN" $API/evidence-objects/b964f12a-…
-{
-  "id": "b964f12a-0bf4-46d9-a6f0-49b7ffe9df8a",
-  "sha256": "99826de98e1da74a25499c65c7f01ae1502ccc1b863d0ed82c7cf14d49938200",
-  "size_bytes": 165,
-  "filename": "battery-cell-voltages.txt",
-  "content_type": "text/plain",
-  "uploaded_by": "priya-eng",
-  "created_at": "2026-08-13T18:25:37.635450Z"
-}
-```
-
-Fetch the bytes:
+Fetch the bytes by the number of the attachment. They come under the filename
+and the content type declared with it:
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" -O -J \
-    $API/evidence-objects/b964f12a-…/content
+    $API/evidence-attachments/1/content
 ```
 
 The response headers:
@@ -216,6 +218,26 @@ content-type: text/plain; charset=utf-8
 
 Always an attachment, never rendered in the browser, and never sniffed — because
 the content type is a client declaration and cannot be trusted.
+
+An object has an address of its own too:
+
+```
+$ curl -H "Authorization: Bearer $TOKEN" $API/evidence-objects/b964f12a-…
+{
+  "id": "b964f12a-0bf4-46d9-a6f0-49b7ffe9df8a",
+  "sha256": "99826de98e1da74a25499c65c7f01ae1502ccc1b863d0ed82c7cf14d49938200",
+  "size_bytes": 165,
+  "filename": "battery-cell-voltages.txt",
+  "content_type": "text/plain",
+  "uploaded_by": "priya-eng",
+  "created_at": "2026-08-13T18:25:37.647015Z"
+}
+```
+
+`GET $API/evidence-objects/{id}/content` serves the same bytes. If the object is
+attached to several records, both routes show the declaration of the earliest
+attachment that you may read. So two people with grants on different sites can
+get two names for one object, and the same bytes.
 
 ### Verifying it yourself
 
@@ -264,19 +286,16 @@ Every attachment writes an audit entry against the record it evidences:
     "size_bytes": 165,
     "filename": "battery-cell-voltages.txt",
     "content_type": "text/plain",
-    "note": "Cell voltages recorded after the string was replaced.",
-    "content_already_stored": false
+    "note": "Cell voltages recorded after the string was replaced."
   }
 }
 ```
 
-`content_already_stored` says whether these bytes were already in the store —
-`true` means this upload deduplicated onto content that arrived earlier. It is
-shown to installation-wide readers alone. One
-consequence is worth stating: the object's `filename` and `uploaded_by` are the
-declaration made by whoever uploaded the bytes *first*, which on a
-multi-site installation may be somebody on a site you cannot read. Your own
-attachment's audit entry records the declaration your request made.
+The filename and the content type are the ones on the attachment. Entries of
+release 0.3.0 and older also have `content_already_stored`, which says whether
+the bytes were in the store before. [A reader limited to some sites is not shown
+it](14-audit-trail.md#what-you-see-of-the-trail), because they may have come from
+another site.
 
 Entries made since release 0.3.1 also carry `resource_scope` and `withheld`
 ([The audit trail](14-audit-trail.md#what-one-entry-contains)).
@@ -295,7 +314,7 @@ attachment.
 - **Notes cannot be edited.** The attachment note is fixed at upload.
 - **There is no way to browse evidence.** No gallery, no "all evidence for this
   asset", no search by filename. You reach a file through the record it is
-  attached to, or by its object id. Nothing in the web interface shows evidence
+  attached to, or by the id of its attachment or object. Nothing in the web interface shows evidence
   at all.
 
 This is the same discipline as the [audit trail](14-audit-trail.md), for the

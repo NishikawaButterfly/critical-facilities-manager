@@ -49,7 +49,7 @@ is the whole reason `CFM_DB_AUTO_UPGRADE` defaults to off
 
 ```
 $ alembic current
-0007 (head)
+0008 (head)
 $ alembic check
 No new upgrade operations detected.
 ```
@@ -108,6 +108,12 @@ manual says [what is shown of
 them](../user-guide/14-audit-trail.md#entries-older-than-release-031). There is
 nothing to decide before this one, and it changes no stored row.
 
+Migration `0008` gives each evidence attachment the filename and the content type
+that its own uploader declared. Until 0.3.0 they were kept once for identical
+bytes, as the first uploader declared them, and that may have been on another
+site. For the attachments that exist already they come from the audit trail, and
+no stored row changes here either.
+
 ### Look before you migrate
 
 After installing the new code, and before `alembic upgrade head`, run the
@@ -130,6 +136,9 @@ Sites that would read more or fewer records than now:
 
 spans_transfer (1):
   maintenance_orders 921fa004-1eb9-4dba-9b15-9096059bb571: CAMP-B (open_work)
+
+Evidence attachments, by where their declaration comes from:
+  none
 
 Nothing is in the way of the upgrade.
 ```
@@ -174,6 +183,18 @@ print them:
 They also name linked records that end up on two sites, such as a permit and its
 order. Each is read on its own.
 
+### What each attachment declares
+
+| Origin | Attachments | Filename and content type |
+|--------|-------------|---------------------------|
+| `audit_entry` | Those whose own audit entry is there | The ones in the entry |
+| `first_ingest` | Those without one that came with the first upload of the bytes: the earliest, by the same person, within a minute | The ones stored with the bytes |
+| `unrecorded` | The rest | None. The name stored with the bytes may be from another site, so it is not used |
+
+The application writes that entry together with the attachment, so the last two
+appear where entries were removed from the database. The preflight and the migration count
+all three.
+
 ### If it refuses
 
 A record whose asset is missing cannot be placed, nor one on a location that
@@ -189,6 +210,18 @@ incidents fb0976f8-be29-409d-9dfc-0c3d3f880005: asset d51af285-222d-483f-ac38-ec
 The application never deletes an asset, so somebody removed the row by hand. Put
 it back from a backup, with the same id, and run the upgrade again.
 
+The upgrade also stops at an attachment if audit entries name it and none of them
+agrees with it about the record, the object and the hash:
+
+```
+$ alembic upgrade head
+FAILED: Refusing to upgrade to 0008: the audit trail contradicts some evidence attachments (1), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
+evidence_attachments 1: audit entry 1 names it and does not match its record, its object or the form of a declaration
+```
+
+The application writes both in one transaction and changes neither. One of them
+was changed by hand, so compare them with a backup.
+
 ### Afterwards
 
 Each decision is kept in `site_attributions`, one row per record, with the
@@ -199,7 +232,10 @@ On SQLite as on PostgreSQL:
 SELECT table_name, method, count(*) FROM site_attributions GROUP BY 1, 2;
 SELECT table_name, record_id, method, flags FROM site_attributions
  WHERE CAST(flags AS TEXT) <> '[]';
+SELECT origin, count(*) FROM evidence_declarations GROUP BY origin;
 ```
+
+The last one counts the declarations of the attachments.
 
 The application has no way to change the site of a record. If one of them is on
 the wrong site, correct it in the database with the service stopped, and write
@@ -232,9 +268,9 @@ models, and the refuse-to-start check only runs at startup.
 **Restore the backup. Do not downgrade.**
 
 Alembic's downgrades are schema operations, and removing a schema removes the
-data in it. So `0007` refuses to go back once an audit entry has recorded its
-site, and `0006` once the database holds an order, a permit, an incident, a test
-or a punch item, because the site of each would be lost:
+data in it. So `0008` refuses to go back once there is an evidence attachment,
+`0007` once an audit entry has recorded its site, and `0006` once the database holds an order, a permit, an incident, a test
+or a punch item, because what they added would be lost:
 
 ```
 $ alembic downgrade 0006

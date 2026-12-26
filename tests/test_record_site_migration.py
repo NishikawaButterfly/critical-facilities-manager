@@ -422,7 +422,8 @@ def test_the_append_only_tables_stay_as_they_were(legacy: Legacy) -> None:
     legacy.add("incidents", "record")
     legacy.wrote("incidents", "record", "resolved", "site:south")
     kept = [table for name, table in legacy.tables.tables.items() if name in APPEND_ONLY_TABLES]
-    assert len(kept) == len(APPEND_ONLY_TABLES) - 1
+    # The other two came later.
+    assert len(kept) == len(APPEND_ONLY_TABLES) - 2
 
     def rows() -> list[Any]:
         with legacy.engine.connect() as connection:
@@ -469,7 +470,7 @@ def test_the_statements_of_the_upgrade_chapter_work(legacy: Legacy) -> None:
 
     chapter = UPGRADE_CHAPTER.read_text(encoding="utf-8").replace("<id of the site>", "north")
     blocks = chapter.replace("<id of the order>", "quiet").split("```sql\n")[1:]
-    counts, flagged, corrected = [
+    counts, flagged, declared, corrected = [
         statement
         for block in blocks
         for statement in block.split("```")[0].split(";")
@@ -481,6 +482,7 @@ def test_the_statements_of_the_upgrade_chapter_work(legacy: Legacy) -> None:
             ("punch_items", "location_tree", 1),
         ]
         assert [row.record_id for row in connection.execute(text(flagged))] == ["quiet"]
+        assert connection.execute(text(declared)).all() == []
         connection.execute(text(corrected))
         assert connection.scalar(text("SELECT site_id FROM maintenance_orders")) == "north"
 
@@ -557,6 +559,9 @@ def test_the_preflight_says_what_the_upgrade_then_does(
         "",
         "Linked records on two sites (1):",
         "  incidents linked and maintenance_orders corrective",
+        "",
+        "Evidence attachments, by where their declaration comes from:",
+        "  none",
         "",
         "Nothing is in the way of the upgrade.",
     ]

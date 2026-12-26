@@ -75,7 +75,9 @@ class EvidenceStore:
         The temporary file is fsynced before the atomic rename, so once
         this returns the content is durable under its hash. If the final
         path already exists the temporary file is discarded unread —
-        write-once semantics, and deduplication for free. Any error while
+        write-once semantics, and deduplication for free. The directory is
+        flushed then too: another writer may have renamed the object into
+        it a moment ago and not have flushed it yet. Any error while
         consuming ``chunks`` (including a caller aborting an oversized
         upload mid-stream) removes the partial file and re-raises.
         """
@@ -93,13 +95,21 @@ class EvidenceStore:
                 os.fsync(handle.fileno())
             sha256_hex = digest.hexdigest()
             final_path = self.object_path(sha256_hex)
-            if final_path.exists():
+            deduplicated = final_path.exists()
+            if deduplicated:
                 temp_path.unlink()
-                return StoredObject(sha256_hex, size_bytes, deduplicated=True)
-            final_path.parent.mkdir(parents=True, exist_ok=True)
-            temp_path.replace(final_path)
+            else:
+                final_path.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    temp_path.replace(final_path)
+                except PermissionError:
+                    # Windows refuses the rename while another writer makes the same one.
+                    if not final_path.exists():
+                        raise
+                    temp_path.unlink()
+                    deduplicated = True
             _fsync_directory(final_path.parent)
-            return StoredObject(sha256_hex, size_bytes, deduplicated=False)
+            return StoredObject(sha256_hex, size_bytes, deduplicated=deduplicated)
         except BaseException:
             temp_path.unlink(missing_ok=True)
             raise

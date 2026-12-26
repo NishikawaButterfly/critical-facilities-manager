@@ -158,10 +158,11 @@ what each entry *recorded at the time*, not on where the object sits now:
 The `id` numbers count every entry of the installation, so the ones you cannot
 see leave gaps in your list. A gap does not mean that an entry was deleted.
 
-An entry shown to you can still have something left out. The entry of a file
-that was attached records whether its bytes were in the store already, and they
-may have come from another site. A site reader gets that entry without
-`after.content_already_stored`, and `withheld` says so.
+An old entry shown to you can still have something left out. Until release 0.3.0
+the entry of a file that was attached recorded whether its bytes were in the
+store already, and they may have come from another site. A site reader gets that
+entry without `after.content_already_stored`, and `withheld` says so. New entries
+do not record it.
 
 ### Entries older than release 0.3.1
 

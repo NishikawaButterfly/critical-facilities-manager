@@ -62,7 +62,8 @@ of a procedure (still editable). The two are unrelated.
 *procedure* kinds; treated identically to the others.
 
 **Evidence attachment** — The record of one file being attached to one record:
-which file, which record, by whom, when, with what note. The auditable act. See
+which file, which record, by whom, when, with what note, and the filename and
+content type declared for it. The auditable act. See
 [Evidence](13-evidence.md).
 
 **Evidence note** — A text note on a *commissioning test*,
@@ -70,7 +71,8 @@ carrying its author and timestamp. Append-only, and only while the test is
 pending. Distinct from an evidence file.
 
 **Evidence object** — One stored file, addressed by the SHA-256 of its contents.
-Identical uploads deduplicate onto the same object. Write-once; never deleted.
+Identical uploads deduplicate onto the same object, on any site. What each one
+declared is kept with its attachment. Write-once; never deleted.
 
 **Four eyes** — Shorthand for the four separation-of-duties rules: a procedure's
 approver, a permit's issuer, a test's witness, and a punch item's verifier must

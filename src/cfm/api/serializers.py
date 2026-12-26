@@ -12,6 +12,7 @@ from ..domain import (
     CommissioningTestStatus,
     ConstraintKind,
     ConstraintStatus,
+    DeclarationOrigin,
     IncidentSeverity,
     IncidentStatus,
     LocationKind,
@@ -33,7 +34,6 @@ from ..models import (
     CommissioningTest,
     Constraint,
     EvidenceAttachment,
-    EvidenceObject,
     Incident,
     Location,
     MaintenanceOrder,
@@ -63,6 +63,7 @@ from ..schemas import (
     WorkPermitResponse,
 )
 from ..scopes import scope_label
+from ..services.evidence import declaration_of, file_shown_as
 
 
 def ensure_utc(value: datetime) -> datetime:
@@ -254,22 +255,33 @@ def commissioning_test_response(test: CommissioningTest) -> CommissioningTestRes
     )
 
 
-def evidence_object_response(evidence_object: EvidenceObject) -> EvidenceObjectResponse:
+def evidence_object_response(attachment: EvidenceAttachment) -> EvidenceObjectResponse:
+    """The object as one of its attachments shows it.
+
+    The object's own row names whoever stored the bytes first, on whichever
+    site that was, so nothing but the hash and the size is taken from it.
+    """
+    evidence_object = attachment.evidence_object
+    filename, content_type = file_shown_as(attachment)
     return EvidenceObjectResponse(
         id=evidence_object.id,
         sha256=evidence_object.sha256,
         size_bytes=evidence_object.size_bytes,
-        filename=evidence_object.filename,
-        content_type=evidence_object.content_type,
-        uploaded_by=evidence_object.uploaded_by,
-        created_at=ensure_utc(evidence_object.created_at),
+        filename=filename,
+        content_type=content_type,
+        uploaded_by=attachment.attached_by,
+        created_at=ensure_utc(attachment.attached_at),
     )
 
 
 def evidence_attachment_response(attachment: EvidenceAttachment) -> EvidenceAttachmentResponse:
+    declaration = declaration_of(attachment)
     return EvidenceAttachmentResponse(
         id=attachment.id,
-        evidence_object=evidence_object_response(attachment.evidence_object),
+        evidence_object=evidence_object_response(attachment),
+        filename=declaration.filename,
+        content_type=declaration.content_type,
+        declaration_origin=DeclarationOrigin(declaration.origin),
         commissioning_test_id=attachment.commissioning_test_id,
         punch_item_id=attachment.punch_item_id,
         order_id=attachment.order_id,
