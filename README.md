@@ -40,12 +40,12 @@ describes what the platform is and how it is built.
   Users have no passwords and cannot self-register — the web interface
   authenticates with the same bearer tokens the API does, so there is no
   session or password story to get wrong. Three roles: `viewer` reads
-  everything, `engineer` additionally runs every domain workflow, and
-  `admin` additionally manages users and tokens. The authenticated
-  username is the actor recorded in the audit trail, which means the
-  separation-of-duties rules (approver ≠ author, issuer ≠ requester,
-  witness ≠ executor, verifier ≠ starter) compare authenticated
-  identities, not header values.
+  every kind of record, `engineer` additionally runs every domain workflow,
+  and `admin` additionally manages users and tokens, and alone reads the
+  audit entries about them. The authenticated username is the actor recorded
+  in the audit trail, which means the separation-of-duties rules (approver ≠
+  author, issuer ≠ requester, witness ≠ executor, verifier ≠ starter) compare
+  authenticated identities, not header values.
 - **Site-scoped authority, on reads as well as writes** — a user's role says
   *what* they may do; their site grants say *where*. A grant covers one site's
   whole subtree, or the whole installation (`site_id` null) — the default for
@@ -72,7 +72,8 @@ describes what the platform is and how it is built.
   scope that covered the write
   (`installation` or `site:<id>`), and that stored label is what filters the
   trail on the way out, so history is never reinterpreted from an entity's
-  current site.
+  current site. The entries about accounts are the exception: they are the admin
+  role's to read.
 - **Location hierarchy** — site → building → floor → room. The adjacency rule
   is enforced: each kind must hang from exactly the kind above it (a room
   cannot be attached directly to a building). Codes are unique among siblings.
@@ -108,9 +109,10 @@ describes what the platform is and how it is built.
 - **Commissioning tests** — a planned acceptance test on an asset, optionally
   under an approved procedure, with workflow `pending → passed | failed`
   (both terminal). Recording a result stores the executing user and a
-  witness that must be a different, active user. Evidence is a list of structured
-  text notes (note, actor, UTC timestamp) appended while the test is pending
-  or together with the result, plus file evidence (see
+  witness that must be a different, active user whose grants cover the test's
+  site. Evidence is a list of structured text notes (note, actor, UTC
+  timestamp) appended while the test is pending or together with the result,
+  plus file evidence (see
   [Evidence storage](docs/admin-guide/07-evidence-storage.md)). A failed test
   offers a POST action that opens a pre-filled punch item (once per test),
   audit-linked in both directions the same way incidents link their corrective
@@ -165,8 +167,8 @@ describes what the platform is and how it is built.
 - Site-scoped administration. User, token, and grant management is gated by
   the admin role alone; an admin's own site grants scope their domain reads
   and writes, not whom they can manage.
-- A commissioning witness beyond a validated reference — the scope check
-  applies to the executor recording the result, not to the named witness.
+- A commissioning witness beyond a validated reference — the name is checked,
+  but nobody asks the witness to confirm the result.
 - Cross-process rate limiting. The authentication throttle counts in
   process memory; with several workers each process enforces its own limit
   (see [Rate limiting in production](docs/admin-guide/10-rate-limiting.md)).

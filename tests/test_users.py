@@ -46,6 +46,7 @@ async def test_create_user_and_fetch_it(client: AsyncClient) -> None:
     audit = await client.get(
         "/api/v1/audit-entries",
         params={"entity_type": "user", "entity_id": user["id"]},
+        headers=ADMIN,
     )
     entry = audit.json()["items"][0]
     assert entry["action"] == "created"
@@ -160,7 +161,9 @@ async def test_token_secret_is_returned_once_and_stored_hashed(
     audit = await client.get(
         "/api/v1/audit-entries",
         params={"entity_type": "api_token", "entity_id": payload["id"]},
+        headers=ADMIN,
     )
+    assert audit.json()["total"] == 1
     assert secret not in audit.text
     assert hash_token(secret) not in audit.text
 

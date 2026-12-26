@@ -158,7 +158,7 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
 
 | Field | Rules |
 |-------|-------|
-| `witness` | Required. The **username** of an active user, who must not be you. |
+| `witness` | Required. The **username** of an active user, who must not be you and whose grants must cover the test's site. |
 | `evidence_note` | Optional. Appended to the evidence list as a final note before the result is stored. |
 
 The response is the completed test:
@@ -189,18 +189,24 @@ the witness, as a note, before the result is submitted.
  "detail":"A commissioning test must be witnessed by someone other than its executor ('priya-eng')."}
 ```
 
-**The witness must be an active user of this system**, named by username:
+**The witness must be an active user whose [grants](03-roles-and-permissions.md)
+cover the test's site**, named by username:
 
 ```
 {"status":422,"error_code":"commissioning_test.witness_not_active_user",
- "detail":"The witness must be an active user; 'someone-not-here' is not."}
+ "detail":"The witness must be an active user whose grants cover this test's site; 'someone-not-here' is not."}
 ```
+
+The answer is the same for a name that does not exist, for a deactivated account
+and for one with no access to the site, and it does not say which of the three it
+was. An administrator can look the name up.
 
 That means a client's representative, a third-party commissioning agent, or a
 manufacturer's engineer cannot be recorded as the witness unless they hold an
-account here. Where the real witness is external, the usual practice is to
-record an internal witness and name the external one in an evidence note — which
-is weaker than it looks, and worth knowing before an acceptance meeting. See
+account here, with a grant on the site. Where the real witness is external, the
+usual practice is to record an internal witness and name the external one in an
+evidence note — which is weaker than it looks, and worth knowing before an
+acceptance meeting. See
 [Known limitations](19-known-limitations.md).
 
 The witness never confirms anything in the system. The executor types their

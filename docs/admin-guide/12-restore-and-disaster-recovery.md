@@ -35,7 +35,9 @@ $ curl -s $API/health
 **The record is complete.** `GET /audit-entries` reported `69` on the restored
 database, against `69` on the source. The audit trail is the right thing to
 count: it grows with every write and never shrinks, so a matching total means
-nothing was lost between the last write and the copy.
+nothing was lost between the last write and the copy. Ask as an administrator
+with an installation-wide grant: any other token is told a total that
+[leaves entries out](../user-guide/14-audit-trail.md#what-you-see-of-the-trail).
 
 **The evidence is really there.** Downloading the object attached just before
 the backup returned `200`, and the bytes were identical to what was uploaded.

@@ -140,7 +140,16 @@ async def test_seeded_audit_trail_shows_the_crew_as_actors(tmp_path: Path) -> No
         reviewer_audit = await client.get("/api/v1/audit-entries", params={"actor": SEED_REVIEWER})
         assert reviewer_audit.json()["total"] == 3
 
-        admin_audit = await client.get("/api/v1/audit-entries", params={"actor": SEED_ADMIN})
+        # All the administrator did was create the accounts, which only an
+        # administrator reads.
+        hidden = await client.get("/api/v1/audit-entries", params={"actor": SEED_ADMIN})
+        assert hidden.json()["total"] == 0
+
+        admin_audit = await client.get(
+            "/api/v1/audit-entries",
+            params={"actor": SEED_ADMIN},
+            headers={"Authorization": f"Bearer {result.tokens[SEED_ADMIN]}"},
+        )
         assert admin_audit.json()["total"] == 8
         admin_entities = {entry["entity_type"] for entry in admin_audit.json()["items"]}
         assert admin_entities == {"user", "api_token"}

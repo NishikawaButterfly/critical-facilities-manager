@@ -87,16 +87,24 @@ recorded is the destination.
 The trail is scoped by the same grants as everything else, but it is scoped on
 what each entry *recorded at the time*, not on where the object sits now:
 
-- An **installation-wide grant** shows the whole trail, as before.
+- An **installation-wide grant** shows the whole trail, save the entries about
+  accounts.
 - A **site grant** shows the entries whose `scope` is `site:<that site>`. Every
   other entry — `installation`, `null`, or another site — is not in your view,
   and the `total` counts only what you can see.
+- The **admin role** shows the entries about accounts, whatever its grants. Those
+  are the ones whose `entity_type` is `user`, `api_token` or `site_grant`: they
+  say who may use the system and where, which `/users` tells administrators
+  alone. For anyone else no list, filter or `total` includes them.
 
-That rule is stricter than it may look, and deliberately so. An entry marked
-`installation` says which *authority* covered the write, not which site the
-record belonged to: an installation-wide engineer working on your site records
-`installation`, and so does one working on somebody else's. Reading those to
-you would mean deciding, today, which site a past event "really" concerned —
+The `id` numbers count every entry of the installation, so the ones you cannot
+see leave gaps in your list. A gap does not mean that an entry was deleted.
+
+The rule for a site grant is stricter than it may look, and deliberately so. An
+entry marked `installation` says which *authority* covered the write, not which
+site the record belonged to: an installation-wide engineer working on your site
+records `installation`, and so does one working on somebody else's. Reading those
+to you would mean deciding, today, which site a past event "really" concerned —
 and an asset that moved between sites last month would drag its old history
 into its new site the moment it arrived. The trail is evidence; it is filtered
 on the evidence it already carries.

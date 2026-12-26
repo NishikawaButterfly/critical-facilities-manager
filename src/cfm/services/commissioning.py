@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, exists, or_, select
 from sqlalchemy.orm import Session
 
 from ..audit import record_audit
@@ -23,10 +23,17 @@ from ..domain import (
     PunchItemStatus,
 )
 from ..errors import ConflictError, NotFoundError, RuleViolationError
-from ..models import Asset, CommissioningEvidence, CommissioningTest, Procedure, PunchItem
+from ..models import (
+    Asset,
+    CommissioningEvidence,
+    CommissioningTest,
+    Procedure,
+    PunchItem,
+    SiteGrant,
+    User,
+)
 from .punch_items import ENTITY_TYPE as PUNCH_ITEM_ENTITY_TYPE
 from .punch_items import punch_item_snapshot
-from .users import find_active_user
 
 ENTITY_TYPE = "commissioning_test"
 
@@ -170,6 +177,27 @@ def add_evidence(
     return test
 
 
+def _can_witness(session: Session, username: str, asset_id: str) -> bool:
+    """Whether this names an active user whose grants cover the asset's site.
+
+    One query covers the three reasons to refuse, so that neither the answer
+    nor the work behind it tells an unknown name from an account elsewhere.
+    """
+    return bool(
+        session.scalar(
+            select(
+                exists().where(
+                    User.username == username,
+                    User.is_active,
+                    SiteGrant.user_id == User.id,
+                    Asset.id == asset_id,
+                    or_(SiteGrant.site_id.is_(None), SiteGrant.site_id == Asset.site_id),
+                )
+            )
+        )
+    )
+
+
 def record_result(
     session: Session,
     actor: str,
@@ -200,9 +228,10 @@ def record_result(
             f"({actor!r}).",
             error_code="commissioning_test.witness_must_differ",
         )
-    if find_active_user(session, cleaned_witness) is None:
+    if not _can_witness(session, cleaned_witness, test.asset_id):
         raise RuleViolationError(
-            f"The witness must be an active user; {cleaned_witness!r} is not.",
+            "The witness must be an active user whose grants cover this test's site; "
+            f"{cleaned_witness!r} is not.",
             error_code="commissioning_test.witness_not_active_user",
         )
     cleaned_note = evidence_note.strip() if evidence_note is not None else None

@@ -167,8 +167,9 @@ Illegal moves are refused with a message naming what is allowed.
 somebody must transition the asset.
 
 **Witness** — The user named as having observed a
-*commissioning test*. Must be an active user of this
-installation and must not be the executor. Is never asked to confirm anything.
+*commissioning test*. Must be an active user of this installation whose grants
+cover the test's site, and must not be the executor. Is never asked to confirm
+anything.
 
 **Work permit** — Authorization to carry out one maintenance order, optionally
 under one approved procedure. Requested by one person, issued by another. Its

@@ -44,8 +44,10 @@ that meant "viewer" last year must not silently become something else.
 
 A viewer reads every kind of record — assets, orders, procedures, permits,
 incidents, tests, punch items, evidence files, audit entries — on the sites
-their grants cover, and nothing at all on the sites they do not. What they
-cannot do is change anything:
+their grants cover, and nothing at all on the sites they do not. The audit
+entries about users, tokens and grants are not among them: only
+[administrators read those](14-audit-trail.md#what-you-see-of-the-trail). What a
+viewer cannot do is change anything:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $VIEWER_TOKEN" -H "Content-Type: application/json" \

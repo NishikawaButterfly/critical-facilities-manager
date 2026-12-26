@@ -127,7 +127,8 @@ the procedure in the next chapter takes minutes on SQLite — and make the test
 answer three questions:
 
 1. Does the service start against the restored copies?
-2. Does `GET /audit-entries` return the same total as the source?
+2. Does `GET /audit-entries` return the same total as the source, asked with the
+   same token?
 3. Does a known evidence object download with `200` and identical bytes?
 
 All three were verified end to end on a real restore, and the third is the one
