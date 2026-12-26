@@ -32,10 +32,10 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "httpx>=0.27,<1",
-  "mypy==2.3.0",
+  "mypy==2.5.0",
   "pytest>=8.3,<10",
   "pytest-cov>=6,<8",
-  "ruff==0.16.0",
+  "ruff==0.17.8",
 ]
 # Kept out of `dev` on purpose: the wheel is around 40 MB and the browser it
 # then downloads is another 130 MB, which is a heavy toll on every install
