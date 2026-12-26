@@ -60,12 +60,12 @@ describes what the platform is and how it is built.
   distinguishable from one that never existed. No role bypasses this,
   `admin` included; installation-wide access is an installation-wide grant.
   Objects that belong to no single site — procedures, constraints, creating or
-  deleting a site itself — require an installation-wide grant to write, stay
-  readable to any authenticated user because the site-scoped work refers to
-  them, and expose their site-owned parts (a constraint's member assets) only
-  where grants cover them; their free text is not filtered. A refusal follows
-  the same boundary as a read: a constraint blocking your order names the
-  conflicting work only to a caller who could have read it. Scoped reads are a
+  deleting a site itself — require an installation-wide grant to write. Any
+  authenticated user reads procedures, because permits name them. A constraint
+  is readable to whoever can read one of the assets it binds, and lists only
+  the members their grants cover; its free text is not filtered. A refusal
+  follows the same boundary as a read: a constraint blocking your order names
+  the conflicting work only to a caller who could have read it. Scoped reads are a
   boundary over site-owned records, not tenant isolation — see
   [Known limitations](docs/user-guide/19-known-limitations.md). Moving an asset
   across sites requires authority over both. Every audit entry records the

@@ -197,13 +197,12 @@ a missing one does. Five edges are worth knowing before you rely on it.
   view of the trail. The alternative — deciding after the fact which site an
   old entry "really" belonged to — would rewrite history every time an asset
   moved. See [The audit trail](14-audit-trail.md#what-you-see-of-the-trail).
-- **Procedures and constraints are readable by everyone, free text included.**
-  They belong to no site by design and the work refers to them, so no grant
-  withholds them. Only a constraint's member assets are filtered to your
-  grants: the structured site-owned part. A procedure's title and steps, and a
-  constraint's name and description, are unstructured text read in full by any
-  authenticated token, and whoever wrote them may have named another site, its
-  equipment, or its people. Nothing checks that and nothing redacts it.
+- **The free text of procedures and shared constraints is not filtered.** Any
+  token reads a procedure's title and steps, because the work refers to them. A
+  constraint that binds one asset you can read shows you its name and
+  description in full, and hides only the members outside your grants. Whoever
+  wrote those texts may have named another site, its equipment, or its people.
+  Nothing checks that and nothing redacts it.
 - **A cross-site constraint refusal is thin, by design.** Starting an order
   held up by a `mutual_exclusive_maintenance` constraint whose blocking order
   sits on a site you cannot read is refused with a 409 naming the constraint
