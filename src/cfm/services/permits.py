@@ -16,6 +16,7 @@ from ..domain import (
 )
 from ..errors import ConflictError, NotFoundError, RuleViolationError
 from ..models import MaintenanceOrder, Procedure, WorkPermit
+from .locks import lock_row
 
 ENTITY_TYPE = "work_permit"
 
@@ -109,6 +110,30 @@ def create_permit(
     return permit
 
 
+def _check_still_in_force(session: Session, permit: WorkPermit) -> None:
+    """Refuse to issue a permit whose order is over or whose procedure is withdrawn.
+
+    Both held when the permit was requested. The locks keep them as they are
+    until the permit is issued.
+    """
+    active = MaintenanceOrder.status.in_(status.value for status in PERMITTABLE_ORDER_STATUSES)
+    if lock_row(session, MaintenanceOrder, permit.order_id, active, exclusive=False) is None:
+        raise ConflictError(
+            "A work permit can only be issued while its maintenance order is scheduled or "
+            f"in_progress; order {permit.order_id} no longer is.",
+            error_code="work_permit.order_no_longer_active",
+        )
+    if permit.procedure_id is None:
+        return
+    approved = Procedure.status == ProcedureStatus.APPROVED.value
+    if lock_row(session, Procedure, permit.procedure_id, approved, exclusive=False) is None:
+        raise ConflictError(
+            "A work permit can only be issued while its procedure is approved; "
+            f"procedure {permit.procedure_id} no longer is.",
+            error_code="work_permit.procedure_no_longer_approved",
+        )
+
+
 def transition_permit(
     session: Session,
     actor: str,
@@ -141,6 +166,7 @@ def transition_permit(
                 f"({permit.requested_by!r}).",
                 error_code="work_permit.issuer_must_differ",
             )
+        _check_still_in_force(session, permit)
         before["issued_by"] = permit.issued_by
         after["issued_by"] = actor
         permit.issued_by = actor

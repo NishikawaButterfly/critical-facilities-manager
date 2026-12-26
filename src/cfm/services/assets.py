@@ -83,8 +83,8 @@ def asset_to_change(session: Session, asset_id: str, readable: ColumnElement[boo
 def _open_work(session: Session, asset: Asset) -> dict[str, int]:
     """How many unfinished records of each kind the asset has on its site.
 
-    A permit that is only requested does not count once its order is finished.
-    It can still be issued, on the site that keeps it (#57).
+    A permit that is only requested does not count once its order is finished,
+    because it can no longer be issued.
     """
     open_orders = MaintenanceOrder.status.in_(open_statuses(ORDER_TRANSITIONS))
     unfinished = {

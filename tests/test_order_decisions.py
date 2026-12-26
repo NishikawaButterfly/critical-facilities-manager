@@ -49,6 +49,7 @@ from cfm.schemas import (
     MaintenanceOrderResponse,
     MaintenanceOrderUpdate,
 )
+from cfm.services.locks import lock_rows
 
 from .conftest import Work, interleave, refusal, request_on
 
@@ -201,6 +202,17 @@ def _trail(engine: Engine) -> list[str]:
             f" -> {(entry.after or {}).get('status', '')}".removesuffix(" -> ")
             for entry in session.scalars(select(AuditEntry).order_by(AuditEntry.id))
         ]
+
+
+def test_rows_are_locked_in_the_order_of_their_ids(engine: Engine) -> None:
+    """Two requests that need the same two constraints then cannot hold one each."""
+    with Session(engine) as session:
+        for name in ("b", "c", "a"):
+            session.add(Constraint(id=name, kind="advisory", name=name, status="active"))
+            session.flush()
+        session.commit()
+        rows = lock_rows(session, Constraint, Constraint.id != "c")
+        assert [row.id for row in rows] == ["a", "b"]
 
 
 @pytest.mark.parametrize(

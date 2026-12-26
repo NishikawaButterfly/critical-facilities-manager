@@ -36,14 +36,15 @@ def constraint_snapshot(constraint: Constraint) -> dict[str, Any]:
     }
 
 
-def _member_assets(session: Session, asset_ids: list[str]) -> list[Asset]:
+def _member_assets(session: Session, asset_ids: list[str], *, exclusive: bool) -> list[Asset]:
     """The assets that a constraint binds, none of which can move until it is recorded.
 
     They are locked in the order of their ids, so that two requests which name
-    the same assets do not wait for each other.
+    the same assets do not wait for each other. A new constraint takes them
+    exclusively, because a start relies on the constraints of its asset.
     """
     found = {
-        asset_id: lock_row(session, Asset, asset_id, exclusive=False)
+        asset_id: lock_row(session, Asset, asset_id, exclusive=exclusive)
         for asset_id in sorted(asset_ids)
     }
     assets: list[Asset] = []
@@ -128,7 +129,7 @@ def create_constraint(
             "An advisory constraint carries its guidance as free text; a description is required.",
             error_code="constraint.description_required",
         )
-    assets = _member_assets(session, asset_ids)
+    assets = _member_assets(session, asset_ids, exclusive=True)
     constraint = Constraint(
         kind=kind.value,
         name=name,
@@ -165,7 +166,8 @@ def retire_constraint(session: Session, actor: str, constraint: Constraint) -> C
             f"allowed: {allowed_names}.",
             error_code="constraint.invalid_transition",
         )
-    assets = _member_assets(session, [member.asset_id for member in constraint.members])
+    member_ids = [member.asset_id for member in constraint.members]
+    assets = _member_assets(session, member_ids, exclusive=False)
     constraint.status = ConstraintStatus.RETIRED.value
     record_audit(
         session,
