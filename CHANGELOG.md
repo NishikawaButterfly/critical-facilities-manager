@@ -8,6 +8,22 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Each evidence attachment keeps the filename and content type declared with it.
+  Identical bytes are stored once for the whole installation, and until now what
+  was declared about them was too: whoever attached them on a second site was
+  shown the filename, the user and the time of the first upload, on a site they
+  may not read. An attachment, and the evidence object inside it, now show that
+  attachment's own. The metadata and the download of an object show those of its
+  earliest attachment that the caller may read. New `evidence_attached` audit
+  entries no longer carry `content_already_stored`, which told whether the bytes
+  existed somewhere in the installation. Migration `0008` adds the append-only
+  table `evidence_declarations` and fills it from the audit trail; the upgrade
+  chapter explains the rules, and the preflight counts the results.
+  Compatibility: `filename`, `content_type`, `uploaded_by` and `created_at` of an
+  evidence object can differ between two readers, and between two attachments of
+  the same bytes; `created_at` is the time of the attachment; the audit entry has
+  one field less; the upgrade stops if an audit entry contradicts its attachment;
+  and `0008` refuses to be downgraded once there is an attachment. (#49)
 - The audit trail records the site that each entry concerns, as `resource_scope`,
   next to the grant that covered the write. A token limited to some sites reads
   the entries about them whoever wrote them; until now it missed the work done
@@ -131,17 +147,36 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `build` install by themselves unless build isolation is turned off; a build
   without isolation also needs `packaging` 24.2 or later.
 
+### Deprecated
+
+- `filename`, `content_type`, `uploaded_by` and `created_at` of an evidence
+  object. Read the first two and `attached_by` and `attached_at` from the
+  attachment. They stay in the answers at least until 0.4.0. (#49)
+
 ### Added
 
+- `GET /evidence-attachments/{id}` and `GET /evidence-attachments/{id}/content`
+  answer for one attachment, and serve its file under the filename and content
+  type declared with it. One on a record that the caller may not read answers
+  `404 evidence.attachment_not_found`, like a missing one. Attachments carry
+  `filename`, `content_type` and `declaration_origin`, which says where the other
+  two come from. (#49)
 - Audit entries carry `resource_scope`, and `withheld`, which lists what an
   answer leaves out of the stored entry. The audit page shows both. (#51)
 - The answers for maintenance orders, work permits, incidents, commissioning
   tests and punch items carry the `site_id` of the record. (#66)
-- `scripts/preflight_upgrade_0_3_1.py` shows what migration `0006` would do to a
-  database of 0.2.0 or 0.3.0, and writes nothing. (#66)
+- `scripts/preflight_upgrade_0_3_1.py` shows what migrations `0006` and `0008`
+  would do to a database of 0.2.0 or 0.3.0, and writes nothing. (#66, #49)
 
 ### Fixed
 
+- Two first uploads of the same bytes at the same moment both succeed and share
+  one stored object, where one of them used to fail with a 500. Two uploads of
+  the same bytes to one record leave one attachment, and the other is refused as
+  a repeat. An upload no longer attaches to a record that was closed while the
+  bytes were arriving. (#49)
+- An upload of bytes that the store already has flushes their directory too, as
+  the first upload does. (#49)
 - Two moves of one asset at the same time can no longer leave its location on
   one site and its `site_id` on another. A request that edits an asset waits for
   the one before it and works on what that one left, and nobody can create work

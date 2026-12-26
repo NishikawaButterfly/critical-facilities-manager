@@ -9,19 +9,21 @@ it is acceptable to your installation before you put real records in it.
 
 ## What is append-only, and how hard
 
-Five tables, protected by database triggers, the first four since migration
-`0004` and the last since `0006`:
+Six tables, protected by database triggers. The last two came with migrations
+`0008` and `0006`, and the others are protected since `0004`:
 
 - `audit_entries`
 - `commissioning_evidence`
 - `evidence_attachments`
 - `evidence_objects`
+- `evidence_declarations`, with the filename and content type declared for each
+  attachment
 - `site_attributions`, which says how the [upgrade to
   0.3.1](13-upgrades.md#upgrading-to-031) chose the site of each older record
 
 The API exposes no update or delete path for any of them. Neither does a direct
 database connection, and an insert cannot take a stored row's place either.
-Verified on a database at `0007`, on an ordinary connection:
+Verified on a database at `0008`, on an ordinary connection:
 
 ```
 UPDATE audit_entries SET actor='someone-else'
@@ -34,7 +36,7 @@ INSERT OR REPLACE INTO audit_entries (id, occurred_at, actor, entity_type, entit
   -> IntegrityError: audit_entries is append-only: an INSERT colliding with an existing row is not allowed
 ```
 
-Fifteen triggers on SQLite, three per table: a guard against an `UPDATE`, one
+Eighteen triggers on SQLite, three per table: a guard against an `UPDATE`, one
 against a `DELETE`, and one against an `INSERT` that names a stored key, because
 `INSERT OR REPLACE` deletes the row it collides with. On PostgreSQL, one
 statement-level trigger per table over a `plpgsql` function, which also covers
@@ -83,8 +85,9 @@ operation on the database.
 
 Exactly one, and it is deliberately expensive: **a migration of your own that
 drops the trigger, deletes, and puts the trigger back.** Downgrading is not a
-way round: since `0006` it is refused on a database that holds work, and since
-`0007` on one that has recorded an audit entry
+way round: since `0006` it is refused on a database that holds work, since
+`0007` on one that has recorded an audit entry, and since `0008` on one that
+holds evidence
 ([Migrations](04-migrations.md#downgrades-and-why-they-are-not-a-rollback)).
 
 This one was executed on a copy of an SQLite database with 69 audit entries, 4
@@ -96,13 +99,13 @@ of them about tokens. It goes in `src/cfm/migrations/versions/`:
 Write here who decided it, when and why: this file is the record.
 
 Revision ID: retention_0001
-Revises: 0007
+Revises: 0008
 """
 
 from alembic import op
 
 revision = "retention_0001"
-down_revision = "0007"
+down_revision = "0008"
 branch_labels = None
 depends_on = None
 
@@ -125,20 +128,23 @@ def downgrade() -> None:
 
 ```
 $ alembic upgrade head
-INFO  [alembic.runtime.migration] Running upgrade 0007 -> retention_0001, Remove the audit entries about API tokens.
+INFO  [alembic.runtime.migration] Running upgrade 0008 -> retention_0001, Remove the audit entries about API tokens.
 ```
 
-Afterwards there were 65 audit entries and the same 16 triggers, word for word,
+Afterwards there were 65 audit entries and the same 19 triggers, word for word,
 and a `DELETE` by hand was refused again. The run is one transaction, so if a
 step fails nothing has been deleted and the trigger was never away
 ([Migrations](04-migrations.md#a-failed-run-changes-nothing)). On PostgreSQL the
 trigger to drop and put back is `trg_<table>_append_only`, the one append-only
 trigger of each table; the example was not executed there.
 
-A later release that adds a revision puts it after `0007` as well. The chain then
+A later release that adds a revision puts it after `0008` as well. The chain then
 has two ends, and `alembic upgrade head` stops with `Multiple head revisions are
 present`. Run `alembic merge heads` once, when you install that release, and
 then the upgrade. That was executed too, with a made-up next revision.
+
+To remove an attachment, delete its row in `evidence_declarations` first, then
+the one in `evidence_attachments`: the first refers to the second.
 
 Evidence *files* are a second, separate step: delete the
 object at `objects/<first 2>/<next 2>/<hash>` yourself, after the rows that

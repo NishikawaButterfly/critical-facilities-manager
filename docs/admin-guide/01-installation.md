@@ -106,7 +106,7 @@ from cfm.bootstrap import bootstrap_admin
 result = bootstrap_admin('installed-admin', 'Installed Admin')
 print('bootstrapped:', result.username, '| token length:', len(result.token))
 "
-head revision: 0007 | database now at: 0007
+head revision: 0008 | database now at: 0008
 bootstrapped: installed-admin | token length: 43
 ```
 

@@ -47,11 +47,15 @@ existing object is never rewritten. Two consequences, both verified:
 
 **Identical files are stored once.** The same 23 bytes were attached to a punch
 item and then to a maintenance order. Both attachments referenced the same
-object id and the same hash, and the object count on disk stayed at 1. The
-second upload's declared filename (`copy-of-the-same-file.txt`) was discarded:
-the store keeps the declaration made by the **first** upload of that content
-(`ups-a-load-bank.txt`). Do not treat the recorded filename as a property of an
-attachment; it is a property of the content.
+object id and the same hash, and the object count on disk stayed at 1. Each
+attachment kept the filename declared with it, `ups-a-load-bank.txt` and
+`copy-of-the-same-file.txt`, in the table `evidence_declarations`. The filename
+is a property of an attachment and not of the content.
+
+The row in `evidence_objects` also has a filename, a content type and a user:
+those of the first upload of the bytes, on whichever site that was. The API does
+not show them. Whoever queries the database directly should take the ones of the
+attachment.
 
 **The same file cannot be attached twice to one target:**
 

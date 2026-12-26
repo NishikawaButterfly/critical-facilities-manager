@@ -89,8 +89,8 @@ account — and one who should not see a client's site simply is not granted it.
 Scoping reads is not the same as isolating a tenant. Site grants bound which
 site-owned records a token reads; they do not stop it learning that another
 site exists. The free text of a procedure is readable by every token, and that
-of a constraint by every token that can read one of its members, and evidence
-declarations follow the first upload of identical bytes. A write on a record
+of a constraint by every token that can read one of its members. How long an
+upload takes can differ if another site has stored the same bytes. A write on a record
 outside the caller's grants answers like one on a record that does not exist. A
 cross-site constraint refusal says that another member is under maintenance, and
 names the work only if the caller's grants would have let them read it.

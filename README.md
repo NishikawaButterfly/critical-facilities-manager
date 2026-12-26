@@ -143,7 +143,8 @@ describes what the platform is and how it is built.
   maintenance order, or work permit they evidence. The content is hashed
   server-side while it streams in, stored write-once under its SHA-256, and
   re-verified on every download, so an audit can prove what was attached
-  and that it has not changed (see
+  and that it has not changed. Identical bytes are stored once, and each
+  attachment keeps the filename and content type declared with it (see
   [Evidence storage](docs/admin-guide/07-evidence-storage.md)).
 - **Audit trail** — an append-only entry is written automatically for every
   create, update, delete, and state transition: who (the authenticated
@@ -409,7 +410,9 @@ parameters; `total` counts the rows the caller may read.
 | GET | `/constraints` | List constraints (`kind`, `status`, `asset_id` filters) |
 | GET | `/constraints/{id}` | Fetch one constraint |
 | POST | `/constraints/{id}/retire` | active → retired |
-| GET | `/evidence-objects/{id}` | Fetch one evidence object's metadata (hash, size, declaration) |
+| GET | `/evidence-attachments/{id}` | Fetch one attachment: its record, declaration and object |
+| GET | `/evidence-attachments/{id}/content` | Download the bytes, re-verified, under the name declared with this attachment |
+| GET | `/evidence-objects/{id}` | Fetch one evidence object's metadata (hash, size, declaration of its earliest readable attachment) |
 | GET | `/evidence-objects/{id}/content` | Download the bytes, re-verified against the recorded hash |
 | GET | `/audit-entries` | Read the audit trail (`entity_type`, `entity_id`, `actor` filters) |
 

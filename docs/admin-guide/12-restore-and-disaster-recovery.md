@@ -46,8 +46,8 @@ one, which reports healthy and fails only on download
 ([Backups](11-backups.md#why-a-database-backup-alone-is-incoherent)).
 
 **The append-only triggers came back with the schema.** They are part of the
-schema, created by migrations `0004` to `0007`, so a restore of the database
-restores them. On another restored database, at `0007` and with 69 audit
+schema, created by migrations `0004` to `0008`, so a restore of the database
+restores them. On another restored database, at `0008` and with 69 audit
 entries:
 
 ```
@@ -62,6 +62,9 @@ trg_commissioning_evidence_no_update
 trg_evidence_attachments_no_delete
 trg_evidence_attachments_no_replace
 trg_evidence_attachments_no_update
+trg_evidence_declarations_no_delete
+trg_evidence_declarations_no_replace
+trg_evidence_declarations_no_update
 trg_evidence_objects_no_delete
 trg_evidence_objects_no_replace
 trg_evidence_objects_no_update
@@ -70,7 +73,7 @@ trg_site_attributions_no_replace
 trg_site_attributions_no_update
 ```
 
-Sixteen triggers. Three per protected table: one refuses `UPDATE`, one
+Nineteen triggers. Three per protected table: one refuses `UPDATE`, one
 `DELETE`, and one an `INSERT` that names a stored key. And one that refuses an
 audit entry without the site it concerns. And they fire — every
 one of these was attempted against that database on a direct connection, and
@@ -114,7 +117,7 @@ $ curl -s $API/health
 $ curl -s -H "Authorization: Bearer $TOKEN" "$API/audit-entries?limit=1" | grep -o '"total":[0-9]*'
 $ curl -s -o /tmp/probe -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" \
     $API/evidence-objects/<a known object id>/content
-$ sqlite3 cfm.db "SELECT count(*) FROM sqlite_master WHERE type='trigger'"     # expect 16
+$ sqlite3 cfm.db "SELECT count(*) FROM sqlite_master WHERE type='trigger'"     # expect 19
 ```
 
 Keep a known object id with the backup documentation. Hunting for one during a

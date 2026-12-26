@@ -273,28 +273,26 @@ That is the whole mechanism.
 ### What the scope does not hide
 
 Site scoping is a read boundary over site-owned domain records. It is not a
-guarantee that a token cannot learn another site exists. Three things stay
-outside it, and all of them are deliberate:
+guarantee that a token cannot learn another site exists. Two things stay
+outside it, and both are deliberate:
 
 - **Free text that may name another site.** Procedure titles and steps are
   readable by every authenticated token, and a constraint's name and
   description by every token that can read one of its members. Either may name
   another site, its equipment or its people. No role restricts them and nothing
   redacts them.
-- **Evidence declaration metadata.** When identical bytes are uploaded on two
-  sites, the stored declaration is the one from the first upload. See
-  [Evidence](13-evidence.md).
 - **A constraint that spans two sites.** Starting an order that hidden work
   blocks is refused with a message that another member asset, on a site your
   grants do not cover, has an order in progress. It does not name the work. See
   [Operational constraints](09-operational-constraints.md#when-the-blocking-order-is-on-a-site-you-cannot-read).
 
 So: reads and writes of site-owned records stop at the same line, and apart from
-those three neither tells a token what it may not read. An administrator can
-grant any site, whatever their own grants cover, so granting still tells them
-whether a location exists. If your requirement is that an account must
-not be able to learn that another site exists at all, this release does not
-provide it — a separate installation does.
+those two their answers do not tell a token what it may not read. How long an
+upload takes [may still tell something](19-known-limitations.md). An
+administrator can grant any site, whatever their own grants cover, so granting
+still tells them whether a location exists. If your requirement is that an
+account must not be able to learn that another site exists at all, this release
+does not provide it — a separate installation does.
 
 ## Administration tasks
 

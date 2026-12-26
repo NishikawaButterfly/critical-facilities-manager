@@ -470,7 +470,7 @@ def test_the_statements_of_the_upgrade_chapter_work(legacy: Legacy) -> None:
 
     chapter = UPGRADE_CHAPTER.read_text(encoding="utf-8").replace("<id of the site>", "north")
     blocks = chapter.replace("<id of the order>", "quiet").split("```sql\n")[1:]
-    counts, flagged, corrected = [
+    counts, flagged, declared, corrected = [
         statement
         for block in blocks
         for statement in block.split("```")[0].split(";")
@@ -482,6 +482,7 @@ def test_the_statements_of_the_upgrade_chapter_work(legacy: Legacy) -> None:
             ("punch_items", "location_tree", 1),
         ]
         assert [row.record_id for row in connection.execute(text(flagged))] == ["quiet"]
+        assert connection.execute(text(declared)).all() == []
         connection.execute(text(corrected))
         assert connection.scalar(text("SELECT site_id FROM maintenance_orders")) == "north"
 

@@ -213,20 +213,16 @@ it.
   do not keep the constraint and expect the message to make up for it.
   [Operational constraints](09-operational-constraints.md#when-the-blocking-order-is-on-a-site-you-cannot-read)
   shows both messages.
-- **Identical evidence bytes are one stored object, and carry the first
-  upload's declaration.** Content addressing deduplicates by SHA-256 across the
-  whole installation. If the same bytes were first uploaded on another site and
-  are later attached on yours, the object you read reports the `filename`,
-  `content_type`, `uploaded_by` and `created_at` recorded at that first upload
-  — values from a site you cannot otherwise read, and a filename or a username
-  is not nothing. They reach you through the reused evidence object in the
-  attach response; the attachment itself carries no such field. The bytes
-  themselves, the
-  attachments, and every direct route to the object remain scoped: you reach it
-  only through a record your grants cover. What crosses the boundary is the
-  declaration, not the content or the access. How to resolve that —
-  per-attachment declarations, or scoping the reported one — is an open
-  decision, not a settled behaviour.
+- **How long an upload takes is not hidden.** Identical evidence bytes are one
+  stored object for the whole installation. The answer to an upload does not say
+  whether they were there before, but storing new bytes and finding old ones are
+  not the same work, and nothing makes them take the same time. Somebody who can
+  upload, and who has the exact bytes of a file already, might tell from many
+  timings that another site holds it too.
+- **Some old attachments have lost their filename.** Until release 0.3.0 the
+  filename of a second upload of the same bytes was in its audit entry alone. An
+  attachment whose entry is gone says `unrecorded`; see
+  [Evidence](13-evidence.md#attachments-older-than-release-031).
 
 ## Administration is not site-scoped
 

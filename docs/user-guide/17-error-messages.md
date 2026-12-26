@@ -106,7 +106,7 @@ The thing the URL addressed does not exist.
 
 | `error_code` | The missing thing |
 |--------------|-------------------|
-| `asset.not_found`, `location.not_found`, `maintenance_order.not_found`, `procedure.not_found`, `work_permit.not_found`, `incident.not_found`, `commissioning_test.not_found`, `punch_item.not_found`, `constraint.not_found`, `evidence.not_found`, `user.not_found` | That record |
+| `asset.not_found`, `location.not_found`, `maintenance_order.not_found`, `procedure.not_found`, `work_permit.not_found`, `incident.not_found`, `commissioning_test.not_found`, `punch_item.not_found`, `constraint.not_found`, `evidence.not_found`, `evidence.attachment_not_found`, `user.not_found` | That record |
 | `api_token.not_found`, `site_grant.not_found` | That token or grant, **for that user** |
 | `api.http_error` with `"detail":"Not Found"` | No such endpoint |
 

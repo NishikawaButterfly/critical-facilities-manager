@@ -248,11 +248,11 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" \
   "evidence_object": {
     "id": "b964f12a-0bf4-46d9-a6f0-49b7ffe9df8a",
     "sha256": "99826de98e1da74a25499c65c7f01ae1502ccc1b863d0ed82c7cf14d49938200",
-    "size_bytes": 165,
-    "filename": "battery-cell-voltages.txt",
-    "content_type": "text/plain",
-    "uploaded_by": "priya-eng", …
+    "size_bytes": 165, …
   },
+  "filename": "battery-cell-voltages.txt",
+  "content_type": "text/plain",
+  "declaration_origin": "attach",
   "order_id": "af881c0d-29e8-404c-9d1d-692b677dd31a",
   "note": "Cell voltages recorded after the string was replaced.",
   "attached_by": "priya-eng",
