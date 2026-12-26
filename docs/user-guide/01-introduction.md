@@ -88,8 +88,9 @@ Attempting to update or delete a row in those tables fails even from a direct
 database connection:
 
 ```
-sqlite> update audit_entries set actor='someone-else' where id=86;
-Error: audit_entries is append-only: UPDATE is not allowed
+$ python -m sqlite3 cfm.db
+sqlite> update audit_entries set actor='someone-else' where id=82;
+IntegrityError (SQLITE_CONSTRAINT_TRIGGER): audit_entries is append-only: UPDATE is not allowed
 ```
 
 Corrections are made by adding records, never by rewriting them. See
@@ -113,7 +114,7 @@ operation has no button, the chapter says so and gives the request.
 ## Time and identity
 
 - **All timestamps are UTC**, in ISO 8601 with a `Z` suffix
-  (`2026-08-13T18:26:26.025488Z`). The web interface labels them `UTC`
+  (`2026-12-26T19:29:56.883461Z`). The web interface labels them `UTC`
   explicitly. There is no local-time display and no time zone setting.
 - **You are your username.** The audit trail records the username behind the
   token that made the request — `priya-eng`, not "Priya Sharma" and not a

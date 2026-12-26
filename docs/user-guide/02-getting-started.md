@@ -17,7 +17,7 @@ database.
 
 ```
 $ curl http://localhost:8000/api/v1/health
-{"status":"ok","version":"0.2.0","database":"ok"}
+{"status":"ok","version":"0.3.1","database":"ok"}
 ```
 
 The `version` field is the version this manual documents. If it reads something
@@ -72,7 +72,7 @@ Seeded the demo dataset:
   site_grants: 4
   users: 4
   work_permits: 2
-Demo API tokens, shown once - store them now:
+Demo API tokens, shown once — store them now:
   rowan-admin: <token>
   priya-eng: <token>
   marco-eng: <token>
@@ -103,7 +103,11 @@ Point a browser at the service root. It redirects to the interface:
 ```
 $ curl -i http://localhost:8000/
 HTTP/1.1 307 Temporary Redirect
+date: Sat, 26 Dec 2026 19:29:54 GMT
+server: uvicorn
+content-length: 0
 location: /ui/
+vary: Origin
 ```
 
 The page opens on the **Asset tree** view with nothing loaded and this line
@@ -159,16 +163,15 @@ to:
 ```
 $ export TOKEN=<your token>
 $ export API=http://localhost:8000/api/v1
-
 $ curl -H "Authorization: Bearer $TOKEN" $API/me
 {
-  "id": "e5d0a9c8-9e8a-4445-b859-e89bc8bc6a0a",
+  "id": "7890086c-bc04-4dd3-b694-16e574ecee71",
   "username": "priya-eng",
   "display_name": "Priya Sharma",
   "role": "engineer",
   "is_active": true,
-  "created_at": "2026-08-13T18:17:49.400415Z",
-  "updated_at": "2026-08-13T18:17:49.400419Z"
+  "created_at": "2026-12-26T19:29:45.752554Z",
+  "updated_at": "2026-12-26T19:29:45.752559Z"
 }
 ```
 

@@ -14,7 +14,7 @@ system's:
 
 ```
 $ curl http://localhost:8000/api/v1/health
-{"status":"ok","version":"0.2.0","database":"ok"}
+{"status":"ok","version":"0.3.1","database":"ok"}
 
 $ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/me
 {"username":"priya-eng","role":"engineer","is_active":true, …}

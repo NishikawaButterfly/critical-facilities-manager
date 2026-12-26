@@ -3,7 +3,7 @@
 [← The web interface](15-web-interface.md) · [Manual index](README.md) · [Next: Error messages explained →](17-error-messages.md)
 
 Three complete jobs, run end to end. Every request and response below was
-executed against version 0.2.0 with the demo dataset seeded; the identifiers are
+executed against version 0.3.1 with the demo dataset seeded; the identifiers are
 from that run and will differ on yours.
 
 Throughout:
@@ -36,13 +36,13 @@ There is no search. List the site's critical assets and read:
 
 ```
 $ curl -H "Authorization: Bearer $PRIYA" \
-    "$API/assets?site_id=6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf&criticality=critical"
+    "$API/assets?site_id=e731cffc-3a64-4a06-a4dd-97cde966051f&criticality=critical"
 ```
 
 ```
-UPS-C-01  4cd1ad3e-1436-410b-a7ee-f2c86143fd8d  operational
-UPS-C-02  8338e91b-3bd7-4978-b894-4e885263009c  operational
-GEN-C-01  6ccedcd6-fa37-4273-b511-b903ebfee630  operational
+UPS-C-01  de018a10-35f4-46d1-bbbb-c84ebaf7d8ee  operational
+UPS-C-02  d83a1f0f-9388-4708-801e-91f9dab3c667  operational
+GEN-C-01  fb2ba400-8754-48f8-9f87-84eaa3cf9c3c  operational
 ```
 
 Alternatively, click the asset in the [asset tree](15-web-interface.md#asset-tree)
@@ -54,7 +54,7 @@ Do this **before** planning anything. Nothing will remind you:
 
 ```
 $ curl -H "Authorization: Bearer $PRIYA" \
-    "$API/constraints?asset_id=4cd1ad3e-1436-410b-a7ee-f2c86143fd8d"
+    "$API/constraints?asset_id=de018a10-35f4-46d1-bbbb-c84ebaf7d8ee"
 ```
 
 ```
@@ -79,7 +79,7 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/j
 
 ```
 {
-  "id": "a9bfa826-957c-4449-93b4-63996ac0c511",
+  "id": "4fc8c519-1ee8-4086-9b4f-2fe043c432b5",
   "kind": "mop", "status": "draft", "version": 1,
   "last_edited_by": "priya-eng", "approved_by": null, …
 }
@@ -93,7 +93,7 @@ an approved MOP for CRAC fan replacement.
 Priya cannot approve her own draft:
 
 ```
-$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/procedures/a9bfa826-…/approve
+$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/procedures/4fc8c519-…/approve
 {"status":409,"error_code":"procedure.approver_must_differ",
  "detail":"A procedure must be approved by someone other than the author of its last draft edit ('priya-eng')."}
 ```
@@ -101,10 +101,10 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" $API/procedures/a9bfa826-…/ap
 Marco can:
 
 ```
-$ curl -X POST -H "Authorization: Bearer $MARCO" $API/procedures/a9bfa826-…/approve
-{"id":"a9bfa826-…","status":"approved","version":1,
+$ curl -X POST -H "Authorization: Bearer $MARCO" $API/procedures/4fc8c519-…/approve
+{"id":"4fc8c519-…","status":"approved","version":1,
  "last_edited_by":"priya-eng","approved_by":"marco-eng",
- "updated_at":"2026-08-13T18:24:04.267974Z"}
+ "updated_at":"2026-12-26T19:29:55.727071Z", …}
 ```
 
 **Four eyes, one.**
@@ -113,29 +113,29 @@ $ curl -X POST -H "Authorization: Bearer $MARCO" $API/procedures/a9bfa826-…/ap
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{"order_type":"preventive","asset_id":"4cd1ad3e-1436-410b-a7ee-f2c86143fd8d",
+    -d '{"order_type":"preventive","asset_id":"de018a10-35f4-46d1-bbbb-c84ebaf7d8ee",
          "title":"UPS 1 battery string replacement",
          "description":"Replace battery string A under the approved MOP; UPS 2 carries the load.",
-         "due_date":"2026-09-30"}' \
+         "due_date":"2027-02-12"}' \
     $API/maintenance-orders
 ```
 
 ```
 {
-  "id": "af881c0d-29e8-404c-9d1d-692b677dd31a",
+  "id": "1f797ffe-4227-490a-a9a7-b9f2723552ed",
   "order_type": "preventive", "status": "draft",
-  "asset_id": "4cd1ad3e-1436-410b-a7ee-f2c86143fd8d",
+  "asset_id": "de018a10-35f4-46d1-bbbb-c84ebaf7d8ee",
   "title": "UPS 1 battery string replacement",
-  "due_date": "2026-09-30", "completion_notes": null,
-  "created_at": "2026-08-13T18:24:04.490959Z", …
+  "due_date": "2027-02-12", "completion_notes": null,
+  "created_at": "2026-12-26T19:29:55.801147Z", …
 }
 ```
 
 ### Step 6 — Schedule it
 
 ```
-$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/maintenance-orders/af881c0d-…/schedule
-{"id":"af881c0d-…","status":"scheduled", …}
+$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/maintenance-orders/1f797ffe-…/schedule
+{"id":"1f797ffe-…","status":"scheduled", …}
 ```
 
 Also available as **Schedule** on the [order board](15-web-interface.md#order-board).
@@ -147,17 +147,17 @@ draft order.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{"order_id":"af881c0d-29e8-404c-9d1d-692b677dd31a",
-         "procedure_id":"a9bfa826-957c-4449-93b4-63996ac0c511",
+    -d '{"order_id":"1f797ffe-4227-490a-a9a7-b9f2723552ed",
+         "procedure_id":"4fc8c519-1ee8-4086-9b4f-2fe043c432b5",
          "scope":"Replace battery string A of UPS-C-01 in Electrical Room 1A; UPS on maintenance bypass."}' \
     $API/work-permits
 ```
 
 ```
 {
-  "id": "58722f9c-3b33-462a-a807-8b3bdf362c5c",
-  "order_id": "af881c0d-29e8-404c-9d1d-692b677dd31a",
-  "procedure_id": "a9bfa826-957c-4449-93b4-63996ac0c511",
+  "id": "e7340b25-2a8c-45d5-bd54-db9a97fc36a4",
+  "order_id": "1f797ffe-4227-490a-a9a7-b9f2723552ed",
+  "procedure_id": "4fc8c519-1ee8-4086-9b4f-2fe043c432b5",
   "scope": "Replace battery string A of UPS-C-01 in Electrical Room 1A; UPS on maintenance bypass.",
   "status": "requested",
   "requested_by": "priya-eng", "issued_by": null, …
@@ -171,7 +171,7 @@ The `scope` text is what a technician reads on site. Write it for them.
 The requester cannot:
 
 ```
-$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/work-permits/58722f9c-…/issue
+$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/work-permits/e7340b25-…/issue
 {"status":409,"error_code":"work_permit.issuer_must_differ",
  "detail":"A work permit must be issued by someone other than its requester ('priya-eng')."}
 ```
@@ -179,10 +179,10 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" $API/work-permits/58722f9c-…/
 Marco issues:
 
 ```
-$ curl -X POST -H "Authorization: Bearer $MARCO" $API/work-permits/58722f9c-…/issue
-{"id":"58722f9c-…","status":"issued",
+$ curl -X POST -H "Authorization: Bearer $MARCO" $API/work-permits/e7340b25-…/issue
+{"id":"e7340b25-…","status":"issued",
  "requested_by":"priya-eng","issued_by":"marco-eng",
- "updated_at":"2026-08-13T18:24:26.606771Z"}
+ "updated_at":"2026-12-26T19:29:56.070478Z", …}
 ```
 
 **Four eyes, two.** Note there is no route back: a requested permit can only be
@@ -191,8 +191,8 @@ issued, never withdrawn ([Work permits](08-work-permits.md#a-requested-permit-ca
 ### Step 9 — Start the order, and meet the constraint check
 
 ```
-$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/maintenance-orders/af881c0d-…/start
-{"id":"af881c0d-…","status":"in_progress","updated_at":"2026-08-13T18:24:26.862827Z"}
+$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/maintenance-orders/1f797ffe-…/start
+{"id":"1f797ffe-…","status":"in_progress","updated_at":"2026-12-26T19:29:56.140047Z", …}
 ```
 
 Work is now in progress on UPS-C-01. This is the moment the redundancy
@@ -200,11 +200,11 @@ constraint takes effect. A colleague who now tries to start work on UPS-C-02 —
 having scheduled it perfectly legitimately — is stopped:
 
 ```
-$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/maintenance-orders/2d05a32f-…/start
+$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/maintenance-orders/164ba7fb-…/start
 {
   "status": 409,
   "error_code": "maintenance_order.mutual_exclusion_conflict",
-  "detail": "Constraint 'UPS redundancy pair' (586b0568-36a5-4f5b-9379-831ae84df916) allows only one of its member assets under maintenance at a time; order af881c0d-29e8-404c-9d1d-692b677dd31a ('UPS 1 battery string replacement') is already in progress on asset 4cd1ad3e-1436-410b-a7ee-f2c86143fd8d."
+  "detail": "Constraint 'UPS redundancy pair' (be708685-65ae-4881-bd11-5d1d8d9262b8) allows only one of its member assets under maintenance at a time; order 1f797ffe-4227-490a-a9a7-b9f2723552ed ('UPS 1 battery string replacement') is already in progress on asset de018a10-35f4-46d1-bbbb-c84ebaf7d8ee."
 }
 ```
 
@@ -215,8 +215,8 @@ an order with no permit at all would have started just as readily. And the
 asset's own status is untouched:
 
 ```
-$ curl -H "Authorization: Bearer $PRIYA" $API/assets/4cd1ad3e-…
-UPS-C-01  operational   (updated_at still 2026-08-13T18:17:49.601521Z)
+$ curl -H "Authorization: Bearer $PRIYA" $API/assets/de018a10-…
+UPS-C-01  operational   (updated_at still 2026-12-26T19:29:45.962180Z)
 ```
 
 ### Step 10 — Take the asset out of service
@@ -225,7 +225,7 @@ If the equipment really is out of service, say so:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{"to_status":"under_maintenance"}' $API/assets/4cd1ad3e-…/transition
+    -d '{"to_status":"under_maintenance"}' $API/assets/de018a10-…/transition
 UPS-C-01  under_maintenance
 ```
 
@@ -239,24 +239,24 @@ While the order is `in_progress`, attach what proves the work:
 $ curl -X POST -H "Authorization: Bearer $PRIYA" \
     -F "file=@battery-cell-voltages.txt;type=text/plain" \
     -F "note=Cell voltages recorded after the string was replaced." \
-    $API/maintenance-orders/af881c0d-…/evidence-files
+    $API/maintenance-orders/1f797ffe-…/evidence-files
 ```
 
 ```
 {
   "id": 1,
   "evidence_object": {
-    "id": "b964f12a-0bf4-46d9-a6f0-49b7ffe9df8a",
-    "sha256": "99826de98e1da74a25499c65c7f01ae1502ccc1b863d0ed82c7cf14d49938200",
-    "size_bytes": 165, …
+    "id": "1d69bc94-ebc7-4e98-9004-595d8711fb4b",
+    "sha256": "c8d9ebc9ba76c75016b96078b2df22acde619cae1df891d238123541884d8c99",
+    "size_bytes": 122, …
   },
   "filename": "battery-cell-voltages.txt",
   "content_type": "text/plain",
   "declaration_origin": "attach",
-  "order_id": "af881c0d-29e8-404c-9d1d-692b677dd31a",
+  "order_id": "1f797ffe-4227-490a-a9a7-b9f2723552ed",
   "note": "Cell voltages recorded after the string was replaced.",
   "attached_by": "priya-eng",
-  "attached_at": "2026-08-13T18:25:37.647015Z"
+  "attached_at": "2026-12-26T19:29:56.564945Z"
 }
 ```
 
@@ -264,7 +264,7 @@ Check the hash against the file on your own machine:
 
 ```
 $ sha256sum battery-cell-voltages.txt
-99826de98e1da74a25499c65c7f01ae1502ccc1b863d0ed82c7cf14d49938200
+c8d9ebc9ba76c75016b96078b2df22acde619cae1df891d238123541884d8c99  battery-cell-voltages.txt
 ```
 
 They agree, so the bytes recorded are the bytes you sent.
@@ -274,7 +274,7 @@ They agree, so the bytes recorded are the bytes you sent.
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
     -d '{"completion_notes":"String replaced; all cells within tolerance."}' \
-    $API/maintenance-orders/af881c0d-…/complete
+    $API/maintenance-orders/1f797ffe-…/complete
 {"status":409,"error_code":"maintenance_order.open_permit",
  "detail":"The maintenance order still has an issued work permit open; close or revoke the permit before completing the order."}
 ```
@@ -289,7 +289,7 @@ A completion note is required:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{}' $API/work-permits/58722f9c-…/close
+    -d '{}' $API/work-permits/e7340b25-…/close
 {"status":422,"error_code":"api.validation_failed",
  "invalid_params":[{"name":"body.completion_note","reason":"Field required"}]}
 ```
@@ -297,12 +297,12 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/j
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
     -d '{"completion_note":"Work finished, bypass removed, UPS back on inverter; area left clear."}' \
-    $API/work-permits/58722f9c-…/close
+    $API/work-permits/e7340b25-…/close
 {
-  "id": "58722f9c-…", "status": "closed",
+  "id": "e7340b25-…", "status": "closed",
   "requested_by": "priya-eng", "issued_by": "marco-eng",
   "completion_note": "Work finished, bypass removed, UPS back on inverter; area left clear.",
-  "updated_at": "2026-08-13T18:26:25.575723Z"
+  "updated_at": "2026-12-26T19:29:56.827250Z", …
 }
 ```
 
@@ -314,15 +314,15 @@ issuing needs the second person.
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
     -d '{"completion_notes":"Battery string A replaced. Cell voltages recorded in the attached evidence file. UPS returned to normal operation."}' \
-    $API/maintenance-orders/af881c0d-…/complete
+    $API/maintenance-orders/1f797ffe-…/complete
 ```
 
 ```
 {
-  "id": "af881c0d-29e8-404c-9d1d-692b677dd31a",
+  "id": "1f797ffe-4227-490a-a9a7-b9f2723552ed",
   "status": "done",
   "completion_notes": "Battery string A replaced. Cell voltages recorded in the attached evidence file. UPS returned to normal operation.",
-  "updated_at": "2026-08-13T18:26:26.028101Z"
+  "updated_at": "2026-12-26T19:29:56.889453Z", …
 }
 ```
 
@@ -333,7 +333,7 @@ notes.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{"to_status":"operational"}' $API/assets/4cd1ad3e-…/transition
+    -d '{"to_status":"operational"}' $API/assets/de018a10-…/transition
 UPS-C-01  operational
 ```
 
@@ -346,36 +346,36 @@ Ordered by audit id, the trail across the procedure, the order, the permit, and
 the asset:
 
 ```
-#74  18:23:54  priya-eng  procedure          created
-#75  18:24:04  marco-eng  procedure          status_changed      (approved)
-#76  18:24:04  priya-eng  maintenance_order  created
-#77  18:24:13  priya-eng  maintenance_order  status_changed      (scheduled)
-#78  18:24:13  priya-eng  work_permit        created             (requested)
-#79  18:24:26  marco-eng  work_permit        status_changed      (issued)
-#80  18:24:26  priya-eng  maintenance_order  status_changed      (in_progress)
-#83  18:25:02  priya-eng  asset              status_changed      (under_maintenance)
-#84  18:25:37  priya-eng  maintenance_order  evidence_attached
-#85  18:26:25  priya-eng  work_permit        status_changed      (closed)
-#86  18:26:26  priya-eng  maintenance_order  status_changed      (done)
-#87  18:26:26  priya-eng  asset              status_changed      (operational)
+#70  19:29:55  priya-eng  procedure          created
+#71  19:29:55  marco-eng  procedure          status_changed      (approved)
+#72  19:29:55  priya-eng  maintenance_order  created
+#73  19:29:55  priya-eng  maintenance_order  status_changed      (scheduled)
+#74  19:29:55  priya-eng  work_permit        created             (requested)
+#75  19:29:56  marco-eng  work_permit        status_changed      (issued)
+#76  19:29:56  priya-eng  maintenance_order  status_changed      (in_progress)
+#79  19:29:56  priya-eng  asset              status_changed      (under_maintenance)
+#80  19:29:56  priya-eng  maintenance_order  evidence_attached
+#81  19:29:56  priya-eng  work_permit        status_changed      (closed)
+#82  19:29:56  priya-eng  maintenance_order  status_changed      (done)
+#83  19:29:56  priya-eng  asset              status_changed      (operational)
 ```
 
 Read as evidence, that sequence establishes:
 
 - **Two people were involved, and which parts each did.** Marco approved the
   procedure and issued the permit; Priya wrote the procedure, ran the work, and
-  closed it out. Entries 75 and 79 are the only ones with Marco's name, and they
+  closed it out. Entries 71 and 75 are the only ones with Marco's name, and they
   are exactly the two controls.
-- **The work was authorized before it began.** Entry 79 (issued) precedes entry
-  80 (started) by 260 milliseconds. Nothing in the software required that
+- **The work was authorized before it began.** Entry 75 (issued) precedes entry
+  76 (started) by 70 milliseconds. Nothing in the software required that
   ordering — the record shows it happened, which is different from the system
   having enforced it.
 - **The procedure existed and was approved before the permit named it.** Entries
-  74 and 75 precede 78.
+  70 and 71 precede 74.
 - **The redundant unit was protected throughout**, because the constraint
-  refused every attempt to start work on it while entry 80's order was open.
-- **The evidence is exactly the file that was attached.** Entry 84 carries
-  `sha256: 99826de9…`, the object row carries it, and the store holds the bytes
+  refused every attempt to start work on it while entry 76's order was open.
+- **The evidence is exactly the file that was attached.** Entry 80 carries
+  `sha256: c8d9ebc9…`, the object row carries it, and the store holds the bytes
   under it. Downloading re-hashes and compares before serving.
 - **None of it can be changed.** Every line above is in an append-only table
   that the database refuses to update or delete
@@ -396,11 +396,11 @@ failed on first test; the wiring has been re-terminated and it needs retesting.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{"asset_id":"dd7b486d-c66b-471a-9f6e-07bc7145a485",
+    -d '{"asset_id":"9b891e29-4f6b-4604-a7cd-d1b288c03343",
          "title":"CRAC unit 2 condensate alarm retest",
-         "planned_date":"2026-08-20"}' \
+         "planned_date":"2027-01-04"}' \
     $API/commissioning-tests
-{"id":"b329dbe6-b99f-4d29-b21e-ece7001ce25e","status":"pending",
+{"id":"1464f1fd-6111-44f5-81f8-4b1a9a16bc62","status":"pending",
  "executed_by":null,"witnessed_by":null,"evidence":[], …}
 ```
 
@@ -413,7 +413,7 @@ Text notes:
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
     -d '{"note":"Float switch continuity confirmed at the unit; wiring re-terminated."}' \
-    $API/commissioning-tests/b329dbe6-…/evidence
+    $API/commissioning-tests/1464f1fd-…/evidence
 ```
 
 Files:
@@ -422,8 +422,8 @@ Files:
 $ curl -X POST -H "Authorization: Bearer $PRIYA" \
     -F "file=@alarm-log.txt;type=text/plain" \
     -F "note=Head-end log covering the retest window." \
-    $API/commissioning-tests/b329dbe6-…/evidence-files
-{"id":2,"evidence_object":{"sha256":"fbda7d2bd00af83ab0777eeb0f64a2d7297db8d506d552b377849bf3ca517b64", …}}
+    $API/commissioning-tests/1464f1fd-…/evidence-files
+{"id":2,"evidence_object":{"sha256":"302405b28c06b3e12b18332e2ad157d673816c7dae22c1236461e4f336f7a648", …}}
 ```
 
 **Both routes close permanently the moment the result is recorded.** Attach
@@ -435,7 +435,7 @@ The executor cannot witness their own test:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{"witness":"priya-eng"}' $API/commissioning-tests/b329dbe6-…/fail
+    -d '{"witness":"priya-eng"}' $API/commissioning-tests/1464f1fd-…/fail
 {"status":409,"error_code":"commissioning_test.witness_must_differ",
  "detail":"A commissioning test must be witnessed by someone other than its executor ('priya-eng')."}
 ```
@@ -454,7 +454,7 @@ With Marco witnessing:
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
     -d '{"witness":"marco-eng",
          "evidence_note":"Simulated overflow still did not raise the alarm at the head end."}' \
-    $API/commissioning-tests/b329dbe6-…/fail
+    $API/commissioning-tests/1464f1fd-…/fail
 ```
 
 ```
@@ -464,9 +464,9 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/j
   "witnessed_by": "marco-eng",
   "evidence": [
     {"id":5,"note":"Float switch continuity confirmed at the unit; wiring re-terminated.",
-     "actor":"priya-eng","recorded_at":"2026-08-13T18:27:19.135868Z"},
+     "actor":"priya-eng","recorded_at":"2026-12-26T19:29:57.257265Z"},
     {"id":6,"note":"Simulated overflow still did not raise the alarm at the head end.",
-     "actor":"priya-eng","recorded_at":"2026-08-13T18:27:33.333442Z"}
+     "actor":"priya-eng","recorded_at":"2026-12-26T19:29:57.478515Z"}
   ], …
 }
 ```
@@ -480,17 +480,17 @@ retest is a new test.
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
     -d '{"category":"defect","severity":"major",
          "description":"Alarm still does not reach monitoring after re-termination; suspect the head-end point mapping.",
-         "due_date":"2026-09-05"}' \
-    $API/commissioning-tests/b329dbe6-…/punch-item
+         "due_date":"2027-01-18"}' \
+    $API/commissioning-tests/1464f1fd-…/punch-item
 ```
 
 ```
 {
-  "id": "4bd91116-003f-4d45-9172-e6585d19b5a3",
-  "asset_id": "dd7b486d-c66b-471a-9f6e-07bc7145a485",
+  "id": "354ccf54-63b1-4231-bc78-602f3c030b4a",
+  "asset_id": "9b891e29-4f6b-4604-a7cd-d1b288c03343",
   "category": "defect", "severity": "major", "status": "open",
   "title": "CRAC unit 2 condensate alarm retest",
-  "due_date": "2026-09-05", …
+  "due_date": "2027-01-18", …
 }
 ```
 
@@ -509,15 +509,15 @@ Closing straight from `open` is refused:
 Priya takes it on:
 
 ```
-$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/punch-items/4bd91116-…/start
-{"status":"in_progress","started_by":"priya-eng"}
+$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/punch-items/354ccf54-…/start
+{"status":"in_progress","started_by":"priya-eng", …}
 ```
 
 and is now barred from closing it:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{"closing_note":"Fixed."}' $API/punch-items/4bd91116-…/close
+    -d '{"closing_note":"Fixed."}' $API/punch-items/354ccf54-…/close
 {"status":409,"error_code":"punch_item.verifier_must_differ",
  "detail":"A punch item must be closed by someone other than whoever started the work ('priya-eng')."}
 ```
@@ -527,7 +527,7 @@ Marco verifies and closes:
 ```
 $ curl -X POST -H "Authorization: Bearer $MARCO" -H "Content-Type: application/json" \
     -d '{"closing_note":"Head-end point remapped and alarm confirmed at the monitoring station."}' \
-    $API/punch-items/4bd91116-…/close
+    $API/punch-items/354ccf54-…/close
 {
   "status": "closed",
   "started_by": "priya-eng",
@@ -557,11 +557,11 @@ item takes no more evidence.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{"asset_id":"6ccedcd6-fa37-4273-b511-b903ebfee630","severity":"high",
+    -d '{"asset_id":"fb2ba400-8754-48f8-9f87-84eaa3cf9c3c","severity":"high",
          "title":"Generator failed to start on weekly test",
          "description":"Crank attempt timed out; battery charger showing a fault light."}' \
     $API/incidents
-{"id":"e1629c64-f721-4d59-b665-a3f35c2bd2de","status":"open",
+{"id":"6193ab9e-96be-4027-89c4-af77a8a1ca78","status":"open",
  "corrective_order_id":null, …}
 ```
 
@@ -570,27 +570,27 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/j
 Required — an incident cannot go straight from `open` to `resolved`:
 
 ```
-$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/incidents/e1629c64-…/start-investigation
-{"status":"investigating"}
+$ curl -X POST -H "Authorization: Bearer $PRIYA" $API/incidents/6193ab9e-…/start-investigation
+{"status":"investigating", …}
 ```
 
 ### Step 3 — Raise the corrective order — before resolving
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
-    -d '{"due_date":"2026-08-27",
+    -d '{"due_date":"2027-01-08",
          "title":"Replace generator start battery and charger",
          "description":"Renew the start battery, replace the faulty charger module, retest under load."}' \
-    $API/incidents/e1629c64-…/corrective-order
+    $API/incidents/6193ab9e-…/corrective-order
 ```
 
 ```
 {
-  "id": "4f6ea665-63cf-4795-8574-8c34fe0ff5c4",
+  "id": "057c14df-d41a-4f2b-834b-d736a3757b4a",
   "order_type": "corrective", "status": "draft",
-  "asset_id": "6ccedcd6-fa37-4273-b511-b903ebfee630",
+  "asset_id": "fb2ba400-8754-48f8-9f87-84eaa3cf9c3c",
   "title": "Replace generator start battery and charger",
-  "due_date": "2026-08-27", …
+  "due_date": "2027-01-08", …
 }
 ```
 
@@ -616,9 +616,9 @@ Workflow 1. Check the generator's constraints first, exactly as in step 2.
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/json" \
     -d '{"resolution_notes":"Charger module replaced under the corrective order; generator started on retest."}' \
-    $API/incidents/e1629c64-…/resolve
+    $API/incidents/6193ab9e-…/resolve
 resolved | Charger module replaced under the corrective order; generator started on retest.
-         | corrective: 4f6ea665-63cf-4795-8574-8c34fe0ff5c4
+         | corrective: 057c14df-d41a-4f2b-834b-d736a3757b4a
 ```
 
 Nothing checks that the corrective order was actually completed. The resolution
@@ -627,10 +627,10 @@ notes are your statement; name the order in them, as above.
 ### What the record shows
 
 ```
-#104  priya-eng  incident  status_changed            {"status": "resolved", "resolution_notes": …}
-#103  priya-eng  incident  corrective_order_created  {"corrective_order_id": "4f6ea665-…"}
-#100  priya-eng  incident  status_changed            {"status": "investigating"}
-#99   priya-eng  incident  created                   {"id": "e1629c64-…", "asset_id": …}
+#99   priya-eng  incident  status_changed            {"status": "resolved", "resolution_notes": …}
+#98   priya-eng  incident  corrective_order_created  {"corrective_order_id": "057c14df-…"}
+#95   priya-eng  incident  status_changed            {"status": "investigating"}
+#94   priya-eng  incident  created                   {"id": "6193ab9e-…", "asset_id": …}
 ```
 
 with the matching `created_from_incident` entry on the order, so the link reads

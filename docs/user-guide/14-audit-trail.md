@@ -11,14 +11,14 @@ anyone, through any route.
 
 ```
 {
-  "id": 75,
-  "occurred_at": "2026-12-26T14:40:24.827682Z",
+  "id": 157,
+  "occurred_at": "2026-12-26T19:30:06.840149Z",
   "actor": "priya-eng",
   "entity_type": "maintenance_order",
-  "entity_id": "67f76acd-f266-4554-b88d-7faa41a6f0b7",
+  "entity_id": "b1fd7bdd-099b-49b9-b8dd-bcf28bffb0f0",
   "action": "status_changed",
   "scope": "installation",
-  "resource_scope": "site:20789a4e-8bc8-4e8a-98aa-8d05d92a6376",
+  "resource_scope": "site:e731cffc-3a64-4a06-a4dd-97cde966051f",
   "before": {
     "status": "in_progress",
     "completion_notes": null
@@ -81,26 +81,26 @@ has the whole asset as it was on the site it left:
 
 ```
 {
-  "id": 80,
-  "occurred_at": "2026-12-26T14:40:25.840905Z",
+  "id": 158,
+  "occurred_at": "2026-12-26T19:30:06.901439Z",
   "actor": "priya-eng",
   "entity_type": "asset",
-  "entity_id": "47a11f60-9af8-4d5b-a387-a6b4d57edf88",
+  "entity_id": "04dfb1ff-9f56-40f0-a2a7-978930031432",
   "action": "transferred_out",
   "scope": "installation",
-  "resource_scope": "site:20789a4e-8bc8-4e8a-98aa-8d05d92a6376",
+  "resource_scope": "site:e731cffc-3a64-4a06-a4dd-97cde966051f",
   "before": {
-    "id": "47a11f60-9af8-4d5b-a387-a6b4d57edf88",
+    "id": "04dfb1ff-9f56-40f0-a2a7-978930031432",
     "tag": "GEN-T-01",
     "name": "Mobile generator",
     "asset_type": "generator",
     "criticality": "high",
     "status": "planned",
-    "location_id": "20789a4e-8bc8-4e8a-98aa-8d05d92a6376",
-    "site_id": "20789a4e-8bc8-4e8a-98aa-8d05d92a6376"
+    "location_id": "e731cffc-3a64-4a06-a4dd-97cde966051f",
+    "site_id": "e731cffc-3a64-4a06-a4dd-97cde966051f"
   },
   "after": {
-    "transfer_id": "d561624d-b70f-4575-b7df-d0774058fec2"
+    "transfer_id": "f7bf5460-83c9-45a8-b33d-092548c905ae"
   },
   "withheld": []
 }
@@ -121,7 +121,7 @@ site about its own assets. They carry the constraint's id, kind and name.
 `scope` records the authority the write went through:
 
 - `installation` — covered by an installation-wide grant.
-- `site:6eddaddd-…` — covered by a grant on that site.
+- `site:e731cffc-…` — covered by a grant on that site.
 - `null` — no site check applied. User management, token management, and
   anything done by the seed or bootstrap scripts.
 
@@ -194,7 +194,7 @@ permits, incidents, tests, punch items, and evidence at all — as audit lines.
 
 Its counter states the position plainly:
 
-> Showing the 50 most recent of 115 entries. The trail is append-only: the API
+> Showing the 50 most recent of 133 entries. The trail is append-only: the API
 > never writes to it from these pages and the database refuses updates and
 > deletes on it outright, so every line above is permanent.
 
@@ -202,7 +202,7 @@ Its counter states the position plainly:
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" \
-    "$API/audit-entries?entity_type=maintenance_order&entity_id=af881c0d-…"
+    "$API/audit-entries?entity_type=maintenance_order&entity_id=1f797ffe-…"
 ```
 
 | Parameter | Effect |
@@ -239,15 +239,15 @@ The complete history of the UPS battery replacement from
 [Workflow 1](16-common-workflows.md#workflow-1-planned-ups-maintenance-end-to-end):
 
 ```
-#86  2026-08-13T18:26:26.025488Z  priya-eng  status_changed     scope=installation
-#84  2026-08-13T18:25:37.652833Z  priya-eng  evidence_attached  scope=installation
-#80  2026-08-13T18:24:26.859354Z  priya-eng  status_changed     scope=installation
-#77  2026-08-13T18:24:13.002323Z  priya-eng  status_changed     scope=installation
-#76  2026-08-13T18:24:04.498213Z  priya-eng  created            scope=installation
+#82  2026-12-26T19:29:56.883461Z  priya-eng  status_changed     scope=installation
+#80  2026-12-26T19:29:56.565871Z  priya-eng  evidence_attached  scope=installation
+#76  2026-12-26T19:29:56.137779Z  priya-eng  status_changed     scope=installation
+#73  2026-12-26T19:29:55.876148Z  priya-eng  status_changed     scope=installation
+#72  2026-12-26T19:29:55.803279Z  priya-eng  created            scope=installation
 ```
 
 Five lines: created as a draft, scheduled, started, evidenced, completed. The
-gaps in the id sequence — 78, 79, 81 to 83, 85 — are other objects' entries
+gaps in the id sequence — 74, 75, 77 to 79, 81 — are other objects' entries
 interleaved in the same trail, including the permit's own creation and issue.
 Query the permit separately to see those; the trail is one sequence for the
 whole installation, not one per record.
@@ -265,23 +265,24 @@ Three independent facts, in increasing order of strength:
    row's place, whatever connects:
 
 ```
-sqlite> update audit_entries set actor='someone-else' where id=86;
-Error: audit_entries is append-only: UPDATE is not allowed
+$ python -m sqlite3 cfm.db
+sqlite> update audit_entries set actor='someone-else' where id=82;
+IntegrityError (SQLITE_CONSTRAINT_TRIGGER): audit_entries is append-only: UPDATE is not allowed
 
-sqlite> delete from audit_entries where id=86;
-Error: audit_entries is append-only: DELETE is not allowed
+sqlite> delete from audit_entries where id=82;
+IntegrityError (SQLITE_CONSTRAINT_TRIGGER): audit_entries is append-only: DELETE is not allowed
 
 sqlite> update evidence_objects set sha256='0000…';
-Error: evidence_objects is append-only: UPDATE is not allowed
+IntegrityError (SQLITE_CONSTRAINT_TRIGGER): evidence_objects is append-only: UPDATE is not allowed
 
 sqlite> delete from evidence_attachments where id=1;
-Error: evidence_attachments is append-only: DELETE is not allowed
+IntegrityError (SQLITE_CONSTRAINT_TRIGGER): evidence_attachments is append-only: DELETE is not allowed
 
 sqlite> update commissioning_evidence set note='x';
-Error: commissioning_evidence is append-only: UPDATE is not allowed
+IntegrityError (SQLITE_CONSTRAINT_TRIGGER): commissioning_evidence is append-only: UPDATE is not allowed
 
-sqlite> insert or replace into audit_entries select * from audit_entries where id=86;
-Error: audit_entries is append-only: an INSERT colliding with an existing row is not allowed
+sqlite> insert or replace into audit_entries select * from audit_entries where id=82;
+IntegrityError (SQLITE_CONSTRAINT_TRIGGER): audit_entries is append-only: an INSERT colliding with an existing row is not allowed
 ```
 
 The third is the one that matters. An application bug, a careless migration, or

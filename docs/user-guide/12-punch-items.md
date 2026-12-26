@@ -92,11 +92,11 @@ that comes back is a new punch item.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"location_id":"4814996c-436a-48a0-a37c-b4c1d5126c8c",
+    -d '{"location_id":"dfa76ca1-598f-4afa-b5d4-392bd2f9a020",
          "category":"documentation","severity":"blocking",
          "title":"As-built cable schedule missing for Data Hall 1",
          "description":"The handover pack lacks the final cable schedule; acceptance is blocked.",
-         "due_date":"2026-08-08"}' \
+         "due_date":"2026-12-21"}' \
     $API/punch-items
 ```
 

@@ -56,24 +56,24 @@ result is permanent and must be explained by the retest that follows it.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"asset_id":"dd7b486d-c66b-471a-9f6e-07bc7145a485",
+    -d '{"asset_id":"9b891e29-4f6b-4604-a7cd-d1b288c03343",
          "title":"CRAC unit 2 condensate alarm retest",
-         "planned_date":"2026-08-20"}' \
+         "planned_date":"2027-01-04"}' \
     $API/commissioning-tests
 {
-  "id": "b329dbe6-b99f-4d29-b21e-ece7001ce25e",
-  "asset_id": "dd7b486d-c66b-471a-9f6e-07bc7145a485",
-  "site_id": "6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf",
+  "id": "1464f1fd-6111-44f5-81f8-4b1a9a16bc62",
+  "asset_id": "9b891e29-4f6b-4604-a7cd-d1b288c03343",
+  "site_id": "e731cffc-3a64-4a06-a4dd-97cde966051f",
   "procedure_id": null,
   "title": "CRAC unit 2 condensate alarm retest",
-  "planned_date": "2026-08-20",
+  "planned_date": "2027-01-04",
   "status": "pending",
   "executed_by": null,
   "witnessed_by": null,
   "punch_item_id": null,
   "evidence": [],
-  "created_at": "2026-08-13T18:27:18.481755Z",
-  "updated_at": "2026-08-13T18:27:18.481759Z"
+  "created_at": "2026-12-26T19:29:57.191655Z",
+  "updated_at": "2026-12-26T19:29:57.191660Z"
 }
 ```
 
@@ -112,7 +112,7 @@ The response is the whole test, with the note appended to its `evidence` list:
     {"id": 5,
      "note": "Float switch continuity confirmed at the unit; wiring re-terminated.",
      "actor": "priya-eng",
-     "recorded_at": "2026-08-13T18:27:19.135868Z"}
+     "recorded_at": "2026-12-26T19:29:57.257265Z"}
   ] ... }
 ```
 
@@ -222,13 +222,13 @@ A failed test may open **one** punch item, on the same asset:
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
     -d '{"category":"defect","severity":"major",
          "description":"Alarm still does not reach monitoring after re-termination; suspect the head-end point mapping.",
-         "due_date":"2026-09-05"}' \
+         "due_date":"2027-01-18"}' \
     $API/commissioning-tests/{id}/punch-item
 {
-  "id": "4bd91116-003f-4d45-9172-e6585d19b5a3",
-  "asset_id": "dd7b486d-c66b-471a-9f6e-07bc7145a485",
+  "id": "354ccf54-63b1-4231-bc78-602f3c030b4a",
+  "asset_id": "9b891e29-4f6b-4604-a7cd-d1b288c03343",
   "location_id": null,
-  "site_id": "6eddaddd-e6cf-4ca8-bdf3-c9f1921587cf",
+  "site_id": "e731cffc-3a64-4a06-a4dd-97cde966051f",
   "category": "defect",
   "severity": "major",
   "status": "open",
@@ -257,10 +257,10 @@ The refusals:
  "detail":"A punch item can only be opened from a failed commissioning test; this one is 'passed'."}
 
 {"status":409,"error_code":"commissioning_test.punch_item_exists",
- "detail":"Commissioning test 15a32633-… is already linked to punch item 664c7788-…."}
+ "detail":"Commissioning test 48a86305-… is already linked to punch item 419fb8e2-…."}
 
 {"status":409,"error_code":"commissioning_test.asset_moved",
- "detail":"Commissioning test 89d64d46-… belongs to a site its asset has since left; open the punch item on the asset where it is now."}
+ "detail":"Commissioning test dedeca4d-… belongs to a site its asset has since left; open the punch item on the asset where it is now."}
 ```
 
 A test that failed for several distinct reasons gets one linked punch item; any
@@ -273,7 +273,7 @@ somebody else. See [Punch items](12-punch-items.md).
 ## Finding tests
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" "$API/commissioning-tests?asset_id=dd7b486d-…&status=pending"
+$ curl -H "Authorization: Bearer $TOKEN" "$API/commissioning-tests?asset_id=9b891e29-…&status=pending"
 ```
 
 | Parameter | Effect |
