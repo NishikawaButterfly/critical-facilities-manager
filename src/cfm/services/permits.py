@@ -44,13 +44,6 @@ def _not_found(permit_id: str) -> NotFoundError:
     )
 
 
-def get_permit(session: Session, permit_id: str) -> WorkPermit:
-    permit = session.get(WorkPermit, permit_id)
-    if permit is None:
-        raise _not_found(permit_id)
-    return permit
-
-
 def read_permit(session: Session, permit_id: str, readable: ColumnElement[bool]) -> WorkPermit:
     """The permit addressed by ``permit_id``, if this request may read it.
 
@@ -67,20 +60,14 @@ def create_permit(
     session: Session,
     actor: str,
     *,
-    order_id: str,
+    order: MaintenanceOrder,
     procedure_id: str | None,
     scope: str,
 ) -> WorkPermit:
-    order = session.get(MaintenanceOrder, order_id)
-    if order is None:
-        raise RuleViolationError(
-            f"Maintenance order {order_id} was not found.",
-            error_code="work_permit.order_not_found",
-        )
     if MaintenanceOrderStatus(order.status) not in PERMITTABLE_ORDER_STATUSES:
         raise RuleViolationError(
             f"A work permit requires a scheduled or in_progress maintenance order; "
-            f"order {order_id} is {order.status!r}.",
+            f"order {order.id} is {order.status!r}.",
             error_code="work_permit.order_not_active",
         )
     if procedure_id is not None:
@@ -97,7 +84,7 @@ def create_permit(
                 error_code="work_permit.procedure_not_approved",
             )
     permit = WorkPermit(
-        order_id=order_id,
+        order_id=order.id,
         procedure_id=procedure_id,
         scope=scope,
         status=WorkPermitStatus.REQUESTED.value,

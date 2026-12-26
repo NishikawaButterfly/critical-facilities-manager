@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from ..authz import site_of_asset_id
 from ..domain import CommissioningTestStatus
-from ..models import CommissioningTest
+from ..models import Asset, CommissioningTest
 from ..schemas import (
     CommissioningEvidenceCreate,
     CommissioningTestCreate,
@@ -23,10 +23,10 @@ from ..services.commissioning import (
     add_evidence,
     create_punch_item_from_test,
     create_test,
-    get_test,
     read_test,
     record_result,
 )
+from ..services.references import referenced
 from .deps import ActorDep, PageDep, SessionDep, SiteAccessDep
 from .serializers import commissioning_test_response, punch_item_response
 
@@ -40,11 +40,19 @@ def create_test_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> CommissioningTestResponse:
-    access.require_site(site_of_asset_id(session, payload.asset_id))
+    asset = referenced(
+        session,
+        Asset,
+        payload.asset_id,
+        access.readable(Asset),
+        name="Asset",
+        error_code="commissioning_test.asset_not_found",
+    )
+    access.require_site(asset.site_id)
     test = create_test(
         session,
         actor,
-        asset_id=payload.asset_id,
+        asset=asset,
         procedure_id=payload.procedure_id,
         title=payload.title,
         planned_date=payload.planned_date,
@@ -100,7 +108,7 @@ def add_evidence_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> CommissioningTestResponse:
-    test = get_test(session, test_id)
+    test = read_test(session, test_id, access.readable(CommissioningTest))
     access.require_site(site_of_asset_id(session, test.asset_id))
     return commissioning_test_response(add_evidence(session, actor, test, payload.note))
 
@@ -113,7 +121,7 @@ def record_pass(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> CommissioningTestResponse:
-    test = get_test(session, test_id)
+    test = read_test(session, test_id, access.readable(CommissioningTest))
     access.require_site(site_of_asset_id(session, test.asset_id))
     return commissioning_test_response(
         record_result(
@@ -135,7 +143,7 @@ def record_fail(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> CommissioningTestResponse:
-    test = get_test(session, test_id)
+    test = read_test(session, test_id, access.readable(CommissioningTest))
     access.require_site(site_of_asset_id(session, test.asset_id))
     return commissioning_test_response(
         record_result(
@@ -157,7 +165,7 @@ def create_punch_item_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> PunchItemResponse:
-    test = get_test(session, test_id)
+    test = read_test(session, test_id, access.readable(CommissioningTest))
     access.require_site(site_of_asset_id(session, test.asset_id))
     item = create_punch_item_from_test(
         session,

@@ -6,10 +6,10 @@ object resolves to the site it belongs to: assets carry a derived
 ``site_id``, locations walk up the tree, orders, permits, incidents, tests,
 and punch items follow their asset or location, evidence follows whatever
 it is attached to, and an audit entry carries the scope recorded when the
-write happened. A write requires a grant covering that site; a read only
-sees rows a grant covers, and an object outside the grants answers the same
-404 a missing one does, so an id that exists out of scope cannot be told
-apart from an id that never existed.
+write happened. A read only sees rows a grant covers, and a write looks up
+its target, and whatever its body names, with the same filter. An object
+outside the grants answers what a missing one does, so an id that exists out
+of scope cannot be told apart from an id that never existed.
 
 Accounts are not site-scoped. The audit entries about users, tokens and
 grants follow the admin role, as ``/users`` does, and no grant opens them.
@@ -21,7 +21,7 @@ whoever can read one of the assets it binds, so the one that blocks an
 order is readable to the engineer it stops.
 
 Write checks run inside the endpoint functions, after the role gate
-admitted the write and the target objects were loaded. They must stay in
+admitted the write and the filter admitted the target. They must stay in
 that call frame: an admitted check records the scope it used in
 :data:`cfm.audit.current_scope`, which the service's audit write reads from
 the same request context. Read filters run inside the query instead —
@@ -202,23 +202,25 @@ class SiteAccess:
         asset between sites), the scope recorded in the audit trail is the
         one covering the last check — the site the object ends up under.
 
-        ``None`` means the target does not resolve to a site because a
-        client-supplied reference does not exist. The check is then skipped:
-        the domain layer validates the same reference and rejects the
-        request before anything is written.
+        ``None`` is the site of a record that no longer has one: a punch item
+        whose location SQLite once let go. Only a grant on every site covers
+        it.
+
+        A write reads its target through :meth:`readable` first, and that
+        filter follows the same grants, so nothing should be refused here.
+        If something is, the message names no site, because the caller may
+        not be able to read it.
         """
-        if site_id is None:
-            return
         grants = self._grants()
-        if site_id in grants:
+        if site_id is not None and site_id in grants:
             current_scope.set(site_scope(site_id))
             return
         if None in grants:
             current_scope.set(INSTALLATION_SCOPE)
             return
         raise PermissionDeniedError(
-            f"User {self._user.username!r} holds no site grant covering site {site_id}; "
-            "this write requires a grant on that site or an installation-wide grant.",
+            f"User {self._user.username!r} holds no grant covering the site of this record; "
+            "this write requires one, or an installation-wide grant.",
             error_code="auth.scope_forbidden",
         )
 
@@ -271,27 +273,22 @@ def site_of_location(session: Session, location: Location) -> str:
     return resolve_site_id(session, location)
 
 
-def site_of_location_id(session: Session, location_id: str) -> str | None:
-    location = session.get(Location, location_id)
-    if location is None:
-        return None
-    return resolve_site_id(session, location)
+def site_of_asset_id(session: Session, asset_id: str) -> str:
+    """The site of the asset that a stored record names."""
+    return session.get_one(Asset, asset_id).site_id
 
 
-def site_of_asset_id(session: Session, asset_id: str) -> str | None:
-    asset = session.get(Asset, asset_id)
-    return None if asset is None else asset.site_id
-
-
-def site_of_order_id(session: Session, order_id: str) -> str | None:
-    order = session.get(MaintenanceOrder, order_id)
-    return None if order is None else site_of_asset_id(session, order.asset_id)
+def site_of_order_id(session: Session, order_id: str) -> str:
+    """The site of the order that a stored record names."""
+    return site_of_asset_id(session, session.get_one(MaintenanceOrder, order_id).asset_id)
 
 
 def site_of_punch_item(session: Session, item: PunchItem) -> str | None:
-    """A punch item follows its asset or its location, whichever is set."""
+    """A punch item follows its asset or its location, whichever is set.
+
+    ``None`` if its location is gone, as :meth:`SiteAccess.require_site` says.
+    """
     if item.asset_id is not None:
         return site_of_asset_id(session, item.asset_id)
-    if item.location_id is not None:
-        return site_of_location_id(session, item.location_id)
-    return None  # pragma: no cover - the service enforces exactly one scope
+    location = session.get(Location, item.location_id)
+    return None if location is None else resolve_site_id(session, location)

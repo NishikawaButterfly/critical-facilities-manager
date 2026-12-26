@@ -12,10 +12,10 @@ dependency that either admits any authenticated reader and restricts writes
 to engineers and admins (domain routes) or requires the admin role outright
 (user and token management). Site authorization happens inside the
 endpoints, through one :class:`cfm.authz.SiteAccess` object per request on
-both halves: a write requires a grant covering its target's site once the
-target is loaded, and a read carries the grants into the query, so a listing
-counts and returns only covered rows and an uncovered object answers the 404
-a missing one answers (see :mod:`cfm.authz`).
+both halves: the grants go into every query that looks a record up, to read
+it or to write on it, so a listing counts and returns only covered rows and an
+uncovered object answers what a missing one answers. A write then records
+the grant that covered it (see :mod:`cfm.authz`).
 """
 
 from __future__ import annotations

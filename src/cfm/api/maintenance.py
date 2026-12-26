@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from ..authz import site_of_asset_id
 from ..domain import MaintenanceOrderStatus, MaintenanceOrderType
-from ..models import MaintenanceOrder
+from ..models import Asset, MaintenanceOrder
 from ..schemas import (
     MaintenanceOrderCancel,
     MaintenanceOrderComplete,
@@ -20,11 +20,11 @@ from ..schemas import (
 )
 from ..services.maintenance import (
     create_order,
-    get_order,
     read_order,
     transition_order,
     update_order,
 )
+from ..services.references import referenced
 from .deps import ActorDep, PageDep, SessionDep, SiteAccessDep
 from .serializers import order_response
 
@@ -38,12 +38,20 @@ def create_order_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
-    access.require_site(site_of_asset_id(session, payload.asset_id))
+    asset = referenced(
+        session,
+        Asset,
+        payload.asset_id,
+        access.readable(Asset),
+        name="Asset",
+        error_code="maintenance_order.asset_not_found",
+    )
+    access.require_site(asset.site_id)
     order = create_order(
         session,
         actor,
         order_type=payload.order_type,
-        asset_id=payload.asset_id,
+        asset=asset,
         title=payload.title,
         description=payload.description,
         due_date=payload.due_date,
@@ -102,7 +110,7 @@ def update_order_endpoint(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
-    order = get_order(session, order_id)
+    order = read_order(session, order_id, access.readable(MaintenanceOrder))
     access.require_site(site_of_asset_id(session, order.asset_id))
     updates = payload.model_dump(exclude_unset=True, exclude_none=True)
     return order_response(update_order(session, actor, order, updates))
@@ -115,7 +123,7 @@ def schedule_order(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
-    order = get_order(session, order_id)
+    order = read_order(session, order_id, access.readable(MaintenanceOrder))
     access.require_site(site_of_asset_id(session, order.asset_id))
     return order_response(
         transition_order(
@@ -135,7 +143,7 @@ def start_order(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
-    order = get_order(session, order_id)
+    order = read_order(session, order_id, access.readable(MaintenanceOrder))
     access.require_site(site_of_asset_id(session, order.asset_id))
     return order_response(
         transition_order(
@@ -159,7 +167,7 @@ def complete_order(
     actor: ActorDep,
     access: SiteAccessDep,
 ) -> MaintenanceOrderResponse:
-    order = get_order(session, order_id)
+    order = read_order(session, order_id, access.readable(MaintenanceOrder))
     access.require_site(site_of_asset_id(session, order.asset_id))
     return order_response(
         transition_order(
@@ -181,7 +189,7 @@ def cancel_order(
     access: SiteAccessDep,
     payload: MaintenanceOrderCancel | None = None,
 ) -> MaintenanceOrderResponse:
-    order = get_order(session, order_id)
+    order = read_order(session, order_id, access.readable(MaintenanceOrder))
     access.require_site(site_of_asset_id(session, order.asset_id))
     reason = payload.reason if payload is not None else None
     return order_response(

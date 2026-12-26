@@ -205,10 +205,10 @@ export function describeError(error) {
     return {
       ...base,
       heading: scoped
-        ? "Refused (403): no site grant covers this record"
+        ? "Refused (403): this takes an installation-wide grant"
         : "Refused (403): this token's role may not do that",
       hint: scoped
-        ? "The token authenticated fine, but its write authority does not reach this record's site. Site grants are only readable with an admin token, so this page cannot know in advance which sites a token covers - it finds out by asking."
+        ? "The token authenticated fine. Procedures, constraints and sites belong to no single site, so a grant on one site does not reach them."
         : "The token authenticated fine. Writing needs the engineer or admin role; a viewer token reads what its site grants cover and changes nothing.",
     };
   }
@@ -235,7 +235,11 @@ export function describeError(error) {
     };
   }
   if (error.status === 404) {
-    return { ...base, heading: "Not found (404)" };
+    return {
+      ...base,
+      heading: "Not found (404)",
+      hint: "It does not exist, or this token's site grants do not cover it. If it was on this page, the grants may have changed since: reload.",
+    };
   }
   return { ...base, heading: `The API answered ${error.status}` };
 }

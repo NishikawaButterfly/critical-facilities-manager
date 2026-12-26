@@ -59,13 +59,6 @@ def _not_found(test_id: str) -> NotFoundError:
     )
 
 
-def get_test(session: Session, test_id: str) -> CommissioningTest:
-    test = session.get(CommissioningTest, test_id)
-    if test is None:
-        raise _not_found(test_id)
-    return test
-
-
 def read_test(session: Session, test_id: str, readable: ColumnElement[bool]) -> CommissioningTest:
     """The test addressed by ``test_id``, if this request may read it.
 
@@ -84,16 +77,11 @@ def create_test(
     session: Session,
     actor: str,
     *,
-    asset_id: str,
+    asset: Asset,
     procedure_id: str | None,
     title: str,
     planned_date: date,
 ) -> CommissioningTest:
-    if session.get(Asset, asset_id) is None:
-        raise RuleViolationError(
-            f"Asset {asset_id} was not found.",
-            error_code="commissioning_test.asset_not_found",
-        )
     if procedure_id is not None:
         procedure = session.get(Procedure, procedure_id)
         if procedure is None:
@@ -108,7 +96,7 @@ def create_test(
                 error_code="commissioning_test.procedure_not_approved",
             )
     test = CommissioningTest(
-        asset_id=asset_id,
+        asset_id=asset.id,
         procedure_id=procedure_id,
         title=title,
         planned_date=planned_date,
