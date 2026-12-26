@@ -185,7 +185,7 @@ was over were executed on SQLite.
 `BEGIN IMMEDIATE` takes the database's write lock before the run reads
 anything, and the run holds it until it commits. Two upgrades of one file
 started at the same moment therefore run one after the other. Executed three
-times: each time the first applied all six revisions and the second found
+times: each time the first applied all eight revisions and the second found
 nothing left to do. Up to 0.3.0, the second failed with
 `table audit_entries already exists` all three times.
 
@@ -359,7 +359,7 @@ rows a schema it does not know about.
 
 `CFM_DB_AUTO_UPGRADE=true` makes the application run `upgrade head` itself
 during startup. Verified: pointed at a database stamped `0003`, the process
-started and answered `{"status":"ok","version":"0.3.0","database":"ok"}`, with
+started and answered `{"status":"ok","version":"0.3.1","database":"ok"}`, with
 the database at `0008` afterwards.
 
 Safe when **all** of these hold:
@@ -476,11 +476,11 @@ FAILED: Refusing to downgrade 0007: the site that audit entries concern would be
 
 `0008` refuses in the same way if there is one evidence attachment, because what
 was declared with it would be lost, and `0006` if there is one record of work.
-Each time the database stays as it was. Executed on a database at `0006` with 16 of them:
+Each time the database stays as it was. Executed on a database at `0006` with 14 of them:
 
 ```
 $ alembic downgrade 0005
-FAILED: Refusing to downgrade 0006: the site of every record (16) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+FAILED: Refusing to downgrade 0006: the site of every record (14) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```
 
 The revisions below `0006` do not ask. On a database that is at `0005` or earlier,

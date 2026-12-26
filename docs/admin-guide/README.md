@@ -1,9 +1,8 @@
 # Critical Facilities Manager — Administrator and Deployment Guide
 
-**Documents version 0.3.0.** Most example output was captured between
-2026-08-13 and 2026-08-15, before the release was cut, and has not been
-re-captured, so version strings in it read 0.2.0. The chapters were revised
-for 0.3.0's read scoping, constraint refusals and forwarded-address counting.
+**Documents version 0.3.1.** The example output was captured on 2026-12-26
+against the 0.3.1 build, most of it on a fresh demo dataset. [About the
+examples](#about-the-examples) names what could not be run.
 
 This guide is for whoever installs the software, configures it, holds the
 database credentials, and gets called when it will not start. It covers
@@ -55,18 +54,24 @@ Chapters 1 to 5 are the installation path, in order. The rest are reference.
 
 ## About the examples
 
-Every command, message, and configuration value in this guide was executed
-against version 0.2.0 and copied from the output. Two caveats:
+The examples were executed by a script against version 0.3.1 and copied from the
+output. An ellipsis marks what was left out. A refusal can also be shown without
+its `type`, `title` and `instance`, a Python traceback by the line that names the
+error, and a command of Alembic without the lines that the text does not need.
+Three caveats:
 
-- **Platform.** The runs were done on Windows with CPython 3.13.3 and SQLite
-  3.49.1. Paths in captured output therefore look like Windows paths; the
-  behaviour they demonstrate is not platform-specific unless a chapter says so.
+- **Platform.** The runs were done on Windows with CPython 3.13.3, SQLite
+  3.49.1 and uvicorn 0.58.0. Paths in captured output therefore look like Windows
+  paths; the behaviour they demonstrate is not platform-specific unless a chapter
+  says so.
 - **PostgreSQL.** No PostgreSQL server was available on the machine used to
   write this guide, so the PostgreSQL procedures in
   [Database setup](03-database-setup.md) and [Migrations](04-migrations.md) are
   derived from the migration scripts and from what the project's CI proves on a
-  real PostgreSQL 16 server — they are marked where they appear. Everything
-  else was run.
+  real PostgreSQL 16 server — they are marked where they appear.
+- **Other programs.** The commands of `systemctl`, `git`, `pip` and the `sqlite3`
+  shell were not run as shown; the SQL given to that shell was, through Python.
+  The refusal of `0007` on an SQLite older than 3.35 is copied from the code.
 
 Identifiers (UUIDs, hashes) come from a synthetic demo dataset and will differ
 on your system. Token secrets are shown as placeholders; the real ones are

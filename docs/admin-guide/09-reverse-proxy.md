@@ -70,7 +70,7 @@ any application code runs. It takes the rightmost entry that is not itself a
 trusted address or, when every one of them is, the leftmost. Under
 `--forwarded-allow-ips "*"` every address is trusted, so it is always the
 leftmost, and behind a proxy that appends to what it receives that is the
-client's own entry, if the client sent one. Verified against uvicorn 0.54.0,
+client's own entry, if the client sent one. Verified against uvicorn 0.58.0,
 with the limit at 3 failures: three failures from the loopback carrying
 `203.0.113.77, 127.0.0.1` locked `203.0.113.77`, the trusted rightmost entry
 being skipped, and `untrusted-forwarded` with it.
@@ -257,7 +257,7 @@ proxies was run for this guide. With `--http h11` it makes no difference what
 the proxy does.
 
 h11 is written in Python and httptools in C. Measured with one client, the median
-health check took 3.3 ms instead of 2.9, and a listing of the demo's assets took
+health check took 3.0 ms instead of 2.9, and a listing of the demo's assets took
 about 9 ms with either.
 
 h11 also refuses two requests that httptools accepts, with a `400`: one over

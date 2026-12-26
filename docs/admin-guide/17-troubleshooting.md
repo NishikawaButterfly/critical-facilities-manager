@@ -194,8 +194,8 @@ problem-details handling, so the response has no `error_code` — the diagnosis 
 in the service log. Both of these were produced deliberately:
 
 ```
-PermissionError: [WinError 5] Access is denied: '…\readonly-evidence\incoming'
-FileNotFoundError: [WinError 3] The system cannot find the path specified: '…\evidence-is-a-file.txt\incoming'
+PermissionError: [WinError 5] Access is denied: '…\\readonly-evidence\\incoming'
+FileExistsError: [WinError 183] Cannot create a file when that file already exists: '…\\evidence-is-a-file.txt'
 ```
 
 **Fix.** Check that the path is a directory, exists or can be created, and is
@@ -206,14 +206,14 @@ writable by the service account. Nothing validates it at startup, and
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object 826d748a-… cannot be served: Evidence object da27eacd… failed
- verification: its content hashes to 92e78d0b…. The object is corrupted and will not be served."}
+ "detail":"Evidence object e0c3ddc6-… cannot be served: Evidence object 866ebd9a… failed
+ verification: its content hashes to f41f3fa6…. The object is corrupted and will not be served."}
 ```
 
 or
 
 ```
-"detail":"Evidence object 131254a0-… cannot be served: Evidence object dd210c25… is missing from the store."
+"detail":"Evidence object cca73ce1-… cannot be served: Evidence object 6a8235ea… is missing from the store."
 ```
 
 **Cause,** in the order worth checking: `CFM_EVIDENCE_DIR` points somewhere
@@ -248,20 +248,22 @@ least `CFM_EVIDENCE_MAX_MB` plus framing
 
 ## Database problems
 
-### Everything answers 500, including health
+### Everything answers 500, sometimes including health
 
 ```
 $ curl -s -w "\nHTTP %{http_code} in %{time_total}s\n" http://localhost:8000/api/v1/health
 Internal Server Error
-HTTP 500 in 7.532835s
+HTTP 500 in 7.605174s
 ```
 
 ```
 sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) database is locked
 ```
 
-**Cause.** Another process holds the SQLite write lock: a `sqlite3` session left
-open in a transaction, a maintenance script, a backup tool that locks.
+**Cause.** Another process holds an SQLite lock: a `sqlite3` session left
+open in a transaction, a maintenance script, a backup tool that locks. Health
+[can stay green](14-monitoring-and-health.md#when-the-database-is-not-reachable)
+meanwhile, if the process already had a connection open.
 
 **Fix.** Find and close it. Then keep it from happening: copy the database file
 with the service stopped ([Backups](11-backups.md)), and do not run a second
@@ -323,7 +325,7 @@ refuses before comparing.
 ```
 FAILED: Refusing to upgrade to 0006: the data names no site for some records (3), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
 FAILED: Refusing to upgrade to 0008: the audit trail contradicts some evidence attachments (1), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
-FAILED: Refusing to downgrade 0006: the site of every record (16) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+FAILED: Refusing to downgrade 0006: the site of every record (14) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 FAILED: Refusing to downgrade 0007: dropping a column needs SQLite 3.35 or later, and this is 3.34.1. Rebuilding the table instead would lose its append-only triggers.
 FAILED: Refusing to downgrade 0008: what was declared with each evidence attachment would be lost (2). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).

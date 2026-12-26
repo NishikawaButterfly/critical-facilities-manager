@@ -20,7 +20,7 @@ The PostgreSQL equivalent differs only in how the database half is moved.
 
 ## What a verified restore looks like
 
-The source installation held 69 audit entries and 3 evidence objects, one of
+The source installation held 72 audit entries and 3 evidence objects, one of
 them attached moments before the backup. Database and evidence directory were
 copied with the service stopped, and the application was started against the
 copies.
@@ -29,11 +29,11 @@ copies.
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.2.0","database":"ok"}
+{"status":"ok","version":"0.3.1","database":"ok"}
 ```
 
-**The record is complete.** `GET /audit-entries` reported `69` on the restored
-database, against `69` on the source. The audit trail is the right thing to
+**The record is complete.** `GET /audit-entries` reported `72` on the restored
+database, against `72` on the source. The audit trail is the right thing to
 count: it grows with every write and never shrinks, so a matching total means
 nothing was lost between the last write and the copy. Ask as an administrator
 with an installation-wide grant: any other token is told a total that
@@ -47,8 +47,7 @@ one, which reports healthy and fails only on download
 
 **The append-only triggers came back with the schema.** They are part of the
 schema, created by migrations `0004` to `0008`, so a restore of the database
-restores them. On another restored database, at `0008` and with 69 audit
-entries:
+restores them. On the restored database, at `0008`:
 
 ```
 $ sqlite3 cfm.db "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"
