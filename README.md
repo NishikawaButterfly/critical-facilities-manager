@@ -350,7 +350,7 @@ parameters; `total` counts the rows the caller may read.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/health` | Liveness and database check (no auth) |
+| GET | `/health` | Whether the database answers and the evidence directory can be used (no auth) |
 | GET | `/me` | The authenticated caller's own user |
 | POST | `/users` | Create a user, optionally scoped to sites via `site_ids` (admin) |
 | GET | `/users` | List users (`role`, `is_active` filters; admin) |

@@ -14,7 +14,7 @@ system's:
 
 ```
 $ curl http://localhost:8000/api/v1/health
-{"status":"ok","version":"0.3.2","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
 
 $ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/me
 {"username":"priya-eng","role":"engineer","is_active":true, …}
@@ -22,6 +22,9 @@ $ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/me
 
 - `/health` fails or does not answer → the service is down or you have the
   wrong address. Talk to whoever runs it.
+- `/health` gives 503 → the service works, but it cannot store evidence
+  ([503](17-error-messages.md#503-the-evidence-store-is-unavailable)). Tell whoever
+  runs it.
 - `/health` is fine, `/me` gives 401 → the problem is your token
   ([401](17-error-messages.md#401-not-authenticated)).
 - Both fine → the service and your token are both good; the problem is with the

@@ -17,7 +17,7 @@ database.
 
 ```
 $ curl http://localhost:8000/api/v1/health
-{"status":"ok","version":"0.3.2","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
 ```
 
 The `version` field is the version this manual documents. If it reads something

@@ -182,25 +182,32 @@ confirm the service itself is fine.
 
 ## Evidence problems
 
-### Uploads answer 500 with no error code
+### The application does not start: the evidence directory cannot be used
 
 ```
-HTTP 500
-Internal Server Error
+cfm.evidence.EvidenceStoreError: The evidence directory …/evidence (CFM_EVIDENCE_DIR) cannot be used: it holds no files, and the database records stored files. Look for a wrong path, a volume that is not mounted, or a restore without the evidence. If the files are lost, create …/evidence/objects to start without them.
 ```
 
-**Cause.** `CFM_EVIDENCE_DIR` is wrong or unusable. Storage failures escape the
-problem-details handling, so the response has no `error_code` — the diagnosis is
-in the service log. Both of these were produced deliberately:
+**Cause.** `CFM_EVIDENCE_DIR` is wrong or unusable. The end of the line says how: no
+permission, a file in place of a directory, or, as here, a directory without the files
+that the database records.
+
+**Fix.** Check the path, that the volume is mounted, and that the service account can
+write to it. After a restore, put the evidence back as well
+([Restore](12-restore-and-disaster-recovery.md)).
+
+### Uploads and /health answer 503 evidence.store_unavailable
 
 ```
-PermissionError: [WinError 5] Access is denied: '…\\readonly-evidence\\incoming'
-FileExistsError: [WinError 183] Cannot create a file when that file already exists: '…\\evidence-is-a-file.txt'
+{"status":503,"error_code":"evidence.store_unavailable",
+ "detail":"The evidence directory cannot take a file and give it back. The log of the service says why."}
 ```
 
-**Fix.** Check that the path is a directory, exists or can be created, and is
-writable by the service account. Nothing validates it at startup, and
-`/health` stays green throughout — verified. A full disk fails on the same path.
+**Cause.** The directory stopped working while the application was running: the volume
+went away, it is full, or its permissions changed. The log of the service has the
+reason in a line that starts with `The evidence directory`.
+
+**Fix.** Repair what the line names. No restart is needed.
 
 ### A download answers 500 evidence.corrupted
 
