@@ -2,8 +2,8 @@
 
 [← Upgrades](13-upgrades.md) · [Guide index](README.md) · [Next: Security hardening →](15-security-hardening.md)
 
-There is one endpoint and one log line. This chapter says exactly what each of
-them means, because the gap between "health is green" and "the system works" is
+There is one endpoint and there are two log lines. This chapter says exactly what
+each of them means, because the gap between "health is green" and "the system works" is
 wide enough to matter.
 
 ## The health endpoint
@@ -48,7 +48,6 @@ Each of these was verified against a running instance that reported
 | **Evidence uploads fail** | With `CFM_EVIDENCE_DIR` pointing at an unwritable directory, health answered `ok` and an upload answered `500` with `PermissionError` in the log |
 | **Evidence directory does not exist** | The store is created at first write, not at startup; health was `ok` with no directory on disk |
 | **Stored evidence is corrupt** | Health knows nothing about object integrity; corruption surfaces only on download, as `500 evidence.corrupted` |
-| **The version is a fiction** | `CFM_APP_VERSION` overrides the string with no cross-check ([Configuration](02-configuration.md#settings-that-can-lie-to-you)) |
 | **The disk is nearly full** | Nothing measures it |
 | **The frontend is broken** | `/ui` is not touched by this check |
 | **A source is locked out** | The limiter is invisible here |
@@ -115,8 +114,10 @@ thing to a real readiness probe this release has.
 
 ## Logs
 
-The application configures no logging of its own beyond one named logger.
+The application configures no logging of its own beyond two named loggers.
 
+- **`cfm.config`** emits a `WARNING` at start for each `CFM_` name that is no
+  setting ([Configuration](02-configuration.md#where-settings-come-from)).
 - **`cfm.ratelimit`** emits a `WARNING` per lockout, with the source, duration,
   failure count, and window.
 - **Everything else** comes from uvicorn: access lines, startup and shutdown,
@@ -143,7 +144,8 @@ Two log-related cautions:
    failures.
 2. Free-space check on the evidence volume and on the database volume.
 3. Log matches for `Locked authentication source` at the start of a line, and for
-   `evidence.corrupted`, `SchemaOutOfDateError`, and `Traceback`.
+   `is not a setting`, `evidence.corrupted`, `SchemaOutOfDateError`, and
+   `Traceback`.
 4. A daily synthetic upload-and-download against a scratch record, alerting on
    anything but `201` then `200`.
 5. A record of the expected `version` string, compared against what `/health`

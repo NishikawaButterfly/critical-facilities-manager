@@ -194,7 +194,7 @@ should touch it.
 [ ] Evidence directory owned by the service account, nothing else writable
 [ ] Backups cover database AND evidence, and have been restored at least once
 [ ] Append-only triggers confirmed present after every restore and upgrade
-[ ] CFM_APP_VERSION unset, so /health reports the truth
+[ ] No "is not a setting" line in the log of the last start
 ```
 
 ## What this release cannot do, whatever you configure

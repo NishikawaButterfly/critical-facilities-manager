@@ -30,8 +30,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   criticality of an asset has an effect too, and the manual says what each one
   does.
 
+- The version that the application reports is always the one of the code that is
+  running (#41). `CFM_APP_VERSION` could change it, and is no longer a setting.
+
 ### Fixed
 
+- A misspelled setting no longer goes unnoticed (#41). The application names, when
+  it starts, each `CFM_` variable that has no effect, and suggests the setting that
+  was probably meant. So does the `alembic` command, which migrated the default
+  database when the name of `CFM_DATABASE_URL` was wrong.
+- `.env.example` has every setting (#45). `CFM_WEB_ENABLED`, `CFM_API_PREFIX`, and
+  `CFM_APP_NAME` were missing.
 - An order can no longer be cancelled while one of its permits is issued (#25).
   The permit stayed in force for work that would not happen, and nothing showed
   it. The request now answers 409 with `maintenance_order.open_permit`, as a
