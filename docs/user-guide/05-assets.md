@@ -75,7 +75,7 @@ a statement you make about the equipment, separately, when it becomes true.
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
     -d '{"to_status":"under_maintenance"}' \
-    $API/assets/de018a10-35f4-46d1-bbbb-c84ebaf7d8ee/transition
+    $API/assets/5b0ecd1a-d74a-477e-8866-95f35a49b81c/transition
 { ... "tag": "UPS-C-01", "status": "under_maintenance", ... }
 ```
 
@@ -106,7 +106,7 @@ real estate you scroll.
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" \
-    "$API/assets?site_id=e731cffc-...&criticality=critical"
+    "$API/assets?site_id=c93a3f77-...&criticality=critical"
 {
   "items": [ UPS-C-01, UPS-C-02, GEN-C-01 ],
   "total": 3, "limit": 50, "offset": 0
@@ -131,7 +131,7 @@ felt gap in this version; see
 Fetch one directly when you have its id:
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" $API/assets/de018a10-35f4-46d1-bbbb-c84ebaf7d8ee
+$ curl -H "Authorization: Bearer $TOKEN" $API/assets/5b0ecd1a-d74a-477e-8866-95f35a49b81c
 ```
 
 ## Creating an asset
@@ -141,7 +141,7 @@ $ curl -H "Authorization: Bearer $TOKEN" $API/assets/de018a10-35f4-46d1-bbbb-c84
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
     -d '{"tag":"UPS-C-03","name":"UPS System 3","asset_type":"ups",
-         "criticality":"critical","location_id":"3747b8f8-...","status":"planned"}' \
+         "criticality":"critical","location_id":"609f0d86-...","status":"planned"}' \
     $API/assets
 ```
 
@@ -177,7 +177,7 @@ change `site_id` directly.
 
 ```
 $ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"name":"UPS System 1 (string A renewed 2026)"}' $API/assets/de018a10-...
+    -d '{"name":"UPS System 1 (string A renewed 2026)"}' $API/assets/5b0ecd1a-...
 ```
 
 There is no restriction on when an asset may be edited. A decommissioned asset

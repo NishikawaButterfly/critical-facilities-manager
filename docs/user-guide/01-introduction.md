@@ -114,7 +114,7 @@ operation has no button, the chapter says so and gives the request.
 ## Time and identity
 
 - **All timestamps are UTC**, in ISO 8601 with a `Z` suffix
-  (`2026-12-26T19:29:56.883461Z`). The web interface labels them `UTC`
+  (`2026-12-27T00:00:14.347882Z`). The web interface labels them `UTC`
   explicitly. There is no local-time display and no time zone setting.
 - **You are your username.** The audit trail records the username behind the
   token that made the request — `priya-eng`, not "Priya Sharma" and not a

@@ -60,23 +60,23 @@ Both end states are terminal. A recurrence is a new incident.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"asset_id":"fb2ba400-8754-48f8-9f87-84eaa3cf9c3c",
+    -d '{"asset_id":"2a1bb203-c446-4a71-a956-972eb2c62a9c",
          "severity":"high",
          "title":"Generator failed to start on weekly test",
          "description":"Crank attempt timed out; battery charger showing a fault light."}' \
     $API/incidents
 {
-  "id": "6193ab9e-96be-4027-89c4-af77a8a1ca78",
-  "asset_id": "fb2ba400-8754-48f8-9f87-84eaa3cf9c3c",
-  "site_id": "e731cffc-3a64-4a06-a4dd-97cde966051f",
+  "id": "0c0fbb5f-075d-4aed-9fcc-6f96f2c4dccb",
+  "asset_id": "2a1bb203-c446-4a71-a956-972eb2c62a9c",
+  "site_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c",
   "severity": "high",
   "status": "open",
   "title": "Generator failed to start on weekly test",
   "description": "Crank attempt timed out; battery charger showing a fault light.",
   "resolution_notes": null,
   "corrective_order_id": null,
-  "created_at": "2026-12-26T19:29:57.784667Z",
-  "updated_at": "2026-12-26T19:29:57.784672Z"
+  "created_at": "2026-12-27T00:00:15.173165Z",
+  "updated_at": "2026-12-27T00:00:15.173168Z"
 }
 ```
 
@@ -146,17 +146,17 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
          "description":"Renew the start battery, replace the faulty charger module, retest under load."}' \
     $API/incidents/{id}/corrective-order
 {
-  "id": "057c14df-d41a-4f2b-834b-d736a3757b4a",
+  "id": "68cd0189-a94e-4458-8fe3-94a22aa26ea2",
   "order_type": "corrective",
   "status": "draft",
-  "asset_id": "fb2ba400-8754-48f8-9f87-84eaa3cf9c3c",
-  "site_id": "e731cffc-3a64-4a06-a4dd-97cde966051f",
+  "asset_id": "2a1bb203-c446-4a71-a956-972eb2c62a9c",
+  "site_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c",
   "title": "Replace generator start battery and charger",
   "description": "Renew the start battery, replace the faulty charger module, retest under load.",
   "due_date": "2027-01-08",
   "completion_notes": null,
-  "created_at": "2026-12-26T19:29:57.943551Z",
-  "updated_at": "2026-12-26T19:29:57.943556Z"
+  "created_at": "2026-12-27T00:00:15.280689Z",
+  "updated_at": "2026-12-27T00:00:15.280692Z"
 }
 ```
 
@@ -176,7 +176,7 @@ Two refusals:
 ```
 A second corrective order:
 {"status":409,"error_code":"incident.corrective_order_exists",
- "detail":"Incident 6193ab9e-… is already linked to corrective order 057c14df-…."}
+ "detail":"Incident 0c0fbb5f-… is already linked to corrective order 68cd0189-…."}
 
 After the incident is closed:
 {"status":409,"error_code":"incident.not_active",
@@ -199,20 +199,20 @@ connection survives even though it lives in one nullable field:
 | Entity | Action | Payload |
 |--------|--------|---------|
 | `maintenance_order` | `created` | The full order |
-| `maintenance_order` | `created_from_incident` | `{"incident_id": "6193ab9e-…"}` |
-| `incident` | `corrective_order_created` | `{"corrective_order_id": "057c14df-…"}` |
+| `maintenance_order` | `created_from_incident` | `{"incident_id": "0c0fbb5f-…"}` |
+| `incident` | `corrective_order_created` | `{"corrective_order_id": "68cd0189-…"}` |
 
 Reading one incident's history:
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" "$API/audit-entries?entity_id=6193ab9e-…"
+$ curl -H "Authorization: Bearer $TOKEN" "$API/audit-entries?entity_id=0c0fbb5f-…"
 ```
 
 ```
 #99   priya-eng  incident  status_changed            {"status": "resolved", "resolution_notes": …}
-#98   priya-eng  incident  corrective_order_created  {"corrective_order_id": "057c14df-…"}
+#98   priya-eng  incident  corrective_order_created  {"corrective_order_id": "68cd0189-…"}
 #95   priya-eng  incident  status_changed            {"status": "investigating"}
-#94   priya-eng  incident  created                   {"id": "6193ab9e-…", "asset_id": …}
+#94   priya-eng  incident  created                   {"id": "0c0fbb5f-…", "asset_id": …}
 ```
 
 ## Finding incidents

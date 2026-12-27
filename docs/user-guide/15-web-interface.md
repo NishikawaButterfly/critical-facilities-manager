@@ -15,7 +15,7 @@ maintenance order through its states.
 
 The three screenshots are from release 0.2.0, whose number they show. In the one
 of the audit timeline, the entries lack the line that says what they concern. The
-text describes release 0.3.1.
+text describes release 0.3.2.
 
 ## The header
 
@@ -23,7 +23,7 @@ Present on every view.
 
 | Element | What it does |
 |---------|--------------|
-| Title and version | Read from the running service — `version 0.3.1 - API at /api/v1` |
+| Title and version | Read from the running service — `version 0.3.2 - API at /api/v1` |
 | **API token** field | Where you paste your token. Masked as a password field. |
 | **Use token** | Applies it: confirms the identity and reloads the current view |
 | **Forget token** | Removes it from the browser and clears the view |
@@ -77,12 +77,12 @@ UPS-C-01 - UPS System 1
 Status          operational
 Criticality     critical
 Type            ups
-Site            e731cffc-3a64-4a06-a4dd-97cde966051f
+Site            c93a3f77-9529-476e-8c2d-74250e9daf0c
 Location        L1-ELEC - Electrical Room 1A
 Location kind   room
-Asset id        de018a10-35f4-46d1-bbbb-c84ebaf7d8ee
-Created         2026-12-26 19:29:45 UTC
-Updated         2026-12-26 19:29:56 UTC
+Asset id        5b0ecd1a-d74a-477e-8866-95f35a49b81c
+Created         2026-12-27 00:00:05 UTC
+Updated         2026-12-27 00:00:14 UTC
 ```
 
 This is the fastest way to get an asset's id for an API call: click it and copy.
@@ -151,10 +151,10 @@ The refusal is shown on the card, verbatim, with its error code. Pressing
 
 > **Refused (409): conflicts with the current state**
 >
-> Constraint 'UPS redundancy pair' (be708685-65ae-4881-bd11-5d1d8d9262b8) allows
+> Constraint 'UPS redundancy pair' (ca6f1431-9468-40fb-a5d4-56cd1d576172) allows
 > only one of its member assets under maintenance at a time; order
-> 5895e890-e883-46d3-9ad2-b3983c03d512 ('Quarterly UPS inspection') is already in
-> progress on asset de018a10-35f4-46d1-bbbb-c84ebaf7d8ee.
+> 3aec3779-7272-481d-8efc-012c9a762a15 ('Quarterly UPS inspection') is already in
+> progress on asset 5b0ecd1a-d74a-477e-8866-95f35a49b81c.
 >
 > `maintenance_order.mutual_exclusion_conflict`
 
