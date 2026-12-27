@@ -126,8 +126,9 @@ Whitespace only:
  "detail":"Completion notes are required to complete a maintenance order."}
 ```
 
-**An issued permit blocks completion.** This is the one place a permit is
-actually enforced:
+**An issued permit blocks completion.** It blocks a
+[cancellation](#cancel-from-draft-scheduled-or-in_progress) in the same way. No
+other step of an order looks at its permits:
 
 ```
 {"status":409,"error_code":"maintenance_order.open_permit",
@@ -154,8 +155,18 @@ The reason is stored in the same `completion_notes` field a completed order
 uses. A cancelled order therefore shows its reason under a field named for
 completion; read the `status` alongside it.
 
-Cancelling an in-progress order does *not* close its permits. Do that
-separately.
+**An issued permit blocks cancellation.** Somebody may be at work under it:
+
+```
+{"status":409,"error_code":"maintenance_order.open_permit",
+ "detail":"The maintenance order still has an issued work permit open; close or revoke the permit before cancelling the order."}
+```
+
+Cancelling does not close the permit for you, because only a person can say how
+the work was left. [Revoke](08-work-permits.md#revoking-a-permit)
+it, or close it if the work under it was finished, and then cancel the order.
+The permit and the order each keep a reason of their own. Permits at `requested`
+do not block, and can no longer be issued afterwards.
 
 ## Creating an order
 

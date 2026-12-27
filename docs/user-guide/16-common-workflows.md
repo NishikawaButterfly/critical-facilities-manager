@@ -279,9 +279,9 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/j
  "detail":"The maintenance order still has an issued work permit open; close or revoke the permit before completing the order."}
 ```
 
-This is the only place a permit is enforced, and it is enforced at the end
-rather than the beginning: the system does not check that you *had* authorization
-to start, only that you *closed out* the authorization you took.
+A permit is enforced when its order ends, completed or cancelled, and not when it
+starts: the system does not check that you *had* authorization to start, only that
+you *closed out* the authorization you took.
 
 ### Step 13 — Close the permit
 

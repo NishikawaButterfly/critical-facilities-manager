@@ -220,7 +220,8 @@ coordinate with whoever is working on the other side.
 ```
 
 Close the permit with its completion note (or revoke it), then complete the
-order.
+order. A cancellation is refused with the same code, and its message ends in
+"before cancelling the order".
 
 ### Already in that state, or already linked
 
