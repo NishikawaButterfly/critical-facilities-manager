@@ -83,6 +83,7 @@ Installing it also puts the command **`cfm`** next to the interpreter:
 | `cfm db …` | Migrates the database: Alembic's commands, as `cfm db upgrade head` ([Migrations](04-migrations.md)) |
 | `cfm bootstrap` | Creates the first administrator ([First run and bootstrap](05-first-run-and-bootstrap.md)) |
 | `cfm seed-demo` | Fills an empty database with the demo campus ([the same chapter](05-first-run-and-bootstrap.md#seeding-the-demo-dataset)) |
+| `cfm check-evidence` | Compares what the database records with the files in the evidence directory ([Evidence storage](07-evidence-storage.md#comparing-the-store-with-the-database)) |
 | `cfm --version` | Prints the version |
 
 `python -m cfm` is the same command, for when `cfm` is not on the `PATH`.

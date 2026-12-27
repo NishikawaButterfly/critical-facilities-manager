@@ -42,7 +42,8 @@ the hash, size, filename, and uploader. Only the content is gone:
 ```
 
 Nothing about that installation announces itself as broken until somebody asks
-for a file. A commissioning report that cannot produce its evidence is exactly
+for a file or runs [`cfm check-evidence`](07-evidence-storage.md#comparing-the-store-with-the-database).
+A commissioning report that cannot produce its evidence is exactly
 the failure this system exists to prevent, so treat "database and evidence are
 one backup set" as a rule with no exceptions.
 
@@ -134,9 +135,13 @@ answer three questions:
 2. Does `GET /audit-entries` return the same total as the source, asked with the
    same token?
 3. Does a known evidence object download with `200` and identical bytes?
+4. Does `cfm check-evidence --read` end with exit status 0? It looks at every
+   recorded file, where the third question looks at one
+   ([Evidence storage](07-evidence-storage.md#comparing-the-store-with-the-database)).
 
-All three were verified end to end on a real restore, and the third is the one
-that catches a backup set that copied only half of what matters.
+The first three were verified end to end on a real restore, and the fourth on a copy
+of a database and its evidence directory. The third and the fourth catch a backup set
+that copied only half of what matters.
 
 ---
 

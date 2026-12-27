@@ -38,7 +38,7 @@ asks you to read source to find a default.
 | 4 | [Migrations](04-migrations.md) | The chain, the refuse-to-start policy, auto-upgrade, adopting an old database |
 | 5 | [First run and bootstrap](05-first-run-and-bootstrap.md) | Creating the first admin, the token shown once, seeding a demo |
 | 6 | [Token lifecycle](06-token-lifecycle.md) | Minting, expiry, revocation, deactivation, and the audit record |
-| 7 | [Evidence storage](07-evidence-storage.md) | Layout, write-once addressing, permissions, sizing, corruption |
+| 7 | [Evidence storage](07-evidence-storage.md) | Layout, write-once addressing, permissions, sizing, corruption, comparing it with the database |
 | 8 | [The web interface](08-web-interface.md) | Serving it, turning it off, what it needs (and does not need) |
 | 9 | [Running behind a reverse proxy](09-reverse-proxy.md) | TLS, `X-Forwarded-For`, and the address the limiter counts |
 | 10 | [Rate limiting in production](10-rate-limiting.md) | Per-process counters, worker counts, tuning |
