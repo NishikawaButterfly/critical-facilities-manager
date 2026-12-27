@@ -61,7 +61,7 @@ attachment.
 
 ```
 {"status":409,"error_code":"evidence.already_attached",
- "detail":"Evidence object e0c3ddc6-… (sha256 866ebd9a…) is already attached to this maintenance order."}
+ "detail":"Evidence object 60dc4a0d-… (sha256 866ebd9a…) is already attached to this maintenance order."}
 ```
 
 There is no delete endpoint, anywhere. An attachment cannot be removed, an
@@ -77,7 +77,7 @@ recorded SHA-256 before anything is sent. A healthy download:
 ```
 $ curl -D - -H "Authorization: Bearer $TOKEN" $API/evidence-objects/<id>/content
 HTTP/1.1 200 OK
-date: Sat, 26 Dec 2026 19:25:51 GMT
+date: Sun, 27 Dec 2026 00:04:12 GMT
 server: uvicorn
 content-disposition: attachment; filename="ups-a-load-bank.txt"; filename*=UTF-8''ups-a-load-bank.txt
 x-content-type-options: nosniff
@@ -90,7 +90,7 @@ Overwriting the object on disk with different bytes and downloading again:
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object e0c3ddc6-… cannot be served: Evidence object 866ebd9a… failed
+ "detail":"Evidence object 60dc4a0d-… cannot be served: Evidence object 866ebd9a… failed
  verification: its content hashes to f41f3fa6…. The object is corrupted and will not be served."}
 ```
 
@@ -98,7 +98,7 @@ Deleting the object file instead:
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object e0c3ddc6-… cannot be served: Evidence object 866ebd9a… is missing from the store."}
+ "detail":"Evidence object 60dc4a0d-… cannot be served: Evidence object 866ebd9a… is missing from the store."}
 ```
 
 And with the original bytes restored, the download answered `200` again with

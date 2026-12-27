@@ -10,7 +10,7 @@ bootstrap script breaks that circle exactly once.
 
 ```
 $ python scripts/bootstrap_admin.py rowan-admin --display-name "Rowan Ellis"
-Created admin user 'rowan-admin' (id 475ca554-b983-4159-a97e-ebaf409dde86).
+Created admin user 'rowan-admin' (id 1d4843ca-e1a0-42b3-9d14-34dc630b37d3).
 API token (label 'bootstrap'), shown once — store it now:
   <a 43-character secret, printed here and nowhere else>
 ```
@@ -169,7 +169,7 @@ Confirm the installation from outside:
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.1","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok"}
 ```
 
 Then read [Monitoring and health](14-monitoring-and-health.md) for what that

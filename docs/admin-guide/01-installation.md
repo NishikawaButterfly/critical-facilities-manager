@@ -47,7 +47,7 @@ install step.
 
 ```
 $ python -c "import cfm; print(cfm.__version__)"
-0.3.1
+0.3.2
 $ python -m uvicorn cfm.main:app --port 8000
 ```
 
