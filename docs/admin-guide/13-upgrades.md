@@ -357,6 +357,13 @@ program that reads the `status` of a permit has to know both. The upgrade change
 no permit, and requests that nobody will issue can be ended with `/withdraw` or
 `/decline`, also when their order is over.
 
+### Assets with a blocking punch item
+
+An asset does not become `operational` while a `blocking` punch item on it is not
+closed. Assets that are `operational` already stay so. For the others, close the
+item first. If its severity was wrong, close it with a note that says so and open
+a correct one.
+
 ## Downtime
 
 There is downtime, and the design assumes it. The service must be stopped while

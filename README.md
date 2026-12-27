@@ -132,7 +132,8 @@ describes what the platform is and how it is built.
   one of an asset or a location, with a severity
   (`minor | major | blocking`) and an optional due date. Workflow:
   `open → in_progress → closed`, where closing requires a note and a
-  verifier different from whoever started the work. The list filters by
+  verifier different from whoever started the work. An asset does not become
+  `operational` while a blocking item on it is not closed. The list filters by
   scope, category, severity, state, and overdue (due date past and not
   closed).
 - **Operational constraints** — a named set of member assets, created and

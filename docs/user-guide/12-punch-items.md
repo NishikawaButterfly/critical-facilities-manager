@@ -57,10 +57,14 @@ location with a punch item on it can no longer be
 | `major` | Should be fixed before acceptance |
 | `blocking` | Acceptance cannot proceed |
 
-Both are labels. **`blocking` blocks nothing in this software** — it does not
-prevent a test passing, an order completing, or an asset going operational. It
-is a signal to the people running the handover meeting, and the meeting is where
-it has force.
+**A `blocking` item keeps its asset out of service.** Until it is closed, the asset
+[cannot become `operational`](05-assets.md#the-asset-lifecycle). It does not keep a
+test from passing or an order from completing, and it does not take an asset out
+of service that is already `operational`.
+
+On a location, `blocking` holds nothing, because a location has no status. There it
+is a signal to the people running the handover meeting, as `major` and `minor` are
+everywhere.
 
 ## The state machine
 

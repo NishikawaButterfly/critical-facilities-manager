@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 
 from .conftest import ACTOR, APPROVER, create_asset, create_hierarchy, create_punch_item
 
@@ -194,6 +194,62 @@ async def test_closed_item_is_terminal(client: AsyncClient) -> None:
         )
         assert response.status_code == 409
         assert response.json()["error_code"] == "punch_item.invalid_transition"
+
+
+async def _to_status(client: AsyncClient, asset: dict[str, Any], status: str) -> Response:
+    url = f"/api/v1/assets/{asset['id']}/transition"
+    return await client.post(url, json={"to_status": status}, headers=ACTOR)
+
+
+@pytest.mark.parametrize("status", ["installed", "under_maintenance"])
+async def test_an_asset_does_not_enter_service_with_a_blocking_item(
+    client: AsyncClient, status: str
+) -> None:
+    hierarchy = await create_hierarchy(client)
+    asset = await create_asset(client, hierarchy["room"]["id"], status=status)
+    item = await create_punch_item(client, asset_id=asset["id"], severity="blocking")
+    asset_url, item_url = f"/api/v1/assets/{asset['id']}", f"/api/v1/punch-items/{item['id']}"
+    trail = f"/api/v1/audit-entries?entity_id={asset['id']}"
+    before = [(await client.get(path)).json() for path in (asset_url, trail)]
+
+    refusals = [await _to_status(client, asset, "operational")]
+    await client.post(f"{item_url}/start", headers=ACTOR)
+    refusals.append(await _to_status(client, asset, "operational"))
+    for refused in refusals:
+        assert refused.status_code == 409
+        assert refused.json()["error_code"] == "asset.blocking_punch_items"
+        assert "'UPS-C-01'" in refused.json()["detail"]
+        assert "blocking punch items that are not closed (1)" in refused.json()["detail"]
+    assert [(await client.get(path)).json() for path in (asset_url, trail)] == before
+
+    await client.post(f"{item_url}/close", json={"closing_note": "Fitted."}, headers=APPROVER)
+    accepted = await _to_status(client, asset, "operational")
+    assert accepted.status_code == 200, accepted.text
+
+
+async def test_other_punch_items_do_not_keep_an_asset_out_of_service(client: AsyncClient) -> None:
+    hierarchy = await create_hierarchy(client)
+    room = hierarchy["room"]["id"]
+    asset = await create_asset(client, room, status="installed")
+    neighbor = await create_asset(client, room, tag="UPS-C-02", status="installed")
+    for scope, severity in (
+        ({"asset_id": asset["id"]}, "major"),
+        ({"asset_id": asset["id"]}, "minor"),
+        ({"asset_id": neighbor["id"]}, "blocking"),
+        ({"location_id": room}, "blocking"),
+    ):
+        await create_punch_item(client, severity=severity, **scope)
+    accepted = await _to_status(client, asset, "operational")
+    assert accepted.status_code == 200, accepted.text
+
+
+async def test_a_blocking_item_does_not_keep_an_asset_in_service(client: AsyncClient) -> None:
+    hierarchy = await create_hierarchy(client)
+    asset = await create_asset(client, hierarchy["room"]["id"], status="operational")
+    await create_punch_item(client, asset_id=asset["id"], severity="blocking")
+    for status in ("under_maintenance", "decommissioned"):
+        moved = await _to_status(client, asset, status)
+        assert moved.status_code == 200, moved.text
 
 
 async def test_list_filters_by_scope(client: AsyncClient) -> None:

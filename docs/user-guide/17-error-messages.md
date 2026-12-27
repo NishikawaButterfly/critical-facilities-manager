@@ -259,6 +259,16 @@ Mostly harmless — the outcome you wanted already holds. The exception is
 `evidence.already_attached`, which may mean you uploaded the wrong file (an
 identical one) rather than the intended one.
 
+### An asset that cannot enter service
+
+```
+{"error_code":"asset.blocking_punch_items",
+ "detail":"Asset 'UPS-C-01' cannot become operational while it has blocking punch items that are not closed (1); close them first."}
+```
+
+List them with `GET $API/punch-items?asset_id=<asset>&severity=blocking`, and close
+each one ([Punch items](12-punch-items.md#close-it)).
+
 ### Editing something that has moved on
 
 | `error_code` | Means |
