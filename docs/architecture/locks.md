@@ -53,7 +53,7 @@ and that one waits for nothing more.
 |---------|-----------------|---------|
 | Change the status of an asset, order, incident, commissioning test, punch item, procedure or token; close, revoke, withdraw or decline a permit | The row, exclusively | The status it checks is the one it replaces |
 | Edit or move an asset | The asset, exclusively; its new location, shared | Nobody opens work on it while it moves |
-| Open an order, incident, commissioning test or punch item | The asset or location it names, shared | That does not move or disappear meanwhile |
+| Open an order, incident, commissioning test or punch item | The asset or location it names, shared | That does not move or disappear meanwhile, and an asset does not enter service while a blocking punch item is raised on it |
 | Create an asset, or a location under another | The location it goes into, shared | That is not deleted meanwhile |
 | Rename a location | The location, exclusively | It is not deleted meanwhile, and the audit entry starts from what the last rename left |
 | Delete a location | The location, exclusively | It waits for requests that are adding a reference to it |

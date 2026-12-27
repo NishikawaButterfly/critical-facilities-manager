@@ -178,7 +178,7 @@ notification of anything; the executor types their username.
 
 Site grants scope reads as well as writes: a token reads the sites its grants
 cover and nothing else, and an out-of-scope record answers what a missing one
-does, to a read and to a write. Four edges are worth knowing before you rely on
+does, to a read and to a write. Five edges are worth knowing before you rely on
 it.
 
 - **Installation-wide work from before release 0.3.1 is invisible to
