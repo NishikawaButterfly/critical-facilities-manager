@@ -14,18 +14,33 @@
  *      token could read. If the grants have changed since, the API's 404 is
  *      shown as it came.
  *
- * A completed action updates its card from the order the API returned and the
- * board re-paints from memory. Nothing is re-fetched and the page never
- * reloads.
+ * The permits of an order are listed on its card and follow the same two
+ * steps, from `permit-actions.json`, which a backend test pins against
+ * `cfm.domain.PERMIT_TRANSITIONS` and the routes of the API. That table also
+ * says who takes an action: the requester of the permit, or another user. A
+ * start that the API refuses for want of a permit opens the request form, or
+ * says that a requested permit waits to be issued.
+ *
+ * A completed action updates its card from the record the API returned. The
+ * board then reads the permits of that order again, and after a refusal the
+ * order too, so the card shows what another user changed meanwhile. The other
+ * cards are painted from memory and the page never reloads.
  */
 
-import { describeError } from "../api.js";
+import { ApiError, describeError } from "../api.js";
 import { append, badge, el, emptyState, renderMessage, replace } from "../dom.js";
 
 const ACTIONS_URL = new URL("../order-actions.json", import.meta.url);
+const PERMIT_ACTIONS_URL = new URL("../permit-actions.json", import.meta.url);
 
-async function loadActionTable() {
-  const response = await fetch(ACTIONS_URL, { headers: { Accept: "application/json" } });
+/** The key of the form that requests a permit for an order. */
+const REQUEST_KEY = "permit:request";
+
+/** The code of the API's refusal to start an order that has no issued permit. */
+const PERMIT_REQUIRED = "maintenance_order.permit_required";
+
+async function loadActionTable(url) {
+  const response = await fetch(url, { headers: { Accept: "application/json" } });
   if (!response.ok) {
     throw new Error(`The board could not load its action table (${response.status}).`);
   }
@@ -38,18 +53,29 @@ function assetLabel(order, assetsById) {
 }
 
 export async function renderBoard({ session }) {
-  const [table, orderPage, assetPage] = await Promise.all([
-    loadActionTable(),
+  const [table, permitTable, orderPage, assetPage, permitPage] = await Promise.all([
+    loadActionTable(ACTIONS_URL),
+    loadActionTable(PERMIT_ACTIONS_URL),
     session.client.listAll("/maintenance-orders"),
     session.client.listAll("/assets"),
+    session.client.listAll("/work-permits"),
   ]);
 
   const assetsById = new Map(assetPage.items.map((asset) => [asset.id, asset]));
   const orders = new Map(orderPage.items.map((order) => [order.id, order]));
+  const permits = new Map(permitPage.items.map((permit) => [permit.id, permit]));
+  /** The permits of each order id, oldest first, rebuilt on every paint. */
+  const permitsByOrder = new Map();
   /** Per-order result of the last attempted action, kept across re-paints. */
   const flash = new Map();
-  /** Order id whose action form is open, so a re-paint does not close it. */
+  /** The open form, so a re-paint does not close it: `{ orderId, key, led }`.
+   *
+   * `key` names the operation of the form. `led` is true when a refused
+   * start opened the form, and the field then takes the focus.
+   */
   let openForm = null;
+  /** The field of the open form, as the current paint built it. */
+  let openField = null;
   /** Order id to focus once the next paint has replaced the cards. */
   let focusAfterPaint = null;
   /** The card element painted for each order id, rebuilt on every paint.
@@ -62,28 +88,146 @@ export async function renderBoard({ session }) {
   const container = el("div", { class: "board-root" });
   const header = el("div", {});
 
-  function runAction(order, action, value) {
-    const body =
-      action.field === undefined
-        ? undefined
-        : action.field.required || (value ?? "") !== ""
-          ? { [action.field.name]: value }
-          : {};
-    flash.set(order.id, { level: "info", heading: `Sending ${action.label.toLowerCase()}...` });
+  function fieldBody(field, value) {
+    if (field === undefined) {
+      return undefined;
+    }
+    return field.required || (value ?? "") !== "" ? { [field.name]: value } : {};
+  }
+
+  function mayRequest(order) {
+    return session.canWrite && permitTable.request.orderStatuses.includes(order.status);
+  }
+
+  /* An operation is one POST that a button on a card sends: a transition of
+   * the order, the request for a permit, or a transition of a permit.
+   * `done` stores the record that the API returned and `refused` reads its
+   * error; each returns the message for the card.
+   */
+
+  function orderOperation(order, action) {
+    return {
+      key: `order:${action.path}`,
+      label: action.label,
+      field: action.field,
+      subject: `"${order.title}"`,
+      url: `/maintenance-orders/${order.id}/${action.path}`,
+      body: (value) => fieldBody(action.field, value),
+      done: (updated) => {
+        orders.set(updated.id, updated);
+        return { level: "ok", heading: `The API moved this order to ${updated.status}.` };
+      },
+      refused: (error) => {
+        const message = describeError(error);
+        const wantsPermit = error instanceof ApiError && error.errorCode === PERMIT_REQUIRED;
+        if (!wantsPermit || !mayRequest(order)) {
+          return message;
+        }
+        const heading = "Refused (409): this order needs an issued work permit";
+        const waiting = [...permits.values()].some(
+          (permit) => permit.order_id === order.id && permit.status === "requested",
+        );
+        if (waiting) {
+          return {
+            ...message,
+            heading,
+            hint:
+              "A permit of this order is requested and not issued yet. A user other than its " +
+              "requester issues it, and then the order can start.",
+          };
+        }
+        openForm = { orderId: order.id, key: REQUEST_KEY, led: true };
+        return {
+          ...message,
+          heading,
+          hint:
+            "Request the permit in the form below. Another user issues it, and then the " +
+            "order can start.",
+        };
+      },
+    };
+  }
+
+  function requestOperation(order) {
+    const request = permitTable.request;
+    return {
+      key: REQUEST_KEY,
+      label: request.label,
+      field: request.field,
+      hint: "The API requires the scope and rejects the request without it.",
+      subject: `a permit on "${order.title}"`,
+      url: "/work-permits",
+      body: (value) => ({ order_id: order.id, [request.field.name]: value }),
+      done: (permit) => {
+        permits.set(permit.id, permit);
+        return {
+          level: "ok",
+          heading: "The API recorded the request for a permit.",
+          hint: "Another user issues it or declines it.",
+        };
+      },
+      refused: describeError,
+    };
+  }
+
+  function permitOperation(permit, action) {
+    return {
+      key: `permit:${permit.id}:${action.path}`,
+      label: action.label,
+      field: action.field,
+      subject: `the permit "${permit.scope}"`,
+      url: `/work-permits/${permit.id}/${action.path}`,
+      body: (value) => fieldBody(action.field, value),
+      done: (updated) => {
+        permits.set(updated.id, updated);
+        return { level: "ok", heading: `The API moved this permit to ${updated.status}.` };
+      },
+      refused: describeError,
+    };
+  }
+
+  /* Read again what another user may have changed: the permits of the order,
+   * and the order itself when `withOrder` is true. If a read fails, the board
+   * keeps the records it has.
+   */
+  async function readAgain(order, withOrder) {
+    try {
+      const [permitPage, current] = await Promise.all([
+        session.client.listAll("/work-permits", { order_id: order.id }),
+        withOrder ? session.client.request(`/maintenance-orders/${order.id}`) : null,
+      ]);
+      for (const permit of permitPage.items) {
+        permits.set(permit.id, permit);
+      }
+      if (current !== null) {
+        orders.set(current.id, current);
+      }
+    } catch {
+      // The card keeps what it shows, and a reload of the page reads it all again.
+    }
+  }
+
+  function send(order, operation, value) {
+    flash.set(order.id, {
+      level: "info",
+      heading: `Sending ${operation.label.toLowerCase()}...`,
+    });
     openForm = null;
     focusAfterPaint = order.id;
     paint();
     session.client
-      .request(`/maintenance-orders/${order.id}/${action.path}`, { method: "POST", body })
-      .then((updated) => {
-        orders.set(updated.id, updated);
-        flash.set(updated.id, {
-          level: "ok",
-          heading: `The API moved this order to ${updated.status}.`,
-        });
+      .request(operation.url, { method: "POST", body: operation.body(value) })
+      .then(async (result) => {
+        const message = operation.done(result);
+        await readAgain(order, false);
+        return message;
       })
-      .catch((error) => {
-        flash.set(order.id, describeError(error));
+      .catch(async (error) => {
+        await readAgain(order, true);
+        return operation.refused(error);
+      })
+      .then((message) => {
+        flash.set(order.id, message);
       })
       .finally(() => {
         focusAfterPaint = order.id;
@@ -91,35 +235,39 @@ export async function renderBoard({ session }) {
       });
   }
 
-  function renderActionForm(order, action) {
-    const inputId = `field-${order.id}-${action.path}`;
+  function renderForm(order, operation) {
+    const inputId = `field-${order.id}-${operation.key.replaceAll(":", "-")}`;
+    const led = openForm !== null && openForm.led === true && flash.has(order.id);
     const input = el("textarea", {
       id: inputId,
       rows: "3",
-      required: action.field.required || null,
-      "aria-describedby": `${inputId}-hint`,
+      required: operation.field.required || null,
+      "aria-describedby": led ? `${inputId}-hint message-${order.id}` : `${inputId}-hint`,
     });
+    openField = input;
     const form = el("form", {
       class: "action-form",
       on: {
         submit: (event) => {
           event.preventDefault();
-          runAction(order, action, input.value.trim());
+          send(order, operation, input.value.trim());
         },
       },
     });
     append(form, [
-      el("label", { for: inputId, text: `${action.field.label} for "${order.title}"` }),
+      el("label", { for: inputId, text: `${operation.field.label} for ${operation.subject}` }),
       input,
       el("p", {
         id: `${inputId}-hint`,
         class: "muted",
-        text: action.field.required
-          ? "The API requires this note and rejects the action without it."
-          : "Optional; the API accepts this action with or without a note.",
+        text:
+          operation.hint ??
+          (operation.field.required
+            ? "The API requires this note and rejects the action without it."
+            : "Optional; the API accepts this action with or without a note."),
       }),
       el("div", { class: "action-form__buttons" }, [
-        el("button", { type: "submit", class: "primary", text: `Confirm ${action.label}` }),
+        el("button", { type: "submit", class: "primary", text: `Confirm ${operation.label}` }),
         el("button", {
           type: "button",
           text: "Discard",
@@ -136,6 +284,43 @@ export async function renderBoard({ session }) {
     return form;
   }
 
+  /** The buttons of some operations of one order, and the open form if it is theirs. */
+  function renderOperations(order, operations) {
+    if (operations.length === 0) {
+      return null;
+    }
+    const open =
+      openForm !== null && openForm.orderId === order.id
+        ? (operations.find((operation) => operation.key === openForm.key) ?? null)
+        : null;
+    return [
+      el(
+        "div",
+        { class: "card__actions" },
+        operations.map((operation) =>
+          el("button", {
+            type: "button",
+            text: operation.label,
+            "aria-expanded": operation.field === undefined ? null : String(open === operation),
+            on: {
+              click: () => {
+                if (operation.field === undefined) {
+                  send(order, operation, null);
+                  return;
+                }
+                openForm =
+                  open === operation ? null : { orderId: order.id, key: operation.key, led: false };
+                focusAfterPaint = order.id;
+                paint();
+              },
+            },
+          }),
+        ),
+      ),
+      open === null ? null : renderForm(order, open),
+    ];
+  }
+
   function renderActions(order) {
     const available = table.actions[order.status] ?? [];
     if (available.length === 0) {
@@ -147,31 +332,56 @@ export async function renderBoard({ session }) {
     if (!session.canWrite) {
       return null;
     }
-    const open = openForm !== null && openForm.orderId === order.id ? openForm.action : null;
-    return [
-      el(
-        "div",
-        { class: "card__actions" },
-        available.map((action) =>
-          el("button", {
-            type: "button",
-            text: action.label,
-            "aria-expanded": action.field === undefined ? null : String(open === action),
-            on: {
-              click: () => {
-                if (action.field === undefined) {
-                  runAction(order, action, null);
-                  return;
-                }
-                openForm = open === action ? null : { orderId: order.id, action };
-                focusAfterPaint = order.id;
-                paint();
-              },
-            },
-          }),
+    const operations = available.map((action) => orderOperation(order, action));
+    if (mayRequest(order)) {
+      operations.push(requestOperation(order));
+    }
+    return renderOperations(order, operations);
+  }
+
+  function renderPermit(order, permit) {
+    // `canWrite` is only true once /me answered, so the username is known here.
+    const offered = session.canWrite
+      ? (permitTable.actions[permit.status] ?? []).filter(
+          (action) =>
+            action.by === undefined ||
+            (action.by === "requester") === (permit.requested_by === session.me.username),
+        )
+      : [];
+    return el("li", { class: "permit" }, [
+      el("div", { role: "group", "aria-label": `Permit: ${permit.scope}` }, [
+        el("p", { text: permit.scope }),
+        el("div", { class: "card__meta" }, [badge(permit.status)]),
+        el("p", {
+          class: "muted",
+          text:
+            permit.issued_by === null
+              ? `Requested by ${permit.requested_by}`
+              : `Requested by ${permit.requested_by}, issued by ${permit.issued_by}`,
+        }),
+        permit.completion_note
+          ? el("p", { class: "muted", text: `Note: ${permit.completion_note}` })
+          : null,
+        renderOperations(
+          order,
+          offered.map((action) => permitOperation(permit, action)),
         ),
+      ]),
+    ]);
+  }
+
+  function renderPermits(order) {
+    const own = permitsByOrder.get(order.id) ?? [];
+    if (own.length === 0) {
+      return null;
+    }
+    return [
+      el("p", { class: "muted", text: "Work permits" }),
+      el(
+        "ul",
+        { class: "permits" },
+        own.map((permit) => renderPermit(order, permit)),
       ),
-      open === null ? null : renderActionForm(order, open),
     ];
   }
 
@@ -196,7 +406,8 @@ export async function renderBoard({ session }) {
           order.completion_notes
             ? el("p", { class: "muted", text: `Completion notes: ${order.completion_notes}` })
             : null,
-        message ? renderMessage(message) : null,
+        renderPermits(order),
+        message ? Object.assign(renderMessage(message), { id: `message-${order.id}` }) : null,
         renderActions(order),
       ],
     );
@@ -206,6 +417,17 @@ export async function renderBoard({ session }) {
 
   function paint() {
     cardsById.clear();
+    openField = null;
+    permitsByOrder.clear();
+    for (const permit of permits.values()) {
+      if (!permitsByOrder.has(permit.order_id)) {
+        permitsByOrder.set(permit.order_id, []);
+      }
+      permitsByOrder.get(permit.order_id).push(permit);
+    }
+    for (const own of permitsByOrder.values()) {
+      own.sort((left, right) => left.created_at.localeCompare(right.created_at));
+    }
     const grouped = new Map(table.statuses.map((status) => [status, []]));
     for (const order of orders.values()) {
       if (!grouped.has(order.status)) {
@@ -232,9 +454,11 @@ export async function renderBoard({ session }) {
     );
     if (focusAfterPaint !== null) {
       const card = cardsById.get(focusAfterPaint);
+      const led = openForm !== null && openForm.led === true && openForm.orderId === focusAfterPaint;
       focusAfterPaint = null;
-      if (card !== undefined) {
-        card.focus();
+      const target = led && openField !== null ? openField : card;
+      if (target !== undefined) {
+        target.focus();
       }
     }
   }
