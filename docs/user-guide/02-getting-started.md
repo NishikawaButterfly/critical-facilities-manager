@@ -152,8 +152,9 @@ so you can bookmark one or link a colleague straight to it:
 | Audit timeline | `/ui/#/audit` | The audit trail, newest first, 50 at a time |
 
 There is no menu beyond these three, no search box, and no way to reach a
-procedure, permit, incident, commissioning test, punch item, or evidence file
-from the page. Each is covered in [The web interface](15-web-interface.md).
+procedure, incident, commissioning test, punch item, or evidence file from the
+page. The permits of an order are on its card on the board. Each view is
+covered in [The web interface](15-web-interface.md).
 
 ## 4. Make your first API call
 

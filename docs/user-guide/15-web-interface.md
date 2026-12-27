@@ -8,14 +8,17 @@ reports, offers only the actions the API would accept, and prints the API's
 refusals word for word rather than paraphrasing them.
 
 Before reading the three sections below, know what the page as a whole does
-**not** offer: no search, no filters, no forms for creating anything, no
-procedures, permits, incidents, commissioning tests, punch items, evidence, or
-user administration. The only write in the entire interface is moving a
-maintenance order through its states.
+**not** offer: no search, no filters, no forms for creating assets or orders, no
+procedures, incidents, commissioning tests, punch items, evidence, or user
+administration. The writes in the interface are on the order board: moving a
+maintenance order through its states, requesting a work permit for it, and
+moving that permit through its own states.
 
 The three screenshots are from release 0.2.0, whose number they show. In the one
 of the audit timeline, the entries lack the line that says what they concern. The
-text describes release 0.3.2.
+one of the order board shows no permits and no **Request permit** button. The
+text describes release 0.3.2 and the permits on the board, which are not
+released yet.
 
 ## The header
 
@@ -118,13 +121,15 @@ using the API.**
 
 ### Running an action
 
-The buttons on a card are exactly the transitions its current status allows:
+The buttons of an order are the transitions its current status allows, and
+**Request permit** where a permit can be requested
+([Permits on a card](#permits-on-a-card)):
 
 | Column | Buttons |
 |--------|---------|
 | Draft | Schedule, Cancel |
-| Scheduled | Start, Cancel |
-| In progress | Complete, Cancel |
+| Scheduled | Start, Cancel, Request permit |
+| In progress | Complete, Cancel, Request permit |
 | Done | none — *"The API allows no further transitions from done."* |
 | Cancelled | none — *"The API allows no further transitions from cancelled."* |
 
@@ -142,7 +147,40 @@ complete…"*; on success it repaints with the new status and the API's own word
 > The API moved this order to in_progress.
 
 The board never reloads the page and never re-fetches the whole list. Only the
-card that changed is updated, from the order the API returned.
+card that changed is updated, from the order or the permit the API returned.
+After each action, completed or refused, the board also reads the permits of
+that order again, and after a refusal the order itself. The card then shows
+what another user changed in the meantime. The other cards keep what they
+showed.
+
+### Permits on a card
+
+A card lists the work permits of its order under **Work permits**, oldest
+first. Each shows its scope, its status, who requested it, who issued it, and
+the note it ended with.
+
+With a token that may write, a card at `scheduled` or `in_progress` has a
+**Request permit** button. It opens a form for the scope, which the API
+requires. The request is recorded under your username and names no procedure.
+A permit under a procedure is requested through the API
+([Requesting a permit](08-work-permits.md#requesting-a-permit)).
+
+The buttons on a permit depend on its status and on who requested it:
+
+| Permit | You requested it | Somebody else requested it |
+|--------|------------------|----------------------------|
+| `requested` | Withdraw permit | Issue permit, Decline permit |
+| `issued` | Close permit, Revoke permit | Close permit, Revoke permit |
+| `closed`, `revoked`, `withdrawn`, `declined` | none | none |
+
+**Issue permit** runs immediately. **Decline permit**, **Withdraw permit** and
+**Close permit** open a form for a note that the API requires. **Revoke permit**
+opens one for an optional reason. On success the card says:
+
+> The API moved this permit to issued.
+
+The page learns your username from `/me` when it loads. The API applies its own
+rules to each request ([Work permits](08-work-permits.md)).
 
 ### When the API refuses
 
@@ -163,17 +201,38 @@ the blocking order is on, what the API sent names the constraint and stops
 there, and that is what the card shows — the board adds nothing and hides
 nothing of its own.
 
-The order stays where it was and the button stays available. Fix the cause and
-press it again. [Error messages explained](17-error-messages.md) covers what
-each status means.
+The order stays where it was and the button stays available, unless another
+user moved the order in the meantime. Fix the cause and press it again.
+[Error messages explained](17-error-messages.md) covers what each status
+means.
 
 **Start** is also refused while no permit of the order is issued
-([Work permits](08-work-permits.md#what-a-permit-blocks)). Permits are requested
-and issued through the API, so the cause cannot be fixed from the board.
+([Work permits](08-work-permits.md#what-a-permit-blocks)). The card then
+says so and opens the request form, with the cursor in its field:
+
+> **Refused (409): this order needs an issued work permit**
+>
+> Request the permit in the form below. Another user issues it, and then the
+> order can start.
+
+The detail of the API and `maintenance_order.permit_required` follow.
+
+If a permit of the order is already requested, the card says so and opens no
+form:
+
+> **Refused (409): this order needs an issued work permit**
+>
+> A permit of this order is requested and not issued yet. A user other than its
+> requester issues it, and then the order can start.
+
+Somebody else issues the permit from their own page. Nothing on your page
+changes at that moment. Press **Start** again: the card then shows the permit
+as the API has it, issued or still requested.
 
 ### With a viewer token
 
-No action buttons appear anywhere, and the board says why:
+No action buttons appear anywhere, on orders or on permits, and the board says
+why. The permits of each order are still listed.
 
 > **This token may read but not write.** Its role is not engineer or admin, so
 > the API would refuse every workflow action with 403. No actions are offered
@@ -185,10 +244,11 @@ nothing, saying so.
 ### What it will not do
 
 No creating orders, no editing them, no filtering by asset or status, no
-sorting, no search, and no view of an order's permits or evidence. Cards are
-ordered by creation time within their column, oldest first. Every order in the
-installation is loaded, in pages of 200 — fine for a demo campus, and something
-to be aware of on a real estate.
+sorting, no search, no view of an order's evidence, and no procedure on a
+permit that is requested here. Cards are ordered by creation time within their
+column, oldest first. Every order and every permit that your grants cover is
+loaded, in pages of 200 — fine for a demo campus, and something to be aware of
+on a real estate.
 
 ## Audit timeline
 

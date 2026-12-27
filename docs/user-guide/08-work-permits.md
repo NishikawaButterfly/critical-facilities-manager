@@ -7,6 +7,10 @@ person requests it; a different person issues it; it is closed with a note when
 the work is done, or revoked if it should not have been given. A request that is
 not issued is withdrawn or declined.
 
+The [Order board](15-web-interface.md#permits-on-a-card) of the web interface
+lists the permits of each order and offers these steps as buttons. This chapter
+describes them through the API, which the board calls.
+
 ## What a permit records
 
 | Field | Meaning |
@@ -55,7 +59,9 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" $API/work-permits/{id}/revoke
 
 ## Requesting a permit
 
-**API only.**
+**In the web interface:** **Request permit** on a card of the
+[Order board](15-web-interface.md#permits-on-a-card) sends a scope and no
+procedure. With the API:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA_TOKEN" -H "Content-Type: application/json" \
@@ -266,7 +272,9 @@ is issued.
 
 ## Finding permits
 
-**API only** — permits do not appear in the web interface.
+**In the web interface:** each card of the
+[Order board](15-web-interface.md#permits-on-a-card) lists the permits of its
+order, and nothing filters them. With the API:
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?order_id=3aec3779-…"
