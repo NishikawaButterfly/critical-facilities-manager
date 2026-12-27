@@ -83,6 +83,16 @@ jobs:
           alembic downgrade base
           alembic upgrade head
 
+      - name: Use the package without the checkout
+        # As a host that has the wheel and nothing else.
+        run: |
+          uv export --quiet --locked --only-group build --output-file "${RUNNER_TEMP}/build.txt"
+          uv build --wheel --build-constraints "${RUNNER_TEMP}/build.txt" --require-hashes
+          uv export --quiet --locked --no-default-groups --no-emit-project --no-header \
+            --output-file dist/tested-requirements.txt
+          bash .github/try-package.sh dist "${RUNNER_TEMP}/installation" \
+            "$(python -c "import cfm; print(cfm.__version__)")"
+
   postgres:
     name: PostgreSQL (migrations and full suite)
     runs-on: ubuntu-latest

@@ -29,6 +29,9 @@ dependencies = [
   "uvicorn[standard]>=0.30,<1",
 ]
 
+[project.scripts]
+cfm = "cfm.cli:main"
+
 [project.optional-dependencies]
 dev = [
   "httpx>=0.27,<1",
@@ -102,6 +105,7 @@ ignore = ["ANN401", "PLR0913"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101", "PLR2004"]
 "scripts/**/*.py" = ["T201"]
+"src/cfm/cli.py" = ["T201"]
 # Schema DDL in migration scripts is long by nature.
 "src/cfm/migrations/versions/*.py" = ["PLR0915"]
 

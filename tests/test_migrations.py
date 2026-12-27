@@ -162,7 +162,7 @@ async def test_startup_refuses_an_empty_unmigrated_database(tmp_path: Path) -> N
         db_auto_upgrade=False,
     )
     application = create_app(settings)
-    with pytest.raises(SchemaOutOfDateError, match="alembic upgrade head"):
+    with pytest.raises(SchemaOutOfDateError, match="cfm db upgrade head"):
         async with application.router.lifespan_context(application):
             pass  # pragma: no cover - startup must fail before this point
 
@@ -178,7 +178,7 @@ async def test_startup_refuses_a_pre_migration_schema(tmp_path: Path) -> None:
         engine.dispose()
     settings = Settings(database_url=url, docs_enabled=False, db_auto_upgrade=False)
     application = create_app(settings)
-    with pytest.raises(SchemaOutOfDateError, match="alembic stamp 0001"):
+    with pytest.raises(SchemaOutOfDateError, match="cfm db stamp 0001"):
         async with application.router.lifespan_context(application):
             pass  # pragma: no cover - startup must fail before this point
 
@@ -260,7 +260,7 @@ def test_ensure_fresh_schema_refuses_a_pre_migration_database(tmp_path: Path) ->
         Base.metadata.create_all(engine)
     finally:
         engine.dispose()
-    with pytest.raises(SchemaOutOfDateError, match="alembic stamp 0001"):
+    with pytest.raises(SchemaOutOfDateError, match="cfm db stamp 0001"):
         ensure_fresh_schema(url)
 
 
