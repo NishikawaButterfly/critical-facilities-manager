@@ -43,12 +43,17 @@ LOCATION_PARENT_KIND: dict[LocationKind, LocationKind | None] = {
 
 
 class AssetCriticality(StrEnum):
-    """How much a facility depends on the asset staying available."""
+    """How much a facility depends on the asset staying available, from least to most."""
 
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
     CRITICAL = "critical"
+
+    def reaches(self, threshold: AssetCriticality) -> bool:
+        """Whether this is as critical as ``threshold``, or more."""
+        levels = list(AssetCriticality)
+        return levels.index(self) >= levels.index(threshold)
 
 
 class AssetStatus(StrEnum):

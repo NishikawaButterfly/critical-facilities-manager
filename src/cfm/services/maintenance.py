@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, aliased
 from ..audit import jsonable, record_audit
 from ..domain import (
     ORDER_TRANSITIONS,
+    AssetCriticality,
     ConstraintKind,
     ConstraintStatus,
     MaintenanceOrderStatus,
@@ -233,6 +234,31 @@ def _check_mutual_exclusion(
     )
 
 
+def _check_permit(
+    session: Session, order: MaintenanceOrder, required_from: AssetCriticality | None
+) -> None:
+    """Refuse to start work that nobody has authorized, if its asset asks for a permit.
+
+    The permit is locked, so a request that closes or revokes it at the same time
+    waits for this start, or this start sees what that request left.
+    """
+    asset = session.get_one(Asset, order.asset_id)
+    if required_from is None or not AssetCriticality(asset.criticality).reaches(required_from):
+        return
+    issued = lock_rows(
+        session,
+        WorkPermit,
+        WorkPermit.order_id == order.id,
+        WorkPermit.status == WorkPermitStatus.ISSUED.value,
+    )
+    if not issued:
+        raise ConflictError(
+            "The maintenance order has no issued work permit, and work on its asset needs one "
+            "before it starts; request a permit on the order and have somebody else issue it.",
+            error_code="maintenance_order.permit_required",
+        )
+
+
 def _check_no_issued_permit(session: Session, order: MaintenanceOrder, ending: str) -> None:
     """Refuse to end the order while somebody is authorized to work on it.
 
@@ -263,6 +289,7 @@ def transition_order(
     readable: ColumnElement[bool],
     *,
     notes: str | None = None,
+    permit_required_from: AssetCriticality | None = AssetCriticality.LOW,
 ) -> MaintenanceOrder:
     """Move the order to ``to_status``, enforcing the guards on the way.
 
@@ -271,6 +298,10 @@ def transition_order(
     only to decide how much of a blocking order it may describe; it is
     required rather than defaulted so no future caller can forget it and
     quietly widen what a refusal discloses.
+
+    Only a start consults ``permit_required_from``, the criticality from which
+    an asset needs an issued permit, or ``None`` if no asset does. Its default
+    is the strict rule: a caller that forgets it is refused, not let through.
 
     Everything is decided on the order as it is once it is locked, not as the
     request first read it.
@@ -290,6 +321,7 @@ def transition_order(
             error_code="maintenance_order.invalid_transition",
         )
     if to_status is MaintenanceOrderStatus.IN_PROGRESS:
+        _check_permit(session, order, permit_required_from)
         _check_mutual_exclusion(session, order, readable)
     if to_status in _ENDING_THE_ORDER:
         _check_no_issued_permit(session, order, _ENDING_THE_ORDER[to_status])

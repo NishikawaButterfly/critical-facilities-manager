@@ -301,13 +301,6 @@ def _seed(session: Session) -> None:
     transition_order(
         session, SEED_ENGINEER, fan_repair, MaintenanceOrderStatus.SCHEDULED, SEED_READS_EVERYTHING
     )
-    transition_order(
-        session,
-        SEED_ENGINEER,
-        fan_repair,
-        MaintenanceOrderStatus.IN_PROGRESS,
-        SEED_READS_EVERYTHING,
-    )
 
     chiller_service = create_order(
         session,
@@ -325,12 +318,27 @@ def _seed(session: Session) -> None:
         MaintenanceOrderStatus.SCHEDULED,
         SEED_READS_EVERYTHING,
     )
+    chiller_permit = create_permit(
+        session,
+        SEED_ENGINEER,
+        order=chiller_service,
+        procedure_id=None,
+        scope="Annual service of chiller 1 with the unit isolated.",
+    )
+    transition_permit(session, SEED_REVIEWER, chiller_permit, WorkPermitStatus.ISSUED)
     transition_order(
         session,
         SEED_ENGINEER,
         chiller_service,
         MaintenanceOrderStatus.IN_PROGRESS,
         SEED_READS_EVERYTHING,
+    )
+    transition_permit(
+        session,
+        SEED_ENGINEER,
+        chiller_permit,
+        WorkPermitStatus.CLOSED,
+        note="Service finished; isolation removed and chiller back in automatic.",
     )
     transition_order(
         session,
@@ -425,7 +433,7 @@ def _seed(session: Session) -> None:
         ],
     )
 
-    # An issued permit on the in-progress fan repair, under the approved MOP.
+    # The fan repair starts once its permit is issued, under the approved MOP.
     fan_permit = create_permit(
         session,
         SEED_ENGINEER,
@@ -434,6 +442,13 @@ def _seed(session: Session) -> None:
         scope="Replace fan module 2 of CRAC unit 1; work confined to the unit enclosure.",
     )
     transition_permit(session, SEED_REVIEWER, fan_permit, WorkPermitStatus.ISSUED)
+    transition_order(
+        session,
+        SEED_ENGINEER,
+        fan_repair,
+        MaintenanceOrderStatus.IN_PROGRESS,
+        SEED_READS_EVERYTHING,
+    )
 
     # A second permit still waiting to be issued.
     create_permit(

@@ -14,6 +14,7 @@ import io
 import re
 from collections.abc import Callable, Iterator
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -57,6 +58,7 @@ from cfm.api.users import (
     delete_site_grant_endpoint,
     revoke_token_endpoint,
 )
+from cfm.config import Settings
 from cfm.database import Base, build_engine
 from cfm.domain import AssetStatus, PunchItemSeverity, UserRole
 from cfm.evidence import EvidenceStore
@@ -180,7 +182,9 @@ RETIRE = _asks(retire_procedure_endpoint, "approved")
 NEW_VERSION = _asks(create_new_version_endpoint, "approved")
 ISSUE = _asks(issue_permit, "requested")
 DECLINE = _asks(decline_permit, "requested", WorkPermitDecline(reason="Raised twice."))
-START = _asks(start_order, "order")
+START = _asks(
+    partial(start_order, settings=Settings(_env_file=None, permit_required_from="never")), "order"
+)
 RETIRE_PAIR = _asks(retire_constraint_endpoint, "pair")
 CLOSE = _asks(close_punch_item, "started", PunchItemClose(closing_note="Guard fitted."))
 CORRECT = _asks(

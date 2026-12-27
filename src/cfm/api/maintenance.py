@@ -24,7 +24,7 @@ from ..services.maintenance import (
     update_order,
 )
 from ..services.references import referenced
-from .deps import ActorDep, PageDep, SessionDep, SiteAccessDep
+from .deps import ActorDep, PageDep, SessionDep, SettingsDep, SiteAccessDep
 from .serializers import order_response
 
 router = APIRouter(prefix="/maintenance-orders", tags=["maintenance-orders"])
@@ -141,6 +141,7 @@ def start_order(
     session: SessionDep,
     actor: ActorDep,
     access: SiteAccessDep,
+    settings: SettingsDep,
 ) -> MaintenanceOrderResponse:
     order = read_order(session, order_id, access.readable(MaintenanceOrder))
     access.require_site(order.site_id)
@@ -154,6 +155,7 @@ def start_order(
             # refusal may describe: what this caller cannot fetch, it is
             # not told (see cfm.services.maintenance).
             access.readable(MaintenanceOrder),
+            permit_required_from=settings.permit_threshold,
         )
     )
 
