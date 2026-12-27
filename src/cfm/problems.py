@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -10,6 +11,9 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .errors import DomainError, RateLimitedError, RequestBodyTooLargeError
+from .evidence import EvidenceStoreError
+
+logger = logging.getLogger(__name__)
 
 PROBLEM_TYPE = "https://github.com/NishikawaButterfly/critical-facilities-manager#problem-details"
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -107,8 +111,22 @@ async def _handle_request_too_large(request: Request, exc: Exception) -> JSONRes
     )
 
 
+async def _handle_evidence_store_error(request: Request, exc: Exception) -> JSONResponse:
+    # The reason has a path of the server, and /health answers anybody.
+    logger.error("%s", exc)
+    return problem_response(
+        request,
+        status=503,
+        title="Evidence store unavailable",
+        detail="The evidence directory cannot take a file and give it back. "
+        "The log of the service says why.",
+        error_code="evidence.store_unavailable",
+    )
+
+
 def register_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(DomainError, _handle_domain_error)
+    app.add_exception_handler(EvidenceStoreError, _handle_evidence_store_error)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
     # Registered on the specific class so the oversized-upload abort keeps
     # its own error code instead of the generic HTTP one.

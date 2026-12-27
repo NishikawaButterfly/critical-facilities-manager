@@ -162,9 +162,9 @@ should touch it.
 - Anyone who can read the directory can read every attached file, with no
   token and no audit entry. Anyone who can write to it can destroy evidence
   (they cannot forge it: the path is the content hash).
-- The failure of getting permissions wrong is silent until the first upload,
-  because nothing is checked at startup — verified
-  ([Evidence storage](07-evidence-storage.md#what-a-broken-evidence-directory-does)).
+- With too few permissions the application does not start, and says so
+  ([Evidence storage](07-evidence-storage.md#when-the-directory-cannot-be-used)). With
+  too many it says nothing.
 
 ## 8. Set the limits deliberately
 

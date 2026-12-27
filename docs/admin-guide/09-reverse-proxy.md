@@ -256,9 +256,9 @@ nginx does not (its source). That is what those sources say: none of these
 proxies was run for this guide. With `--http h11` it makes no difference what
 the proxy does.
 
-h11 is written in Python and httptools in C. Measured with one client, the median
-health check took 3.0 ms instead of 2.9, and a listing of the demo's assets took
-about 9 ms with either.
+h11 is written in Python and httptools in C. Measured with one client, a request
+that only asked the database for `SELECT 1` took 3.0 ms instead of 2.9 in the median,
+and a listing of the demo's assets took about 9 ms with either.
 
 h11 also refuses two requests that httptools accepts, with a `400`: one over
 HTTP/1.1 without a `Host` header, which a proxy's health check may send, and one

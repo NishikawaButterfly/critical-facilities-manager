@@ -96,7 +96,15 @@ from cfm.schemas import (
 )
 from cfm.services.evidence import store_and_attach
 
-from .conftest import Work, interleave, refusal, refusal_of_the_second, request_on, trail
+from .conftest import (
+    Work,
+    interleave,
+    ready_store,
+    refusal,
+    refusal_of_the_second,
+    request_on,
+    trail,
+)
 
 WORK = {"asset_id": "ups-1", "site_id": "site", "title": "Battery cabinet"}
 
@@ -488,14 +496,14 @@ def _uploads(store: EvidenceStore, model: type[Any], record_id: str) -> Work:
 def test_an_upload_waits_for_the_end_of_its_record(
     engine: Engine, tmp_path: Path, closes: Work, writes: str, target: tuple[type[Any], str]
 ) -> None:
-    upload = _uploads(EvidenceStore(tmp_path / "evidence"), *target)
+    upload = _uploads(ready_store(tmp_path), *target)
     refused = refusal_of_the_second(engine, closes, writes, upload)
     assert refused == "evidence.target_not_active"
     assert trail(engine) == [f"{target[1]}: status_changed"]
 
 
 def test_a_result_waits_for_an_upload_under_way(engine: Engine, tmp_path: Path) -> None:
-    upload = _uploads(EvidenceStore(tmp_path / "evidence"), CommissioningTest, "test")
+    upload = _uploads(ready_store(tmp_path), CommissioningTest, "test")
     assert interleave(engine, upload, "INSERT INTO evidence_attachments", PASS) == [None, None]
     assert trail(engine) == ["test: evidence_attached", "test: status_changed"]
 

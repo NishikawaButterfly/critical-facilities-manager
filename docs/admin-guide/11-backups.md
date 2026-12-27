@@ -21,11 +21,15 @@ store at all.
 
 Executed: an evidence file was attached, a full backup was taken, and then the
 database alone was restored next to an empty evidence directory. The service
-started, and:
+[does not start](07-evidence-storage.md#when-the-directory-cannot-be-used), because the
+database records files that are not there.
+
+An evidence directory that is only older than the database is harder to notice. The
+service starts, and:
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.2","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
 ```
 
 Health is fine. The record is fine — the metadata endpoint still answers with

@@ -88,12 +88,13 @@ Every case below was executed:
 | `CFM_CORS_ORIGINS=https://ops.example.com` | `SettingsError: error parsing value for field "cors_origins" from source "EnvSettingsSource"`. It must be a **JSON array**: `["https://ops.example.com"]` |
 | `CFM_CORS_ORIGINS=[]` | Accepted; no browser origin is allowed |
 
-Two settings are **not** validated at startup, and both fail later instead:
+Two settings are checked by using them. A wrong value stops the application at
+start too, with an error of its own:
 
 | Setting and value | Result |
 |-------------------|--------|
 | `CFM_DATABASE_URL` wrong | Fails at startup, but as a database error, not a validation error — see below |
-| `CFM_EVIDENCE_DIR` wrong | Accepted at startup, even for a value that cannot be a directory (`???` was accepted). The failure arrives at the first upload, as `500` — see [Evidence storage](07-evidence-storage.md) |
+| `CFM_EVIDENCE_DIR` wrong | Fails at startup, with an error that names the directory and the reason — see [Evidence storage](07-evidence-storage.md#when-the-directory-cannot-be-used) |
 
 ### Database URLs that do not work
 
@@ -162,7 +163,7 @@ the database URL. Three things are observable from outside:
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.2","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
 
 $ curl -s http://localhost:8000/ui/config.json
 {"app_name":"Critical Facilities Manager API","app_version":"0.3.2","api_prefix":"/api/v1"}

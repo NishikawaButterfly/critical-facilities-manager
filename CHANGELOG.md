@@ -33,6 +33,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The version that the application reports is always the one of the code that is
   running (#41). `CFM_APP_VERSION` could change it, and is no longer a setting.
 
+- The application does not start with an evidence directory that it cannot use, nor
+  with an empty one when the database records stored files (#40). Before, it
+  started, `/health` was fine, and the uploads failed or went to the wrong disk.
+- `/health` also stores a few bytes in the evidence directory and reads them back
+  (#40). It has a new field, `evidence`, and answers 503 with
+  `evidence.store_unavailable` while the directory cannot be used or has no room for
+  one upload. An upload that cannot be stored gets the same answer in place of a
+  bare 500.
+  [Upgrading from 0.3.2](docs/admin-guide/13-upgrades.md#the-evidence-directory-is-checked)
+  says what to look at in a monitor.
+
 ### Fixed
 
 - A misspelled setting no longer goes unnoticed (#41). The application names, when

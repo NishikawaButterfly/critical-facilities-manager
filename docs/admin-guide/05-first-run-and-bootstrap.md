@@ -169,7 +169,7 @@ Confirm the installation from outside:
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.2","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
 ```
 
 Then read [Monitoring and health](14-monitoring-and-health.md) for what that

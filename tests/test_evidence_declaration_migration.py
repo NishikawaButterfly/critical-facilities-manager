@@ -240,14 +240,19 @@ def test_an_entry_of_a_removed_attachment_with_the_same_number_is_passed_over(
 
 
 @pytest.mark.anyio
-async def test_an_attachment_without_a_recorded_declaration_says_so(old: Release030) -> None:
+async def test_an_attachment_without_a_recorded_declaration_says_so(
+    old: Release030, tmp_path: Path
+) -> None:
     """The site that reads it is not told what the first uploader declared."""
     old.stored()
     old.attached("south", "first-uploader")
     later = old.attached("north", "ben", minutes=60)
     old.upgrade()
+    # The database records a file, so the application wants the store of that file.
+    store = tmp_path / "evidence"
+    (store / "objects").mkdir(parents=True)
     async with (
-        build_app(old.url) as app,
+        build_app(old.url, evidence_dir=store) as app,
         AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client,
     ):
         _, reader = await create_scoped_user(client, "reader", role="viewer", site_ids=["north"])

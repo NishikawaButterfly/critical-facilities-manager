@@ -42,6 +42,7 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
     version: str
     database: Literal["ok"]
+    evidence: Literal["ok"]
 
 
 class UserCreate(BaseModel):

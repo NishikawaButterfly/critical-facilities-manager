@@ -18,7 +18,7 @@ as an error, never as silently wrong bytes.
 
 This module is the only place that touches the object filesystem, and the
 rest of the application depends only on the small :class:`EvidenceStore`
-surface (``write`` / ``read_verified``), so an S3-compatible remote
+surface (``prepare`` / ``check`` / ``write`` / ``read_verified``), so an S3-compatible remote
 backend can replace the local directory later without touching callers.
 That remote backend is documented future work, deliberately not built yet.
 """
@@ -27,7 +27,9 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 from collections.abc import Iterable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
@@ -37,6 +39,14 @@ READ_CHUNK_BYTES = 1024 * 1024
 
 class EvidenceIntegrityError(Exception):
     """A stored object is missing or its bytes no longer match its hash."""
+
+
+class EvidenceStoreError(Exception):
+    """The evidence directory cannot take a file and give it back.
+
+    The message has the path of the directory, so it is for the log and not for
+    a response.
+    """
 
 
 @dataclass(frozen=True)
@@ -69,6 +79,75 @@ class EvidenceStore:
         """
         return self._objects / sha256_hex[:2] / sha256_hex[2:4] / sha256_hex
 
+    def prepare(self, *, has_files: bool) -> None:
+        """Make the store ready for use, or say why it cannot be.
+
+        ``has_files`` says that the database records stored files. The directory
+        of the objects has to exist then. Without it, the store is at another
+        place, or its volume is not mounted, and a new empty store would hide that.
+        """
+        if has_files and not self._objects.is_dir():
+            raise self.unusable(
+                "it holds no files, and the database records stored files. Look for a wrong "
+                "path, a volume that is not mounted, or a restore without the evidence. If the "
+                f"files are lost, create {_readable(self._objects)} to start without them"
+            )
+        try:
+            self._objects.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            raise self.unusable(error) from error
+        self.check()
+
+    def check(self, *, room_for: int = 0) -> None:
+        """Store a few bytes the way of an upload, read them back and remove them.
+
+        ``room_for`` is the size of a file for which the volume has to have room.
+        Raises :class:`EvidenceStoreError` if any of it fails.
+        """
+        self._require_objects()
+        content = uuid4().bytes
+        name = f"{uuid4()}.check"
+        incoming, stored = self._incoming / name, self._objects / name
+        try:
+            self._incoming.mkdir(exist_ok=True)
+            incoming.write_bytes(content)
+            incoming.replace(stored)
+            returned = stored.read_bytes()
+            stored.unlink()
+            free = shutil.disk_usage(self._objects).free
+        except OSError as error:
+            for left in (incoming, stored):
+                with suppress(OSError):
+                    left.unlink(missing_ok=True)
+            raise self.unusable(error) from error
+        if returned != content:
+            raise self.unusable("a file came back with other bytes than it was stored with")
+        if free < room_for:
+            raise self.unusable(
+                f"its volume has {free} bytes free, and one upload can have {room_for}"
+            )
+
+    def _require_objects(self) -> None:
+        """Refuse to go on without the directory of the objects.
+
+        :meth:`prepare` made it. If it is gone, so is the volume of the store, and
+        a file written now would land on the disk below it.
+        """
+        if not self._objects.is_dir():
+            raise self.unusable(
+                f"{_readable(self._objects)} was there when the application started and is "
+                "gone now. Its volume may not be mounted"
+            )
+
+    def unusable(self, reason: str | OSError) -> EvidenceStoreError:
+        """The error that says, for the log, why the directory cannot be used."""
+        if isinstance(reason, OSError):
+            reason = _said(reason)
+        directory = _readable(self._root)
+        return EvidenceStoreError(
+            f"The evidence directory {directory} (CFM_EVIDENCE_DIR) cannot be used: {reason}."
+        )
+
     def write(self, chunks: Iterable[bytes]) -> StoredObject:
         """Hash ``chunks`` while streaming them into the store.
 
@@ -81,7 +160,8 @@ class EvidenceStore:
         consuming ``chunks`` (including a caller aborting an oversized
         upload mid-stream) removes the partial file and re-raises.
         """
-        self._incoming.mkdir(parents=True, exist_ok=True)
+        self._require_objects()
+        self._incoming.mkdir(exist_ok=True)
         temp_path = self._incoming / f"{uuid4()}.part"
         digest = hashlib.sha256()
         size_bytes = 0
@@ -158,6 +238,17 @@ def _storage_root(root: Path) -> Path:
     if os.name == "nt" and not str(absolute).startswith("\\\\"):
         return Path(f"\\\\?\\{absolute}")
     return absolute
+
+
+def _said(error: OSError) -> str:
+    """What the system said about a file, and which file."""
+    said = error.strerror or str(error)
+    return f"{said}: {_readable(Path(error.filename))}" if error.filename else said
+
+
+def _readable(path: Path) -> str:
+    """The path as a person writes it, without the extended-length prefix of Windows."""
+    return str(path).removeprefix("\\\\?\\")
 
 
 def _fsync_directory(directory: Path) -> None:

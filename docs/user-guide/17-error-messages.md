@@ -456,6 +456,19 @@ you out, and will keep working if something else does.
 
 ---
 
+## 503: the evidence store is unavailable
+
+```
+{"status":503,"error_code":"evidence.store_unavailable",
+ "detail":"The evidence directory cannot take a file and give it back. The log of the service says why."}
+```
+
+The upload was not stored, and nothing is wrong with your file. The system cannot
+write to its evidence directory, for example because the disk is full. Tell whoever
+runs the installation, and upload the file again when it is repaired.
+
+---
+
 ## 500: evidence failed verification
 
 One 500 in this system is deliberate and means something specific:

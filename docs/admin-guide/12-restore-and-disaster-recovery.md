@@ -29,7 +29,7 @@ copies.
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.2","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
 ```
 
 **The record is complete.** `GET /audit-entries` reported `72` on the restored
@@ -41,8 +41,8 @@ with an installation-wide grant: any other token is told a total that
 
 **The evidence is really there.** Downloading the object attached just before
 the backup returned `200`, and the bytes were identical to what was uploaded.
-That check is the one that distinguishes a real restore from a database-only
-one, which reports healthy and fails only on download
+That check is the one that distinguishes a real restore from one with an older
+copy of the evidence, which reports healthy and fails only on download
 ([Backups](11-backups.md#why-a-database-backup-alone-is-incoherent)).
 
 **The append-only triggers came back with the schema.** They are part of the
@@ -129,7 +129,8 @@ directory from the last backup. Objects written after that backup are gone for
 good: the rows referencing them stay, the metadata still answers, and downloads
 answer `500 evidence.corrupted` forever. There is no repair and no way to blank
 the reference — the rows are append-only. Record which objects are affected
-while you still know the window.
+while you still know the window. Without any backup, the application starts only
+once you create the directory `objects/` in the store by hand.
 
 **The database is lost, the evidence survives.** Restore the database. Every
 object written after that backup becomes an orphan — present on disk,

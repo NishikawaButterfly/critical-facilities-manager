@@ -73,7 +73,7 @@ trail writable.
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.2","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
 ```
 
 Then four checks that between them touch every subsystem:
@@ -85,10 +85,11 @@ Then four checks that between them touch every subsystem:
 | Evidence | `GET /api/v1/evidence-objects/<known id>/content` | The store is reachable and verifying — this is the one that catches a lost `CFM_EVIDENCE_DIR` |
 | Frontend | `GET /ui/config.json` | The page can still configure itself |
 
-The evidence check is not optional. An upgrade that moves the working directory
-or the deployment path silently changes where a relative `CFM_EVIDENCE_DIR`
-points ([Installation](01-installation.md)), and the only symptom is a `500` the
-next time somebody opens a file.
+An upgrade that moves the working directory or the deployment path changes where a
+relative `CFM_EVIDENCE_DIR` points ([Installation](01-installation.md)). If nothing is
+there, the application does not start
+([Evidence storage](07-evidence-storage.md#when-the-directory-cannot-be-used)). If an
+older copy is there, only the evidence check shows it.
 
 ## Upgrading to 0.3.1
 
@@ -324,6 +325,17 @@ The application now says at start which `CFM_` variables have no effect
 first start: a variable in it may be a setting that never worked because of its
 spelling. `CFM_APP_VERSION` is one of them, because the version is no longer a
 setting. Remove it.
+
+### The evidence directory is checked
+
+The application no longer starts with an evidence directory that it cannot use, or
+with an empty one when the database records stored files
+([Evidence storage](07-evidence-storage.md#when-the-directory-cannot-be-used)). It used
+to start, and the uploads failed.
+
+`/health` has a new field, `evidence`, and answers `503` while the directory cannot be
+used. If something restarts the service when `/health` fails, let it leave a `503`
+alone: the process is well, and a restart mounts no volume and frees no space.
 
 ### Cancelling an order that has an issued permit
 

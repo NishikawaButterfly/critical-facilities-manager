@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from cfm import __version__
 from cfm.config import Settings
 from cfm.main import create_app
 
@@ -17,7 +18,7 @@ async def test_health(client: AsyncClient) -> None:
     response = await client.get("/api/v1/health")
     assert response.status_code == 200
     payload = response.json()
-    assert payload == {"status": "ok", "version": "0.3.2", "database": "ok"}
+    assert payload == {"status": "ok", "version": __version__, "database": "ok", "evidence": "ok"}
 
 
 async def test_unknown_route_returns_problem(client: AsyncClient) -> None:

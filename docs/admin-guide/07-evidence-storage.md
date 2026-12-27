@@ -10,7 +10,7 @@ about operating this system.
 
 ## The layout
 
-`CFM_EVIDENCE_DIR` is the root. Everything under it is created on demand.
+`CFM_EVIDENCE_DIR` is the root. The application creates everything under it.
 Verified, after a single upload into an empty directory:
 
 ```
@@ -34,11 +34,11 @@ The stored size equals the file size exactly: a 23-byte upload produced a
 23-byte object. There is no container, no compression, and no encryption at
 rest.
 
-**The directories are created lazily, at the first write — not at startup.**
-Verified: with `CFM_EVIDENCE_DIR` set to a path that did not exist, the
-application started, answered `/health` with `"status":"ok"`, and the directory
-still did not exist. See [What a broken evidence directory
-does](#what-a-broken-evidence-directory-does).
+**The application creates `incoming/` and `objects/` when it starts, and tries them
+out.** It stores a few bytes the way of an upload, reads them back, and removes
+them. If any of that fails, it does not start. `/health` does the same each time it
+is asked. A check that is cut off can leave a file with the ending `.check`, which is
+safe to delete.
 
 ## Write-once, and what that means for you
 
@@ -129,44 +129,43 @@ The application needs to create directories and files under
   permanent `500`.
 - Backup readers need read access only.
 
-## What a broken evidence directory does
+## When the directory cannot be used
 
-Two failures were produced deliberately. Both share a shape you should know:
-**the application starts, `/health` says `ok`, and only an upload fails.**
-
-**A directory the service cannot write to** (write permission denied):
+**The application does not start.** Its last line says which directory and why. Here
+the service may not write to it, and then the path is a file:
 
 ```
-HTTP 500
-Internal Server Error
+cfm.evidence.EvidenceStoreError: The evidence directory …/evidence (CFM_EVIDENCE_DIR) cannot be used: Access is denied: …/evidence/objects.
+cfm.evidence.EvidenceStoreError: The evidence directory …/evidence.txt (CFM_EVIDENCE_DIR) cannot be used: Cannot create a file when that file already exists: …/evidence.txt.
 ```
 
-with this in the service log:
+**Nor does it start with an empty directory if the database records stored files.**
+That is what a misspelled path, a volume that is not mounted, and a restore of the
+database alone look like:
 
 ```
-PermissionError: [WinError 5] Access is denied: '…\\readonly-evidence\\incoming'
+cfm.evidence.EvidenceStoreError: The evidence directory …/evidence (CFM_EVIDENCE_DIR) cannot be used: it holds no files, and the database records stored files. Look for a wrong path, a volume that is not mounted, or a restore without the evidence. If the files are lost, create …/evidence/objects to start without them.
 ```
 
-**`CFM_EVIDENCE_DIR` pointing at a file rather than a directory:**
+If the files really are lost, create the `objects` directory by hand. The
+application starts then, and each download of a lost file answers
+`500 evidence.corrupted`.
+
+**While the application runs, `/health` and the uploads answer `503`** as long as the
+directory cannot be used:
 
 ```
-HTTP 500
-Internal Server Error
+{"status":503,"error_code":"evidence.store_unavailable",
+ "detail":"The evidence directory cannot take a file and give it back. The log of the service says why."}
 ```
 
-```
-FileExistsError: [WinError 183] Cannot create a file when that file already exists: '…\\evidence-is-a-file.txt'
-```
+The reason is in the log of the service and not in the answer, because `/health`
+answers anybody. When the volume of the store goes away, an upload is refused and
+nothing is written to the disk below the mount point. Once the directory works again,
+so do both, without a restart.
 
-Note what the client gets: a bare `Internal Server Error`, **not** a
-problem-details body with an `error_code`. Storage-configuration failures escape
-the error handling that domain refusals go through, so an operator reporting
-"uploads give 500 with no error code" is describing this class of fault. The
-diagnosis lives in the service log, not in the response.
-
-Since nothing checks the directory at startup, check it yourself after any
-change to `CFM_EVIDENCE_DIR`, a host move, or a restore: attach one small file
-to a scratch record and download it again.
+`/health` also answers `503` when the volume has less room than one upload can have,
+`CFM_EVIDENCE_MAX_MB`. Smaller files may still fit, and the application still starts.
 
 ## Upload size and what enforces it
 
