@@ -3,13 +3,13 @@
 [← Migrations](04-migrations.md) · [Guide index](README.md) · [Next: Token lifecycle →](06-token-lifecycle.md)
 
 A migrated database has no users. No users means no tokens, and every route
-except `/health` needs one — including the route that creates users. The
-bootstrap script breaks that circle exactly once.
+except `/health` needs one — including the route that creates users.
+`cfm bootstrap` breaks that circle exactly once.
 
 ## Creating the first administrator
 
 ```
-$ python scripts/bootstrap_admin.py rowan-admin --display-name "Rowan Ellis"
+$ cfm bootstrap rowan-admin --display-name "Rowan Ellis"
 Created admin user 'rowan-admin' (id 1d4843ca-e1a0-42b3-9d14-34dc630b37d3).
 API token (label 'bootstrap'), shown once — store it now:
   <a 43-character secret, printed here and nowhere else>
@@ -27,10 +27,10 @@ Options:
 | `--token-label` | `bootstrap` | Label the minted token carries |
 | `--database-url` | `CFM_DATABASE_URL`, then the SQLite default | Target database |
 
-**The script migrates an empty database itself.** Verified: run against a
+**It migrates an empty database itself.** Verified: run against a
 SQLite path that did not exist, it created the file, brought it to head, and
-created the admin — `alembic current` afterwards printed `0009 (head)`. You do
-not need a separate `alembic upgrade head` before the first bootstrap. It will
+created the admin — `cfm db current` afterwards printed `0009 (head)`. You do
+not need a separate `cfm db upgrade head` before the first bootstrap. It will
 not migrate a database that has tables but no revision stamp; that case is
 reported instead, with the same advice as
 [Migrations](04-migrations.md#adopting-a-database-that-predates-migrations).
@@ -38,7 +38,7 @@ reported instead, with the same advice as
 ## It runs once, and only once
 
 ```
-$ python scripts/bootstrap_admin.py second-admin
+$ cfm bootstrap second-admin
 error: The database already contains users; the bootstrap only creates the first admin. Manage further users through the API with an admin token.
 ```
 
@@ -110,11 +110,11 @@ from day one.
 
 ## Seeding the demo dataset
 
-`scripts/seed_demo.py` fills a database with a fictional campus so the API and
+`cfm seed-demo` fills a database with a fictional campus so the API and
 the frontend have something to show. Real output:
 
 ```
-$ python scripts/seed_demo.py
+$ cfm seed-demo
 Seeded the demo dataset:
   api_tokens: 4
   assets: 7

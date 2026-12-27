@@ -27,8 +27,8 @@ SCRIPTS_PATH = Path(__file__).resolve().parent / "migrations"
 _STAMP_HINT = (
     "If this database was created by a release that predates migrations "
     "(tables built at startup), verify that its schema matches the current "
-    "models, adopt it with 'alembic stamp 0001', and then run "
-    "'alembic upgrade head'."
+    "models, adopt it with 'cfm db stamp 0001', and then run "
+    "'cfm db upgrade head'."
 )
 
 
@@ -88,13 +88,13 @@ def ensure_schema_current(database_url: str) -> None:
                 f"The configured database has tables but no Alembic revision stamp. {_STAMP_HINT}"
             )
         raise SchemaOutOfDateError(
-            "The configured database is empty. Run 'alembic upgrade head' "
+            "The configured database is empty. Run 'cfm db upgrade head' "
             "before starting the application, or set CFM_DB_AUTO_UPGRADE=true "
             "to let the application migrate at startup."
         )
     raise SchemaOutOfDateError(
         f"The database schema is at revision {current} but the application "
-        f"expects {head}. Run 'alembic upgrade head' before starting the "
+        f"expects {head}. Run 'cfm db upgrade head' before starting the "
         "application, or set CFM_DB_AUTO_UPGRADE=true to let the application "
         "migrate at startup."
     )

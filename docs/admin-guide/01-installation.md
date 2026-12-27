@@ -76,53 +76,31 @@ Building and installing the wheel (`pip install .`) puts this into
   tree are the files served.
 - `py.typed`, so type checkers see the annotations.
 
-What it does **not** ship, and what that costs you:
+Installing it also puts the command **`cfm`** next to the interpreter:
 
-| Not packaged | Consequence |
-|--------------|-------------|
-| `scripts/bootstrap_admin.py`, `scripts/seed_demo.py` | No command exists to create the first admin on a host that only has the wheel |
-| `scripts/preflight_upgrade_0_3_1.py` | No command exists to look at a database before the [upgrade to 0.3.1](13-upgrades.md#upgrading-to-031) |
-| `alembic.ini` | The `alembic` CLI has no configuration to find |
-| `.env.example`, `tests/`, `docs/` | No reference configuration, no self-test, no documentation on the host |
+| Command | What it does |
+|---------|--------------|
+| `cfm db …` | Migrates the database: Alembic's commands, as `cfm db upgrade head` ([Migrations](04-migrations.md)) |
+| `cfm bootstrap` | Creates the first administrator ([First run and bootstrap](05-first-run-and-bootstrap.md)) |
+| `cfm seed-demo` | Fills an empty database with the demo campus ([the same chapter](05-first-run-and-bootstrap.md#seeding-the-demo-dataset)) |
+| `cfm --version` | Prints the version |
 
-The distribution declares **no console entry points** — verified: the installed
-distribution's entry point list is empty, and the only executables in the
-environment's `Scripts`/`bin` directory come from dependencies (`alembic`,
-`uvicorn`, `fastapi`, and so on).
+`python -m cfm` is the same command, for when `cfm` is not on the `PATH`.
 
-Two consequences follow, and they drive the rest of this guide:
+So **the wheel is enough to run an installation.** CI installs it in an environment
+with nothing else, migrates a database, creates the first administrator, and starts
+the application, all without a checkout. What it does not have:
 
-**The `alembic` CLI only works from a checkout.** Run from anywhere else:
+| Not packaged | What for |
+|--------------|----------|
+| `scripts/preflight_upgrade_0_3_1.py` | Looking at a database before the [upgrade to 0.3.1](13-upgrades.md#upgrading-to-031) |
+| `alembic.ini` | The `alembic` command. `cfm db` does the same without it |
+| `.env.example`, `docs/` | A configuration to start from, and this guide |
+| `tests/` | The test suite |
 
-```
-$ alembic upgrade head
-FAILED: No 'script_location' key found in configuration.
-```
-
-**The functionality is still reachable, through the packaged helpers.** Both
-were verified from a clean virtual environment holding nothing but the wheel:
-
-```
-$ python -c "
-from cfm.config import get_settings
-from cfm.migrate import upgrade_to_head, current_revision, head_revision
-url = get_settings().database_url
-upgrade_to_head(url)
-print('head revision:', head_revision(), '| database now at:', current_revision(url))
-from cfm.bootstrap import bootstrap_admin
-result = bootstrap_admin('installed-admin', 'Installed Admin')
-print('bootstrapped:', result.username, '| token length:', len(result.token))
-"
-head revision: 0009 | database now at: 0009
-bootstrapped: installed-admin | token length: 43
-```
-
-**Recommendation: deploy from a checkout**, or from the source archive of a
-release, which has the same files. Install with `pip install -e .` from the
-cloned repository and keep the working tree in place. You then have
-`alembic.ini`, both scripts, and `.env.example` where the rest of this guide
-expects them. A wheel-only install is supported, but every migration and
-bootstrap step becomes a `python -c` invocation of the helpers above.
+The source archive of a release has all of these. `scripts/bootstrap_admin.py` and
+`scripts/seed_demo.py`, which earlier versions of this guide used, are still in it.
+They run `cfm bootstrap` and `cfm seed-demo`.
 
 ## What the project does not provide
 

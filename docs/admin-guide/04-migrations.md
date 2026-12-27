@@ -11,7 +11,7 @@ database that is not at the newest one.
 Nine revisions, linear, no branches:
 
 ```
-$ alembic history
+$ cfm db history
 0008 -> 0009 (head), One code for each site.
 0007 -> 0008, A declaration of its own for each evidence attachment.
 0006 -> 0007, The site that each audit entry concerns, next to the authority behind it.
@@ -23,19 +23,21 @@ $ alembic history
 <base> -> 0001, Schema baseline.
 ```
 
-`alembic heads` prints `0009 (head)`. Every command below reads
-`CFM_DATABASE_URL` (or `.env`, or the SQLite default) through the same settings
-object the application uses, so `alembic` always targets the database the
-application would serve. There is deliberately no `sqlalchemy.url` in
-`alembic.ini`.
+`cfm db` is Alembic's own command line, on the migrations inside the package. It
+works from any directory, with or without a checkout, and `cfm db --help` lists all
+its commands. `cfm db heads` prints `0009 (head)`.
 
-Run these from a checkout — the `alembic` CLI needs `alembic.ini`, which the
-wheel does not contain ([Installation](01-installation.md)).
+Every command below reads `CFM_DATABASE_URL` (or `.env`, or the SQLite default)
+through the same settings object the application uses, so it always targets the
+database the application would serve.
+
+From the root of a checkout, `alembic` in place of `cfm db` does the same, through
+`alembic.ini`. Only the commands that write a new revision need that way.
 
 ## Migrating a fresh database
 
 ```
-$ alembic upgrade head
+$ cfm db upgrade head
 INFO  [alembic.runtime.migration] Running upgrade  -> 0001, Schema baseline.
 INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, Site-scoped write authority.
 INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, Verifiable file evidence.
@@ -46,7 +48,7 @@ INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, The site that ea
 INFO  [alembic.runtime.migration] Running upgrade 0007 -> 0008, A declaration of its own for each evidence attachment.
 INFO  [alembic.runtime.migration] Running upgrade 0008 -> 0009, One code for each site.
 
-$ alembic current
+$ cfm db current
 0009 (head)
 ```
 
@@ -56,7 +58,7 @@ For SQLite the file is created by this command if it does not exist.
 
 Every run of the chain is one transaction, on SQLite as on PostgreSQL. If
 anything in it fails, nothing it did is kept: the schema and the stamp are as
-they were before the command, and `alembic current` still prints the revision
+they were before the command, and `cfm db current` still prints the revision
 the run started from. There is no half-applied revision to repair first; fix
 the cause and run the command again. `downgrade` and `stamp` run the same way.
 
@@ -107,7 +109,7 @@ Executed with a revision added after `0004` that catches the error of an
 byte-for-byte the same afterwards and still at `0004`:
 
 ```
-$ alembic upgrade head
+$ cfm db upgrade head
 INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
 INFO  [alembic.runtime.migration] Running upgrade 0004 -> carry_on, Catch a rejected insert and carry on.
@@ -168,7 +170,7 @@ calls `commit()` and creates another, on a database that was byte-for-byte the
 same afterwards and still at `0004`:
 
 ```
-$ alembic upgrade head
+$ cfm db upgrade head
 INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
 INFO  [alembic.runtime.migration] Running upgrade 0004 -> part_way, Commit half-way.
@@ -198,7 +200,7 @@ with a second process holding `BEGIN IMMEDIATE` on a database at `0003`, which
 was unchanged afterwards:
 
 ```
-$ alembic upgrade head
+$ cfm db upgrade head
 INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
 sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) database is locked
@@ -293,15 +295,15 @@ The helpers in `cfm.migrate` pass a URL and never need any of this.
 
 ### Scripts printed with `--sql`
 
-`alembic upgrade --sql` prints a run as SQL instead of executing it, wrapped
+`cfm db upgrade --sql` prints a run as SQL instead of executing it, wrapped
 the same way in one `BEGIN;` and one `COMMIT;`, on SQLite as on PostgreSQL. A
 script cannot include `0002` or `0006`, which read what is in the database: the
 first the `users` table, the second the records and the audit trail.
-`alembic upgrade 0002:0005 --sql` prints what is between them. A range that
+`cfm db upgrade 0002:0005 --sql` prints what is between them. A range that
 takes in `0006` stops with a message:
 
 ```
-$ alembic upgrade 0002:head --sql
+$ cfm db upgrade 0002:head --sql
 FAILED: Revision 0006 works out from the audit trail which site each record belongs to, so it needs the database and cannot be printed with --sql.
 ```
 
@@ -324,20 +326,20 @@ differ. All three refusals below are real startup output.
 **An empty database:**
 
 ```
-cfm.migrate.SchemaOutOfDateError: The configured database is empty. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
+cfm.migrate.SchemaOutOfDateError: The configured database is empty. Run 'cfm db upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
 ERROR:    Application startup failed. Exiting.
 ```
 
 **A database behind head** (this one was stamped `0003`):
 
 ```
-cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0009. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
+cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0009. Run 'cfm db upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
 ```
 
 **A database with tables but no Alembic stamp:**
 
 ```
-cfm.migrate.SchemaOutOfDateError: The configured database has tables but no Alembic revision stamp. If this database was created by a release that predates migrations (tables built at startup), verify that its schema matches the current models, adopt it with 'alembic stamp 0001', and then run 'alembic upgrade head'.
+cfm.migrate.SchemaOutOfDateError: The configured database has tables but no Alembic revision stamp. If this database was created by a release that predates migrations (tables built at startup), verify that its schema matches the current models, adopt it with 'cfm db stamp 0001', and then run 'cfm db upgrade head'.
 ```
 
 In every case the process exits non-zero without binding a port. A supervisor
@@ -383,10 +385,10 @@ executed.
 The procedure works when the schema really is the `0001` schema:
 
 ```
-$ alembic stamp 0001
+$ cfm db stamp 0001
 INFO  [alembic.runtime.migration] Running stamp_revision  -> 0001
 
-$ alembic upgrade head
+$ cfm db upgrade head
 INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, Site-scoped write authority.
 INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, Verifiable file evidence.
 INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, Database-level append-only enforcement for audit and evidence tables.
@@ -396,9 +398,9 @@ INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, The site that ea
 INFO  [alembic.runtime.migration] Running upgrade 0007 -> 0008, A declaration of its own for each evidence attachment.
 INFO  [alembic.runtime.migration] Running upgrade 0008 -> 0009, One code for each site.
 
-$ alembic current
+$ cfm db current
 0009 (head)
-$ alembic check
+$ cfm db check
 No new upgrade operations detected.
 ```
 
@@ -408,8 +410,8 @@ migrations that have nothing to do. Executed against a database built from the
 current models:
 
 ```
-$ alembic stamp 0001
-$ alembic upgrade head
+$ cfm db stamp 0001
+$ cfm db upgrade head
 sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) table site_grants already exists
 ```
 
@@ -421,13 +423,13 @@ itself says: compare the tables against the schema the target revision builds,
 and stamp the revision that matches what is actually there — not always `0001`.
 Take a backup first; recovering from a wrong stamp means restoring.
 
-## What `alembic check` proves
+## What `cfm db check` proves
 
 `check` autogenerates a migration against the live database and reports whether
 it would contain anything:
 
 ```
-$ alembic check
+$ cfm db check
 No new upgrade operations detected.
 ```
 
@@ -436,7 +438,7 @@ match the models.** Run against a database that is behind head it fails
 differently, before comparing anything:
 
 ```
-$ alembic check
+$ cfm db check
 ERROR [alembic.util.messaging] Target database is not up to date.
 FAILED: Target database is not up to date.
 ```
@@ -455,7 +457,7 @@ incidents, tests or punch items, no evidence and no audit entry made since
 `0007`, the whole chain reverses cleanly:
 
 ```
-$ alembic downgrade base
+$ cfm db downgrade base
 INFO  [alembic.runtime.migration] Running downgrade 0009 -> 0008, …
 INFO  [alembic.runtime.migration] Running downgrade 0008 -> 0007, …
 INFO  [alembic.runtime.migration] Running downgrade 0007 -> 0006, …
@@ -474,7 +476,7 @@ With one such audit entry in it, `0007` refuses, because the site it concerns
 would be lost. Executed on a database with 69:
 
 ```
-$ alembic downgrade 0006
+$ cfm db downgrade 0006
 FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```
 
@@ -483,12 +485,12 @@ was declared with it would be lost, and `0006` if there is one record of work.
 Each time the database stays as it was. Executed on a database at `0006` with 14 of them:
 
 ```
-$ alembic downgrade 0005
+$ cfm db downgrade 0005
 FAILED: Refusing to downgrade 0006: the site of every record (14) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```
 
 The revisions below `0006` do not ask. On a database that is at `0005` or earlier,
-`alembic downgrade 0002` drops the evidence tables with every row in them, and
+`cfm db downgrade 0002` drops the evidence tables with every row in them, and
 upgrading again brings back empty ones. The files stay on disk, and nothing says
 any more what they are.
 

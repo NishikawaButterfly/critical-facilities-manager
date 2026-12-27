@@ -30,7 +30,7 @@ $ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" \
 ### "The configured database is empty."
 
 ```
-cfm.migrate.SchemaOutOfDateError: The configured database is empty. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
+cfm.migrate.SchemaOutOfDateError: The configured database is empty. Run 'cfm db upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
 ERROR:    Application startup failed. Exiting.
 ```
 
@@ -38,21 +38,21 @@ ERROR:    Application startup failed. Exiting.
 `CFM_DATABASE_URL` pointing somewhere new — including a *relative* SQLite path
 resolving against a different working directory.
 
-**Fix.** `alembic upgrade head`, or run `scripts/bootstrap_admin.py`, which
-migrates an empty database itself. If you did not expect an empty database,
+**Fix.** `cfm db upgrade head`, or `cfm bootstrap`, which migrates an empty
+database itself. If you did not expect an empty database,
 check the URL before you migrate: creating a second empty database is how the
 first one goes missing.
 
 ### "The database schema is at revision X but the application expects Y."
 
 ```
-cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0009. Run 'alembic upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
+cfm.migrate.SchemaOutOfDateError: The database schema is at revision 0003 but the application expects 0009. Run 'cfm db upgrade head' before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the application migrate at startup.
 ```
 
 **Cause.** New code, un-migrated database. The normal state between step 2 and
 step 3 of an upgrade.
 
-**Fix.** `alembic upgrade head`, once, from one host
+**Fix.** `cfm db upgrade head`, once, from one host
 ([Upgrades](13-upgrades.md)). If the message is the other way round — the
 database ahead of the application — you are running old code against a migrated
 database; deploy the newer release rather than downgrading the schema.
@@ -60,7 +60,7 @@ database; deploy the newer release rather than downgrading the schema.
 ### "…has tables but no Alembic revision stamp."
 
 ```
-cfm.migrate.SchemaOutOfDateError: The configured database has tables but no Alembic revision stamp. If this database was created by a release that predates migrations (tables built at startup), verify that its schema matches the current models, adopt it with 'alembic stamp 0001', and then run 'alembic upgrade head'.
+cfm.migrate.SchemaOutOfDateError: The configured database has tables but no Alembic revision stamp. If this database was created by a release that predates migrations (tables built at startup), verify that its schema matches the current models, adopt it with 'cfm db stamp 0001', and then run 'cfm db upgrade head'.
 ```
 
 **Cause.** A database built before migrations existed, or one whose
@@ -307,16 +307,16 @@ $ alembic upgrade head
 FAILED: No 'script_location' key found in configuration.
 ```
 
-**Cause.** Run outside a checkout. `alembic.ini` is not part of the installed
-package.
+**Cause.** The `alembic` command, run outside a checkout. `alembic.ini` is not part
+of the installed package.
 
-**Fix.** Run from the repository, or use the packaged helpers
-([Installation](01-installation.md#what-the-package-ships)).
+**Fix.** Write `cfm db` in place of `alembic`. It works from any directory
+([Migrations](04-migrations.md#the-chain)).
 
 ### "Target database is not up to date."
 
 ```
-$ alembic check
+$ cfm db check
 ERROR [alembic.util.messaging] Target database is not up to date.
 FAILED: Target database is not up to date.
 ```
@@ -324,7 +324,7 @@ FAILED: Target database is not up to date.
 **Cause.** `check` compares models against a database that is behind head; it
 refuses before comparing.
 
-**Fix.** `alembic upgrade head`, then `check` again. A clean check reads
+**Fix.** `cfm db upgrade head`, then `check` again. A clean check reads
 `No new upgrade operations detected.` — and says nothing about triggers.
 
 ### "Refusing to upgrade to 0006", "to 0008" or "to 0009", and "Refusing to downgrade"
@@ -357,12 +357,12 @@ For the one about SQLite, run it with a Python whose
 ### "table site_grants already exists"
 
 ```
-$ alembic upgrade head
+$ cfm db upgrade head
 sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) table site_grants already exists
 ```
 
 **Cause.** The database was stamped at a revision it is not actually at —
-almost always `alembic stamp 0001` on a database that already had the later
+almost always `cfm db stamp 0001` on a database that already had the later
 tables. The upgrade replays migrations whose work is already done.
 
 **Fix.** Restore from backup and stamp the revision that matches the real
@@ -391,7 +391,7 @@ schema. This is why the stamp procedure says to verify first
 1. The status code and the whole body — especially `error_code`.
 2. The service log around the same moment, including any traceback.
 3. `curl -s $API/health` output.
-4. `alembic current` and `alembic check`.
+4. `cfm db current` and `cfm db check`.
 5. The values of `CFM_DATABASE_URL` (**with the password removed**) and
    `CFM_EVIDENCE_DIR`.
 6. Whether a proxy is in front, and the uvicorn command line.

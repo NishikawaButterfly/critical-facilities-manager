@@ -139,7 +139,7 @@ trigger to drop and put back is `trg_<table>_append_only`, the one append-only
 trigger of each table; the example was not executed there.
 
 A later release that adds a revision puts it after `0009` as well. The chain then
-has two ends, and `alembic upgrade head` stops with `Multiple head revisions are
+has two ends, and `cfm db upgrade head` stops with `Multiple head revisions are
 present`. Run `alembic merge heads` once, when you install that release, and
 then the upgrade. That was executed too, with a made-up next revision.
 

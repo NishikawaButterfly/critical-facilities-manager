@@ -29,9 +29,8 @@ CFM_DATABSE_URL is not a setting of this release, so it has no effect. Did you m
 
 The process goes on all the same, and the setting that was meant keeps its default.
 For `CFM_DATABASE_URL` that is a SQLite file in the working directory, so look for
-this line before you migrate: the `alembic` command and
-`scripts/bootstrap_admin.py` print it too. It names the variable and never shows its
-value.
+this line before you migrate: `cfm db` and `cfm bootstrap` print it too. It names the
+variable and never shows its value.
 
 ## The settings
 

@@ -14,6 +14,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   permit in a state of its own, `withdrawn` or `declined`. Before, the only way
   out was to issue the permit and revoke it, which recorded an authorization that
   nobody meant to give.
+- The command `cfm`, which the package installs (#42). `cfm db` migrates the
+  database, `cfm bootstrap` creates the first administrator, and `cfm seed-demo`
+  loads the demo. A host with nothing but the package can now set up and upgrade an
+  installation. Before, it needed the source archive as well. The scripts and the
+  `alembic` command still work from a checkout.
 
 ### Changed
 

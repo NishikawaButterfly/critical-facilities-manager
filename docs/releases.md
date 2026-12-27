@@ -22,18 +22,17 @@ It needs Python 3.12 or later. Download the files into one directory, and put th
 number of the release in place of `X.Y.Z`:
 
 ```bash
-tar --extract --file critical_facilities_manager-X.Y.Z.tar.gz
-cd critical_facilities_manager-X.Y.Z
 python -m venv .venv
-.venv/bin/python -m pip install --require-hashes --requirement ../critical-facilities-manager-X.Y.Z-requirements.txt
-.venv/bin/python -m pip install --no-deps ../critical_facilities_manager-X.Y.Z-py3-none-any.whl
+.venv/bin/python -m pip install --require-hashes --requirement critical-facilities-manager-X.Y.Z-requirements.txt
+.venv/bin/python -m pip install --no-deps critical_facilities_manager-X.Y.Z-py3-none-any.whl
+.venv/bin/cfm --version
 ```
 
-On Windows the programs of the environment are in `.venv\Scripts`. The directory is
-then what the [administrator guide](admin-guide/README.md) calls a checkout, with the
-tested versions of every package. Go on with its chapter on
-[configuration](admin-guide/02-configuration.md). For a newer release of an
-installation, read [Upgrades](admin-guide/13-upgrades.md) first.
+On Windows the programs of the environment are in `.venv\Scripts`. The environment has
+the tested versions of every package, and the command `cfm` for the steps that follow.
+Go on with the chapter on [configuration](admin-guide/02-configuration.md) of the
+administrator guide. For a newer release of an installation, read
+[Upgrades](admin-guide/13-upgrades.md) first.
 
 The package is not on PyPI, so do not install it from there by its name.
 
