@@ -79,6 +79,12 @@ ON_A_RECORD: dict[str, Write] = {
         "permit", "work_permit.not_found", {"json": {"completion_note": "Done."}}
     ),
     "POST /api/v1/work-permits/{permit_id}/revoke": Write("permit", "work_permit.not_found"),
+    "POST /api/v1/work-permits/{permit_id}/withdraw": Write(
+        "permit", "work_permit.not_found", {"json": {"reason": "Raised twice."}}
+    ),
+    "POST /api/v1/work-permits/{permit_id}/decline": Write(
+        "permit", "work_permit.not_found", {"json": {"reason": "Raised twice."}}
+    ),
     "POST /api/v1/work-permits/{permit_id}/evidence-files": Write(
         "permit", "work_permit.not_found", NOTE
     ),
@@ -490,6 +496,9 @@ async def test_every_write_records_the_grant_that_covered_it(  # noqa: PLR0915
     revoked = await write("POST work-permits", json=new_permit)
     await write("POST work-permits/{id}/issue", revoked, second)
     await write("POST work-permits/{id}/revoke", revoked)
+    for ending, headers in (("withdraw", caller), ("decline", second)):
+        request = await write("POST work-permits", json=new_permit)
+        await write(f"POST work-permits/{{id}}/{ending}", request, headers, json={"reason": "No."})
     await write("POST maintenance-orders/{id}/cancel", called_off)
     order, permit = own["order"], own["permit"]
     await write("POST maintenance-orders/{id}/evidence-files", order, **reading("order"))

@@ -326,6 +326,10 @@ async def test_a_permit_holds_the_asset_of_its_order(app: FastAPI, client: Async
     await _post(client, f"{path}/schedule")
     first = await create_permit(client, order["id"])
     second = await create_permit(client, order["id"])
+    # What was asked for and not granted holds nothing.
+    third, fourth = [await create_permit(client, order["id"]) for _ in range(2)]
+    await _post(client, f"work-permits/{third['id']}/withdraw", reason="Raised twice.")
+    await _post(client, f"work-permits/{fourth['id']}/decline", APPROVER, reason="No.")
     await _assert_the_asset_cannot_leave(
         client, asset["id"], "maintenance orders: 1, work permits: 2"
     )

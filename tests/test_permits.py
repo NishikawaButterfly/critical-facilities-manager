@@ -24,6 +24,8 @@ from .conftest import (
 
 pytestmark = pytest.mark.anyio
 
+Headers = dict[str, str]
+
 
 async def _order(client: AsyncClient, *steps: str, **overrides: Any) -> dict[str, Any]:
     """Create an order against a fresh asset and walk it through the given steps."""
@@ -186,10 +188,113 @@ async def test_revoke_with_an_optional_reason(client: AsyncClient) -> None:
 
 
 @pytest.mark.parametrize(
+    ("action", "headers", "actor", "status"),
+    [
+        ("withdraw", ACTOR, "test-engineer", "withdrawn"),
+        ("decline", APPROVER, "test-approver", "declined"),
+    ],
+)
+async def test_a_request_ends_without_an_authorization(
+    client: AsyncClient, action: str, headers: Headers, actor: str, status: str
+) -> None:
+    order = await _order(client, "schedule")
+    permit = await create_permit(client, order["id"])
+    url = f"/api/v1/work-permits/{permit['id']}"
+
+    ended = await client.post(
+        f"{url}/{action}", json={"reason": " Raised twice. "}, headers=headers
+    )
+
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["status"] == status
+    assert ended.json()["completion_note"] == "Raised twice."
+    assert ended.json()["issued_by"] is None
+    trail = await client.get(f"/api/v1/audit-entries?entity_id={permit['id']}")
+    ending, creation = trail.json()["items"]
+    assert creation["action"] == "created"
+    assert (ending["action"], ending["actor"]) == ("status_changed", actor)
+    assert ending["before"] == {"status": "requested", "completion_note": None}
+    assert ending["after"] == {"status": status, "completion_note": "Raised twice."}
+    listed = await client.get(f"/api/v1/work-permits?status={status}")
+    assert [item["id"] for item in listed.json()["items"]] == [permit["id"]]
+
+
+async def test_a_request_on_an_order_that_is_over_can_still_end(client: AsyncClient) -> None:
+    order = await _order(client, "schedule")
+    permit = await create_permit(client, order["id"])
+    await client.post(f"/api/v1/maintenance-orders/{order['id']}/cancel", headers=ACTOR)
+
+    ended = await client.post(
+        f"/api/v1/work-permits/{permit['id']}/withdraw",
+        json={"reason": "The order was cancelled."},
+        headers=ACTOR,
+    )
+
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["status"] == "withdrawn"
+
+
+@pytest.mark.parametrize(
+    ("action", "headers", "error_code"),
+    [
+        ("withdraw", APPROVER, "work_permit.withdrawer_must_be_requester"),
+        ("decline", ACTOR, "work_permit.decliner_must_differ"),
+    ],
+)
+async def test_a_request_is_withdrawn_by_its_requester_and_declined_by_another(
+    client: AsyncClient, action: str, headers: Headers, error_code: str
+) -> None:
+    order = await _order(client, "schedule")
+    permit = await create_permit(client, order["id"])
+    url = f"/api/v1/work-permits/{permit['id']}"
+
+    refused = await client.post(f"{url}/{action}", json={"reason": "No."}, headers=headers)
+
+    assert refused.status_code == 409
+    assert refused.json()["error_code"] == error_code
+    assert (await client.get(url)).json() == permit
+    trail = await client.get(f"/api/v1/audit-entries?entity_id={permit['id']}")
+    assert trail.json()["total"] == 1
+
+
+@pytest.mark.parametrize(("action", "headers"), [("withdraw", ACTOR), ("decline", APPROVER)])
+@pytest.mark.parametrize(
+    ("body", "error_code"),
+    [
+        (None, "api.validation_failed"),
+        ({"reason": ""}, "api.validation_failed"),
+        ({"reason": "  "}, "work_permit.reason_required"),
+    ],
+)
+async def test_a_request_does_not_end_without_a_reason(
+    client: AsyncClient,
+    action: str,
+    headers: Headers,
+    body: dict[str, str] | None,
+    error_code: str,
+) -> None:
+    order = await _order(client, "schedule")
+    permit = await create_permit(client, order["id"])
+    url = f"/api/v1/work-permits/{permit['id']}"
+
+    refused = await client.post(f"{url}/{action}", json=body, headers=headers)
+
+    assert refused.status_code == 422
+    assert refused.json()["error_code"] == error_code
+    assert (await client.get(url)).json()["status"] == "requested"
+
+
+@pytest.mark.parametrize(
     ("action", "prepare"),
     [
         ("close", []),
         ("revoke", []),
+        ("withdraw", ["issue"]),
+        ("decline", ["issue"]),
+        ("issue", ["decline"]),
+        ("revoke", ["decline"]),
+        ("withdraw", ["decline"]),
+        ("decline", ["decline"]),
         ("issue", ["issue"]),
         ("issue", ["issue", "close"]),
         ("close", ["issue", "close"]),
@@ -201,16 +306,23 @@ async def test_illegal_permit_transitions_rejected(
 ) -> None:
     order = await _order(client, "schedule")
     permit = await create_permit(client, order["id"])
+    bodies = {
+        "close": {"completion_note": "Done."},
+        "withdraw": {"reason": "Raised twice."},
+        "decline": {"reason": "Raised twice."},
+    }
     for step in prepare:
-        body = {"completion_note": "Done."} if step == "close" else None
         response = await client.post(
-            f"/api/v1/work-permits/{permit['id']}/{step}", json=body, headers=APPROVER
+            f"/api/v1/work-permits/{permit['id']}/{step}",
+            json=bodies.get(step),
+            headers=APPROVER,
         )
         assert response.status_code == 200, response.text
 
-    body = {"completion_note": "Done."} if action == "close" else None
     response = await client.post(
-        f"/api/v1/work-permits/{permit['id']}/{action}", json=body, headers=APPROVER
+        f"/api/v1/work-permits/{permit['id']}/{action}",
+        json=bodies.get(action),
+        headers=APPROVER,
     )
     assert response.status_code == 409
     assert response.json()["error_code"] == "work_permit.invalid_transition"
