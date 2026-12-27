@@ -135,15 +135,25 @@ class WorkPermitStatus(StrEnum):
     ISSUED = "issued"
     CLOSED = "closed"
     REVOKED = "revoked"
+    WITHDRAWN = "withdrawn"
+    DECLINED = "declined"
 
 
 PERMIT_TRANSITIONS: dict[WorkPermitStatus, frozenset[WorkPermitStatus]] = {
-    WorkPermitStatus.REQUESTED: frozenset({WorkPermitStatus.ISSUED}),
+    WorkPermitStatus.REQUESTED: frozenset(
+        {WorkPermitStatus.ISSUED, WorkPermitStatus.WITHDRAWN, WorkPermitStatus.DECLINED}
+    ),
     WorkPermitStatus.ISSUED: frozenset({WorkPermitStatus.CLOSED, WorkPermitStatus.REVOKED}),
     WorkPermitStatus.CLOSED: frozenset(),
     WorkPermitStatus.REVOKED: frozenset(),
+    WorkPermitStatus.WITHDRAWN: frozenset(),
+    WorkPermitStatus.DECLINED: frozenset(),
 }
-"""Allowed work permit transitions. Closed and revoked are terminal."""
+"""Allowed work permit transitions.
+
+An authorization that was given ends as closed or revoked. A request that never
+became one ends as withdrawn, by its requester, or declined, by somebody else.
+"""
 
 
 class IncidentSeverity(StrEnum):

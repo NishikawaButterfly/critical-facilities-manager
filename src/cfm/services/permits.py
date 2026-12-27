@@ -24,6 +24,8 @@ PERMITTABLE_ORDER_STATUSES = frozenset(
     {MaintenanceOrderStatus.SCHEDULED, MaintenanceOrderStatus.IN_PROGRESS}
 )
 
+_ENDS_THE_REQUEST = frozenset({WorkPermitStatus.WITHDRAWN, WorkPermitStatus.DECLINED})
+
 
 def permit_snapshot(permit: WorkPermit) -> dict[str, Any]:
     return {
@@ -135,6 +137,28 @@ def _no_longer_in_force(session: Session, permit: WorkPermit) -> ConflictError |
     return None
 
 
+def _check_actor(actor: str, permit: WorkPermit, to_status: WorkPermitStatus) -> None:
+    """A second person answers a request. Only the first takes it back."""
+    if to_status is WorkPermitStatus.WITHDRAWN and actor != permit.requested_by:
+        raise ConflictError(
+            f"A work permit can only be withdrawn by its requester ({permit.requested_by!r}); "
+            "anyone else can decline it.",
+            error_code="work_permit.withdrawer_must_be_requester",
+        )
+    if to_status is WorkPermitStatus.DECLINED and actor == permit.requested_by:
+        raise ConflictError(
+            f"A work permit must be declined by someone other than its requester "
+            f"({permit.requested_by!r}), who can withdraw it.",
+            error_code="work_permit.decliner_must_differ",
+        )
+    if to_status is WorkPermitStatus.ISSUED and actor == permit.requested_by:
+        raise ConflictError(
+            f"A work permit must be issued by someone other than its requester "
+            f"({permit.requested_by!r}).",
+            error_code="work_permit.issuer_must_differ",
+        )
+
+
 def transition_permit(
     session: Session,
     actor: str,
@@ -162,17 +186,17 @@ def transition_permit(
             "A completion note is required to close a work permit.",
             error_code="work_permit.completion_note_required",
         )
+    if to_status in _ENDS_THE_REQUEST and not cleaned_note:
+        raise RuleViolationError(
+            "A reason is required to withdraw or decline a work permit.",
+            error_code="work_permit.reason_required",
+        )
+    _check_actor(actor, permit, to_status)
+    if not_in_force is not None:
+        raise not_in_force
     before: dict[str, Any] = {"status": current.value}
     after: dict[str, Any] = {"status": to_status.value}
     if issuing:
-        if actor == permit.requested_by:
-            raise ConflictError(
-                f"A work permit must be issued by someone other than its requester "
-                f"({permit.requested_by!r}).",
-                error_code="work_permit.issuer_must_differ",
-            )
-        if not_in_force is not None:
-            raise not_in_force
         before["issued_by"] = permit.issued_by
         after["issued_by"] = actor
         permit.issued_by = actor

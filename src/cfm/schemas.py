@@ -276,6 +276,18 @@ class WorkPermitRevoke(BaseModel):
     reason: str | None = None
 
 
+class WorkPermitWithdraw(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1)
+
+
+class WorkPermitDecline(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1)
+
+
 class WorkPermitResponse(BaseModel):
     id: str
     order_id: str
