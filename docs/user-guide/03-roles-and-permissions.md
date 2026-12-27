@@ -429,7 +429,7 @@ A brand-new installation has no users, so nobody can call any endpoint. One
 command-line script breaks that circle:
 
 ```
-$ python scripts/bootstrap_admin.py rowan-admin --display-name "Rowan Ellis"
+$ cfm bootstrap rowan-admin --display-name "Rowan Ellis"
 ```
 
 It creates one admin and prints one token, once, and refuses to run if the

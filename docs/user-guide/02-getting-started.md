@@ -57,7 +57,7 @@ the fictional Camellia Demo Campus. It creates the whole worked example this
 manual uses, including four users and one token each:
 
 ```
-$ python scripts/seed_demo.py
+$ cfm seed-demo
 Seeded the demo dataset:
   api_tokens: 4
   assets: 7
@@ -83,7 +83,7 @@ Copy all four tokens before the terminal scrolls. They are shown once, exactly
 like real ones. The seed refuses to run twice:
 
 ```
-$ python scripts/seed_demo.py
+$ cfm seed-demo
 error: The database already contains locations or users; refusing to seed on top of existing data.
 ```
 

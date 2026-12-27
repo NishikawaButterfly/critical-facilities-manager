@@ -207,7 +207,7 @@ For whoever runs it.
 ### "The configured database is empty…"
 
 ```
-SchemaOutOfDateError: The configured database is empty. Run 'alembic upgrade head'
+SchemaOutOfDateError: The configured database is empty. Run 'cfm db upgrade head'
 before starting the application, or set CFM_DB_AUTO_UPGRADE=true to let the
 application migrate at startup.
 ```
@@ -230,11 +230,11 @@ an empty database.
 ### Nobody can authenticate on a fresh installation
 
 A new database has no users, so no token exists and no endpoint can be called.
-Break the circle with the bootstrap script, which creates one admin and prints
+Break the circle with `cfm bootstrap`, which creates one admin and prints
 one token, once:
 
 ```
-$ python scripts/bootstrap_admin.py rowan-admin --display-name "Rowan Ellis"
+$ cfm bootstrap rowan-admin --display-name "Rowan Ellis"
 ```
 
 It refuses to run if the database already has users.

@@ -20,7 +20,7 @@ Database and evidence directory, together, with the service stopped
 - the **revision the database is at**:
 
   ```
-  $ alembic current
+  $ cfm db current
   0004 (head)
   ```
 
@@ -40,7 +40,7 @@ refuse with the message in [Migrations](04-migrations.md).
 With the service still stopped:
 
 ```
-$ alembic upgrade head
+$ cfm db upgrade head
 ```
 
 Run this **once**, from one place. It is a deploy step, not a startup step; that
@@ -48,15 +48,15 @@ is the whole reason `CFM_DB_AUTO_UPGRADE` defaults to off
 ([Migrations](04-migrations.md#why-this-is-the-default)). Then confirm:
 
 ```
-$ alembic current
+$ cfm db current
 0009 (head)
-$ alembic check
+$ cfm db check
 No new upgrade operations detected.
 ```
 
 If the upgrade fails instead, it has changed nothing: it runs as one
 transaction ([Migrations](04-migrations.md#a-failed-run-changes-nothing)), and
-`alembic current` still prints the revision you wrote down in step 1. Fix the
+`cfm db current` still prints the revision you wrote down in step 1. Fix the
 cause and run it again, or reinstall the version you upgraded from, which still
 matches the database; there is nothing to restore. On SQLite the upgrade holds
 the database's write lock from start to finish, and with the service stopped
@@ -117,7 +117,7 @@ no stored row changes here either.
 
 ### Look before you migrate
 
-After installing the new code, and before `alembic upgrade head`, run the
+After installing the new code, and before `cfm db upgrade head`, run the
 preflight from the checkout. It applies the rules of the migration to the
 database that `CFM_DATABASE_URL` names and writes nothing. It prints how many
 records each rule places, how many more or fewer each site would read, and the
@@ -155,7 +155,7 @@ one that it can check. Then try the upgrade itself on a copy:
 
 ```
 $ cp cfm.db rehearsal.db
-$ CFM_DATABASE_URL=sqlite:///./rehearsal.db alembic upgrade head
+$ CFM_DATABASE_URL=sqlite:///./rehearsal.db cfm db upgrade head
 ```
 
 ### Where each record goes
@@ -204,7 +204,7 @@ neither the database nor the audit trail knows. The upgrade then stops before it
 changes anything:
 
 ```
-$ alembic upgrade head
+$ cfm db upgrade head
 FAILED: Refusing to upgrade to 0006: the data names no site for some records (3), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
 maintenance_orders c1d56e76-bac4-423d-b74e-ec1061329e82: asset ce6c7463-c796-44ca-bd5c-d434841bfb2d is not there, or not on a site
 maintenance_orders 0b6d4b45-b247-4702-85e1-faf3597b3984: asset ce6c7463-c796-44ca-bd5c-d434841bfb2d is not there, or not on a site
@@ -218,7 +218,7 @@ The upgrade also stops at an attachment if audit entries name it and none of the
 agrees with it about the record, the object and the hash:
 
 ```
-$ alembic upgrade head
+$ cfm db upgrade head
 FAILED: Refusing to upgrade to 0008: the audit trail contradicts some evidence attachments (1), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
 evidence_attachments 1: audit entry 66 names it and does not match its record, its object or the form of a declaration
 ```
@@ -262,7 +262,7 @@ application refused it too, but not when both were created at the same moment.
 If two sites share a code already, the upgrade stops before it changes anything:
 
 ```
-$ alembic upgrade head
+$ cfm db upgrade head
 FAILED: Refusing to upgrade to 0009: some sites share a code (1), and nothing has been changed. See 'Upgrading from 0.3.1' in docs/admin-guide/13-upgrades.md.
 CAMP-A: 95419bc3-c426-4937-bc88-bf7b9fd63743, d47606b8-83b8-4cd4-82ec-627f749fe0a5
 ```
@@ -389,7 +389,7 @@ a correct one.
 There is downtime, and the design assumes it. The service must be stopped while
 the database migrates, because the alternative is a running process writing
 against a schema that is changing under it. For the single-process deployments
-this release targets, that window is the length of `alembic upgrade head` plus a
+this release targets, that window is the length of `cfm db upgrade head` plus a
 restart.
 
 Zero-downtime upgrades are not supported: there is no support for running two
@@ -408,11 +408,11 @@ data in it. So `0008` refuses to go back once there is an evidence attachment,
 or a punch item, because what they added would be lost:
 
 ```
-$ alembic downgrade 0006
+$ cfm db downgrade 0006
 FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```
 
-On a database without any, `alembic downgrade base` runs, and leaves
+On a database without any, `cfm db downgrade base` runs, and leaves
 `alembic_version` and nothing else.
 
 So the rollback procedure is:
@@ -450,15 +450,15 @@ same four checks.
 ## A checklist you can copy
 
 ```
-[ ] Note the current version and `alembic current`
+[ ] Note the current version and `cfm db current`
 [ ] From 0.3.1 or earlier: look for sites that share a code
 [ ] Stop the service
 [ ] Back up the database AND the evidence directory
 [ ] Install the new code
 [ ] Going to 0.3.1: python scripts/preflight_upgrade_0_3_1.py
-[ ] alembic upgrade head        (once, from one host)
-[ ] alembic current             -> expect head
-[ ] alembic check               -> "No new upgrade operations detected."
+[ ] cfm db upgrade head        (once, from one host)
+[ ] cfm db current             -> expect head
+[ ] cfm db check               -> "No new upgrade operations detected."
 [ ] Confirm the append-only triggers still exist
 [ ] Start the service
 [ ] /health, /me, a known evidence download, /ui/config.json

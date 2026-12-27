@@ -105,8 +105,8 @@ entry without a site. The statement-level triggers also cover `TRUNCATE`, and an
 PostgreSQL has no `REPLACE`. That branch is exercised by CI rather than here.
 
 **Run this check after every restore.** Autogenerate cannot see triggers, so
-`alembic check` will report a clean schema whether or not they exist
-([Migrations](04-migrations.md#what-alembic-check-proves)). The query above is
+`cfm db check` will report a clean schema whether or not they exist
+([Migrations](04-migrations.md#what-cfm-db-check-proves)). The query above is
 the only proof.
 
 ## The four post-restore checks, as commands

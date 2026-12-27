@@ -123,7 +123,7 @@ site about its own assets. They carry the constraint's id, kind and name.
 - `installation` — covered by an installation-wide grant.
 - `site:c93a3f77-…` — covered by a grant on that site.
 - `null` — no site check applied. User management, token management, and
-  anything done by the seed or bootstrap scripts.
+  anything done by `cfm seed-demo` or `cfm bootstrap`.
 
 A site grant is recorded in preference to an installation-wide one when both
 would cover the write, so the entry names the narrowest authority that

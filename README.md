@@ -26,7 +26,7 @@ describes what the platform is and how it is built.
 
 - **Users, API tokens, and roles** — every request except `/health` carries
   an `Authorization: Bearer <token>` header. Tokens belong to users, are
-  minted by an admin (or the bootstrap script), can expire, and can be
+  minted by an admin (or by `cfm bootstrap`), can expire, and can be
   revoked; the secret is generated server-side, shown exactly once at
   creation, and stored only as a SHA-256 hash that is compared in constant
   time on lookup. Failed authentications are throttled per network source
@@ -270,7 +270,7 @@ python -m venv .venv
 # Activate .venv with the command for your shell, then:
 python -m pip install -e ".[dev]"
 python -m pytest
-python scripts/bootstrap_admin.py your-admin-name  # first run only; prints the admin token once
+cfm bootstrap your-admin-name  # first run only; prints the admin token once
 uvicorn cfm.main:app --reload
 ```
 
@@ -278,7 +278,7 @@ That takes the newest version of each package that `pyproject.toml` allows. CI
 tests the versions that `uv.lock` pins, and `uv sync --locked --extra dev`
 installs those. After a change of the requirements, run `uv lock`.
 
-The bootstrap script refuses to run once any user exists; from then on,
+`cfm bootstrap` refuses to run once any user exists; from then on,
 users and tokens are managed through the API with an admin token.
 
 Quality gates, run the same way as CI:
@@ -318,7 +318,7 @@ over the redundant UPS pair and the CRAC units) so the API is explorable
 immediately:
 
 ```bash
-python scripts/seed_demo.py
+cfm seed-demo
 uvicorn cfm.main:app --reload
 # then browse http://localhost:8000/docs
 ```
@@ -330,7 +330,7 @@ and printed exactly once (only hashes are stored); `cfm.demo.seed_demo`
 returns the same secrets programmatically, which is how the test suite
 reaches the seeded API deterministically.
 
-All demo data is synthetic. The script refuses to run against a database that
+All demo data is synthetic. The command refuses to run against a database that
 already contains locations or users.
 
 ## API
