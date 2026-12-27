@@ -73,6 +73,18 @@ on an asset does *not* set it to `under_maintenance` — the demo's UPS stayed
 a statement you make about the equipment, separately, when it becomes true.
 [Common workflows](16-common-workflows.md) shows where in a job to make it.
 
+**An asset does not become `operational` while it has a `blocking` punch item that
+is not closed.** That holds when it is accepted into service and when it returns
+from maintenance:
+
+```
+{"status":409,"error_code":"asset.blocking_punch_items",
+ "detail":"Asset 'UPS-C-01' cannot become operational while it has blocking punch items that are not closed (1); close them first."}
+```
+
+Close the item, which takes [a second person](12-punch-items.md#close-it),
+and try again. No other move looks at punch items.
+
 ### Changing status
 
 ```

@@ -24,6 +24,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   up, and with `never` orders start as before.
   [Upgrading from 0.3.2](docs/admin-guide/13-upgrades.md#orders-that-have-no-permit)
   says how to find the scheduled orders that have no permit.
+- An asset does not become `operational` while a `blocking` punch item on it is
+  not closed (#31). Before, `blocking` was a label with no effect. The transition
+  answers 409 with `asset.blocking_punch_items`. With the change above, the
+  criticality of an asset has an effect too, and the manual says what each one
+  does.
 
 ### Fixed
 

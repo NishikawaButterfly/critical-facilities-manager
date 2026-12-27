@@ -34,8 +34,8 @@ list; whatever you type becomes the type.
 **Audit entry** — One immutable line recording who changed what, when, on which
 site, and under which authorization *scope*. See [The audit trail](14-audit-trail.md).
 
-**Blocking** — The highest *punch item* severity. Conventionally
-means acceptance cannot proceed; blocks nothing in software.
+**Blocking** — The highest *punch item* severity. The asset it is on cannot become
+`operational` until the item is closed. On a location it blocks nothing.
 
 **Bootstrap** — The command-line script that creates the first admin on an empty
 installation, because no API call is possible without a token.

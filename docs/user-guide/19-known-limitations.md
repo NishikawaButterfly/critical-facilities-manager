@@ -99,8 +99,8 @@ exist:
   is no "any two of these four".
 - **Asset status is never inferred.** Work in progress does not make an asset
   `under_maintenance`, and completing an order does not put it back.
-- **`blocking` changes nothing.** It is a label; a `blocking` punch item blocks
-  nothing in software.
+- **A `blocking` punch item on a location blocks nothing.** Only on an asset does it
+  have an effect: the asset cannot become `operational` until the item is closed.
 - **Due dates do nothing.** No escalation, no alert, no status change.
 - **Nothing checks that a corrective order was done** before its incident is
   resolved.
