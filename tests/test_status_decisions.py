@@ -51,6 +51,7 @@ from cfm.api.procedures import (
     update_procedure_endpoint,
 )
 from cfm.api.punch_items import close_punch_item, start_punch_item
+from cfm.api.punch_items import create_punch_item_endpoint as raise_punch_item_endpoint
 from cfm.api.users import (
     create_site_grant_endpoint,
     create_token_endpoint,
@@ -60,7 +61,7 @@ from cfm.api.users import (
 )
 from cfm.config import Settings
 from cfm.database import Base, build_engine
-from cfm.domain import AssetStatus, PunchItemSeverity, UserRole
+from cfm.domain import AssetStatus, PunchItemCategory, PunchItemSeverity, UserRole
 from cfm.evidence import EvidenceStore
 from cfm.migrate import upgrade_to_head
 from cfm.models import (
@@ -88,6 +89,7 @@ from cfm.schemas import (
     IncidentCorrectiveOrder,
     ProcedureUpdate,
     PunchItemClose,
+    PunchItemCreate,
     SiteGrantCreate,
     WorkPermitCreate,
     WorkPermitDecline,
@@ -415,6 +417,28 @@ def test_a_request_is_issued_or_declined_and_not_both(
     refused = refusal_of_the_second(engine, first, "UPDATE work_permits SET status", second)
     assert refused == "work_permit.invalid_transition"
     assert trail(engine) == ["requested: status_changed"]
+
+
+def test_an_asset_does_not_enter_service_while_a_blocking_item_is_raised(engine: Engine) -> None:
+    with Session(engine) as session:
+        session.get_one(Asset, "ups-1").status = "under_maintenance"
+        session.commit()
+    item = PunchItemCreate(
+        asset_id="ups-1",
+        category=PunchItemCategory.SAFETY,
+        severity=PunchItemSeverity.BLOCKING,
+        title="Guard missing",
+    )
+    enter = AssetTransition(to_status=AssetStatus.OPERATIONAL)
+    refused = refusal_of_the_second(
+        engine,
+        _asks(raise_punch_item_endpoint, item),
+        "INSERT INTO punch_items",
+        _asks(transition_asset_endpoint, "ups-1", enter),
+    )
+    assert refused == "asset.blocking_punch_items"
+    with Session(engine) as session:
+        assert session.get_one(Asset, "ups-1").status == "under_maintenance"
 
 
 def test_a_note_waits_for_a_result_under_way(engine: Engine) -> None:
