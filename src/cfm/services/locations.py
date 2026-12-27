@@ -150,6 +150,8 @@ def update_location(
     location: Location,
     updates: dict[str, Any],
 ) -> Location:
+    if lock_row(session, Location, location.id, exclusive=True) is None:
+        raise _not_found(location.id)
     changes_before: dict[str, Any] = {}
     changes_after: dict[str, Any] = {}
     for field_name in ("code", "name"):

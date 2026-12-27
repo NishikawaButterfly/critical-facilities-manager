@@ -74,6 +74,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   lists them. [Upgrading from
   0.3.1](docs/admin-guide/13-upgrades.md#sites-that-share-a-code) says what to do
   then. (#74)
+- Renaming a location that is deleted at the same moment gets the `404
+  location.not_found` of a location that is gone, where it could get a `500`. Of
+  two renames at the same moment, the audit entry of the second starts from what
+  the first left. (#74)
 
 ## [0.3.1] - 2026-12-26
 

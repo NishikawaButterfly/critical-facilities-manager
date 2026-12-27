@@ -210,6 +210,30 @@ def test_a_deletion_records_the_location_as_the_lock_found_it(engine: Engine) ->
     assert entry.before["name"] == "Renamed"
 
 
+def _rename_the_site(name: str) -> conftest.Work:
+    return lambda session: update_location(session, "ada", _site(session), {"name": name})
+
+
+def test_a_rename_waits_for_a_deletion_under_way(engine: Engine) -> None:
+    refusals = conftest.interleave(
+        engine, _delete_the_site, "DELETE FROM locations", _rename_the_site("Renamed")
+    )
+    assert refusals == [None, "location.not_found"]
+
+
+def test_a_rename_records_what_the_one_before_it_left(engine: Engine) -> None:
+    refusals = conftest.interleave(
+        engine, _rename_the_site("First"), "INSERT INTO audit_entries", _rename_the_site("Second")
+    )
+    assert refusals == [None, None]
+    with Session(engine) as session:
+        renames = select(AuditEntry).where(AuditEntry.action == "updated").order_by(AuditEntry.id)
+        assert [(entry.before, entry.after) for entry in session.scalars(renames)] == [
+            ({"name": f"Campus {RELEASED}"}, {"name": "First"}),
+            ({"name": "First"}, {"name": "Second"}),
+        ]
+
+
 def test_the_site_of_an_asset_that_stands_elsewhere_stays(engine: Engine) -> None:
     """An asset names its site besides its location, and that is a reference too."""
     with Session(engine) as session:
