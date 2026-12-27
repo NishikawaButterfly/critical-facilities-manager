@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from collections import Counter
 from collections.abc import Sequence
 
 from alembic.config import CommandLine
@@ -16,9 +17,12 @@ from alembic.config import CommandLine
 from . import __version__
 from .bootstrap import BootstrapError, bootstrap_admin
 from .config import get_settings
+from .database import build_engine, build_session_factory
 from .demo import SeedError, seed_demo
 from .errors import DomainError
-from .migrate import SchemaOutOfDateError, build_alembic_config
+from .evidence import EvidenceStore
+from .migrate import SchemaOutOfDateError, build_alembic_config, ensure_schema_current
+from .reconcile import reconcile
 
 DATABASE_HELP = "SQLAlchemy database URL; defaults to CFM_DATABASE_URL or the SQLite default."
 
@@ -62,6 +66,36 @@ def _seed_demo(options: argparse.Namespace) -> int:
     return 0
 
 
+def _check_evidence(options: argparse.Namespace) -> int:
+    settings = get_settings()
+    ensure_schema_current(settings.database_url)
+    engine = build_engine(settings.database_url)
+    try:
+        found = reconcile(
+            build_session_factory(engine), EvidenceStore(settings.evidence_dir), read=options.read
+        )
+    finally:
+        engine.dispose()
+    for loss in found.losses:
+        reason = f" ({loss.reason})" if loss.reason else ""
+        print(f"{loss.kind} {loss.sha256}{reason}: {', '.join(loss.records) or 'no record'}")
+    for kind, files in (("unrecorded", found.unrecorded), ("unexpected", found.unexpected)):
+        for file in files:
+            print(f"{kind} {file.place} ({file.size_bytes} bytes)")
+    kinds = Counter(loss.kind for loss in found.losses)
+    lost = ", ".join(f"{kinds[kind]} {kind}" for kind in ("missing", "damaged", "unreadable"))
+    print(
+        f"{_files(found.recorded)} recorded: {found.recorded - len(found.losses)} found, {lost}. "
+        f"{_files(len(found.unrecorded))} unrecorded, {len(found.unexpected)} unexpected. "
+        + ("The content was read." if options.read else "Only sizes were compared: see --read.")
+    )
+    return 1 if found.losses else 0
+
+
+def _files(count: int) -> str:
+    return "1 file" if count == 1 else f"{count} files"
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cfm", description="Administer an installation.")
     parser.add_argument("--version", action="version", version=f"cfm {__version__}")
@@ -85,6 +119,18 @@ def _parser() -> argparse.ArgumentParser:
     demo = commands.add_parser("seed-demo", help="Fill an empty database with a synthetic campus.")
     demo.set_defaults(run=_seed_demo)
     demo.add_argument("--database-url", help=DATABASE_HELP)
+
+    evidence = commands.add_parser(
+        "check-evidence",
+        help="Compare what the database records with the files in the evidence directory.",
+        description="Compare what the database records with the files in the evidence directory. "
+        "It changes nothing. The exit code is 1 if a recorded file is missing, damaged or "
+        "unreadable.",
+    )
+    evidence.set_defaults(run=_check_evidence)
+    evidence.add_argument(
+        "--read", action="store_true", help="Also read each file and compare its hash."
+    )
     return parser
 
 

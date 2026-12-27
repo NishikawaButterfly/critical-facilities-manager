@@ -19,6 +19,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   loads the demo. A host with nothing but the package can now set up and upgrade an
   installation. Before, it needed the source archive as well. The scripts and the
   `alembic` command still work from a checkout.
+- `cfm check-evidence` compares what the database records with the files in the
+  evidence directory (#44). It names each recorded file that is missing, damaged or
+  unreadable, with the records that it is evidence of, and lists the stored files
+  that no row names. With `--read` it also compares the content of each file. It
+  changes nothing, and its exit status is 1 if a recorded file cannot be given back.
 
 ### Changed
 

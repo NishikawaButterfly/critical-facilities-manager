@@ -48,7 +48,7 @@ Each of these was verified against a running instance that reported
 
 | Green health, and yet | Evidence |
 |-----------------------|----------|
-| **Stored evidence is corrupt** | Health knows nothing about object integrity; corruption surfaces only on download, as `500 evidence.corrupted` |
+| **Stored evidence is missing or corrupt** | Health does not look at the files that are already stored. A lost file shows on its download, as `500 evidence.corrupted`, or in [`cfm check-evidence`](07-evidence-storage.md#comparing-the-store-with-the-database) |
 | **The disk will be full soon** | Health only looks for room for one more upload |
 | **The frontend is broken** | `/ui` is not touched by this check |
 | **A source is locked out** | The limiter is invisible here |
@@ -120,6 +120,7 @@ process, the logs, and the filesystem.
 | Process restarting | Supervisor restart count | A migration mismatch makes startup fail in a loop, with `SchemaOutOfDateError` in the log |
 | **Evidence volume free space** | Filesystem, below a threshold you set | Health turns to `503` only when there is no room for one more upload, which is late |
 | `500 evidence.corrupted` in access logs | Any occurrence | Storage fault, wrong directory, or a partial restore — never routine |
+| **Recorded evidence lost** | `cfm check-evidence` ends with exit status 1 | The store cannot give back a file that the record names. The output says which, and for which records |
 | Authentication lockouts | `Locked authentication source …` at the start of a log line | Someone is guessing, or a dead token is being retried ([Rate limiting in production](10-rate-limiting.md)) |
 | Unhandled tracebacks | `Traceback` in the log | Every one of the storage failures in this guide arrives this way |
 | Database size and audit growth | Row count or file size trend | The audit trail never shrinks; capacity planning is yours |
@@ -165,7 +166,9 @@ Two log-related cautions:
    `The evidence directory`, and `Traceback`.
 4. A daily download of a file that was attached long ago, alerting on anything but
    `200`.
-5. A record of the expected `version` string, compared against what `/health`
+5. `cfm check-evidence` once a day, and with `--read` as often as reading the whole
+   store allows, alerting on exit status 1.
+6. A record of the expected `version` string, compared against what `/health`
    reports after each deployment.
 
 ---

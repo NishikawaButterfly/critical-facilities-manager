@@ -16,7 +16,7 @@ The PostgreSQL equivalent differs only in how the database half is moved.
 4. **Point the configuration at both.** `CFM_DATABASE_URL` and
    `CFM_EVIDENCE_DIR` are not in the backup ([Backups](11-backups.md)); if the
    restore landed somewhere new, they have to say so.
-5. **Start the service and verify** — the four checks below.
+5. **Start the service and verify** — the five checks below.
 
 ## What a verified restore looks like
 
@@ -44,6 +44,15 @@ the backup returned `200`, and the bytes were identical to what was uploaded.
 That check is the one that distinguishes a real restore from one with an older
 copy of the evidence, which reports healthy and fails only on download
 ([Backups](11-backups.md#why-a-database-backup-alone-is-incoherent)).
+
+**No recorded file is missing.** The download looks at one file, and
+[`cfm check-evidence`](07-evidence-storage.md#comparing-the-store-with-the-database) at all of them. On
+another copy of a database and its evidence directory, taken together:
+
+```
+$ cfm check-evidence --read
+2 files recorded: 2 found, 0 missing, 0 damaged, 0 unreadable. 0 files unrecorded, 0 unexpected. The content was read.
+```
 
 **The append-only triggers came back with the schema.** They are part of the
 schema, created by migrations `0004` to `0008`, so a restore of the database
@@ -109,7 +118,7 @@ PostgreSQL has no `REPLACE`. That branch is exercised by CI rather than here.
 ([Migrations](04-migrations.md#what-cfm-db-check-proves)). The query above is
 the only proof.
 
-## The four post-restore checks, as commands
+## The five post-restore checks, as commands
 
 ```
 $ curl -s $API/health
@@ -117,6 +126,7 @@ $ curl -s -H "Authorization: Bearer $TOKEN" "$API/audit-entries?limit=1" | grep 
 $ curl -s -o /tmp/probe -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" \
     $API/evidence-objects/<a known object id>/content
 $ sqlite3 cfm.db "SELECT count(*) FROM sqlite_master WHERE type='trigger'"     # expect 19
+$ cfm check-evidence --read                                                    # expect exit status 0
 ```
 
 Keep a known object id with the backup documentation. Hunting for one during a
@@ -128,14 +138,24 @@ recovery is time you will not have.
 directory from the last backup. Objects written after that backup are gone for
 good: the rows referencing them stay, the metadata still answers, and downloads
 answer `500 evidence.corrupted` forever. There is no repair and no way to blank
-the reference — the rows are append-only. Record which objects are affected
-while you still know the window. Without any backup, the application starts only
-once you create the directory `objects/` in the store by hand.
+the reference — the rows are append-only. `cfm check-evidence` names each of them
+with the records that it was evidence of. Here the database is newer than the
+evidence by one file:
+
+```
+$ cfm check-evidence
+missing d092504b…f0764919: maintenance order 70a0f432-f8bc-4dab-8211-5728d149c9f1
+3 files recorded: 2 found, 1 missing, 0 damaged, 0 unreadable. 0 files unrecorded, 0 unexpected. Only sizes were compared: see --read.
+```
+
+Keep that list with the record of the incident. Without any backup, the application
+starts only once you create the directory `objects/` in the store by hand.
 
 **The database is lost, the evidence survives.** Restore the database. Every
 object written after that backup becomes an orphan — present on disk,
 referenced by nothing, invisible to the API. Harmless, and reusable: if the same
-file is uploaded again it lands on the same path.
+file is uploaded again it lands on the same path. `cfm check-evidence` lists each
+as `unrecorded`.
 
 **One evidence object is corrupt.** Copy that one file back from a backup, to
 the same path. Nothing else needs to change, because the path is the hash, and
@@ -155,9 +175,10 @@ problem; see [Migrations](04-migrations.md).
   of the size this release targets.
 - **The audit trail is the source of truth about the gap.** Compare its total
   before and after; the difference is what the incident cost.
-- **Nothing reconciles the two halves for you.** There is no command that lists
-  rows whose objects are missing. To find them, walk `evidence_objects` and
-  check for a file at `objects/<first 2>/<next 2>/<hash>` for each.
+- **`cfm check-evidence` compares the two halves, and repairs neither.** It lists
+  the recorded files that the store cannot give back and the stored files that no
+  row names ([Evidence storage](07-evidence-storage.md#comparing-the-store-with-the-database)).
+  Putting a file back is still a copy from a backup.
 
 ## After any restore, tell the operators
 

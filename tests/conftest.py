@@ -106,9 +106,9 @@ async def build_app(database_url: str, **settings_overrides: Any) -> AsyncIterat
     """A migrated, seeded application; overrides feed extra Settings fields.
 
     The evidence store defaults to a directory next to the SQLite database
-    file — or to a temporary directory for a server database such as the
-    CI PostgreSQL run — so no test ever writes evidence into the working
-    directory.
+    file — or to one inside a temporary directory for a server database such
+    as the CI PostgreSQL run — so no test ever writes evidence into the working
+    directory, and a test that moves its store aside does not meet another one.
     """
     with ExitStack() as stack:
         if "evidence_dir" not in settings_overrides:
@@ -117,7 +117,7 @@ async def build_app(database_url: str, **settings_overrides: Any) -> AsyncIterat
                 settings_overrides["evidence_dir"] = database_path.parent / "evidence"
             else:
                 temporary_dir = stack.enter_context(TemporaryDirectory(prefix="cfm-test-evidence-"))
-                settings_overrides["evidence_dir"] = Path(temporary_dir)
+                settings_overrides["evidence_dir"] = Path(temporary_dir) / "evidence"
         # Most tests start an order for another reason than its permit.
         # tests/test_permit_before_work.py has the rule as it is by default.
         settings_overrides.setdefault("permit_required_from", "never")

@@ -118,6 +118,45 @@ the identical content. Three things follow for an administrator:
    is a pure function of the content, so restoring the file from a backup to
    the same path makes the download work again with nothing else touched.
 
+## Comparing the store with the database
+
+`cfm check-evidence` takes each stored file that the database records and looks for it
+in the evidence directory. It changes nothing in either, and it can run while the
+service does. On a healthy installation:
+
+```
+$ cfm check-evidence
+3 files recorded: 3 found, 0 missing, 0 damaged, 0 unreadable. 0 files unrecorded, 0 unexpected. Only sizes were compared: see --read.
+```
+
+With `--read` it also reads each file and compares its hash, as a download does. Allow
+the time that reading the whole store takes. Here one file had been deleted, a byte had
+been added to another, and an upload had been cut off:
+
+```
+$ cfm check-evidence --read
+missing a31f570a…489b2761: punch item 87b1d305-8410-4ce8-b5b4-16dfda6c3e6c
+damaged f5661b0e…16ae2eff (35 bytes in place of 34): maintenance order c316d10b-43c6-492f-9a33-b588afad983a
+unexpected incoming/7d1c.part (5 bytes)
+3 files recorded: 1 found, 1 missing, 1 damaged, 0 unreadable. 0 files unrecorded, 1 unexpected. The content was read.
+```
+
+The hashes are shortened here. A line about a recorded file ends with the records that
+the file is evidence of. The exit status is 1 if a recorded file is missing, damaged or
+unreadable, and 0 otherwise, so a scheduled job can call somebody.
+
+| Line | What it means | What to do |
+|------|---------------|------------|
+| `missing` | The database records the file, and it is not in the store | Copy it back from a backup, to the same path. Until then its downloads answer `500 evidence.corrupted` |
+| `damaged` | The file has another size, or with `--read` another content | The same |
+| `unreadable` | The file is there, and reading it failed. The line gives the reason | Usually the permissions of the service account |
+| `unrecorded` | A file at the place of its hash that no row names | Nothing. An upload leaves one when the service stops before the row is written, and so does a store that is newer than the database. The same content uploaded again uses it |
+| `unexpected` | Any other file: the part of an upload that was cut off, or a file that something else put there | Look at it. The command removes nothing |
+
+Without `--read`, a file of the right size and another content passes. The part of an
+upload is listed once nothing has written to it for a minute, so an upload under way is
+not reported.
+
 ## Permissions
 
 The application needs to create directories and files under
@@ -220,7 +259,8 @@ Two practical notes:
   bytes and committing the row leaves an object no row references. It is
   invisible to the API and will be reused if the same content is uploaded
   again. There is no garbage collection, and writing one is not safe without
-  knowing what the rows reference.
+  knowing what the rows reference. `cfm check-evidence` lists them as
+  `unrecorded`.
 - **Monitor free space on the evidence volume.** A full disk was not simulated
   here, but it fails on the same code path that produced the permission error
   above, so expect the same unstructured `500` with the operating system's
@@ -235,7 +275,8 @@ and a setting change:
 1. Stop the service.
 2. Copy the directory, preserving the tree under `objects/`.
 3. Point `CFM_EVIDENCE_DIR` at the new location.
-4. Start the service and download one known object to confirm.
+4. Start the service and download one known object to confirm, or run
+   `cfm check-evidence --read` for all of them.
 
 Step 4 is not optional: a wrong path produces exactly the same `500
 evidence.corrupted` as a corrupted file, and you want to learn that now rather
