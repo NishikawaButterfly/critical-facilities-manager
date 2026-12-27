@@ -4,7 +4,8 @@
 
 A work permit is the authorization to carry out one maintenance order. One
 person requests it; a different person issues it; it is closed with a note when
-the work is done, or revoked if it should not have been given.
+the work is done, or revoked if it should not have been given. A request that is
+not issued is withdrawn or declined.
 
 ## What a permit records
 
@@ -13,10 +14,10 @@ the work is done, or revoked if it should not have been given.
 | `order_id` | The maintenance order it authorizes. Required. |
 | `procedure_id` | The approved procedure the work will follow. Optional. |
 | `scope` | Free text: what exactly is authorized, and what is not. Required. |
-| `status` | `requested`, `issued`, `closed`, or `revoked`. |
+| `status` | `requested`, `issued`, `closed`, `revoked`, `withdrawn`, or `declined`. |
 | `requested_by` | Username of whoever asked. Set automatically. |
 | `issued_by` | Username of whoever authorized. Set automatically on issue. |
-| `completion_note` | The closing note, or the revocation reason. |
+| `completion_note` | The closing note, or the reason of a permit that was revoked, withdrawn or declined. |
 
 The `scope` field is the permit. Everything else is metadata; the scope is
 where you write what the permit actually covers, in the words a technician on
@@ -28,39 +29,29 @@ site will read. From the demo campus:
 ## The state machine
 
 ```
-requested ──▶ issued ──┬──▶ closed
-                       └──▶ revoked
+requested ──┬──▶ issued ──┬──▶ closed
+            │             └──▶ revoked
+            ├──▶ withdrawn
+            └──▶ declined
 ```
 
 | Status | What it means | May move to |
 |--------|---------------|-------------|
-| `requested` | Asked for. Not authorization to do anything. | `issued` |
+| `requested` | Asked for. Not authorization to do anything. | `issued`, `withdrawn`, `declined` |
 | `issued` | Authorized. **Its order can be neither completed nor cancelled** until it leaves this state. | `closed`, `revoked` |
 | `closed` | Work finished under it, with a note. **Terminal.** | — |
-| `revoked` | Withdrawn. **Terminal.** | — |
+| `revoked` | The authorization was taken back. **Terminal.** | — |
+| `withdrawn` | Whoever asked for it took the request back. It never authorized anything. **Terminal.** | — |
+| `declined` | Somebody else refused the request. It never authorized anything. **Terminal.** | — |
 
-### A requested permit cannot be withdrawn
-
-There is no route out of `requested` except issuing. A permit asked for by
-mistake, or superseded before anyone got to it, cannot be cancelled, deleted, or
-declined:
+Closing and revoking end an authorization, so a permit that was only requested
+takes neither:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" $API/work-permits/{id}/revoke
 {"status":409,"error_code":"work_permit.invalid_transition",
- "detail":"Work permit status cannot change from 'requested' to 'revoked'; allowed: issued."}
-
-$ curl -X POST … /close
-{"status":409,"error_code":"work_permit.invalid_transition",
- "detail":"Work permit status cannot change from 'requested' to 'closed'; allowed: issued."}
+ "detail":"Work permit status cannot change from 'requested' to 'revoked'; allowed: declined, issued, withdrawn."}
 ```
-
-The only way to clear an unwanted request is to **issue it and then revoke it**
-— which puts a real authorization on the record for the moment in between, and
-names a second person as its issuer. That is the practical route today; the
-audit trail will show both steps seconds apart. Once the order is done or
-cancelled, or the procedure is retired, that route is closed too, and the request
-stays `requested`. See [Known limitations](19-known-limitations.md).
 
 ## Requesting a permit
 
@@ -156,6 +147,43 @@ restrict issuing to a named group. The control is only that it is a second
 person. If your site requires a specific authorizing engineer, that is a
 procedural control outside this system.
 
+## Withdrawing or declining a request
+
+A request that will not be issued ends in one of two ways. Which one depends on
+who ends it, and both need a reason:
+
+| Who | Action | Status |
+|-----|--------|--------|
+| Whoever requested the permit | `/withdraw` | `withdrawn` |
+| Anybody else with authority over the site | `/decline` | `declined` |
+
+```
+$ curl -X POST -H "Authorization: Bearer $PRIYA_TOKEN" -H "Content-Type: application/json" \
+    -d '{"reason":"Raised twice; the other request covers this work."}' \
+    $API/work-permits/{id}/withdraw
+{ ... "status": "withdrawn", "requested_by": "priya-eng", "issued_by": null,
+      "completion_note": "Raised twice; the other request covers this work.", ... }
+```
+
+Each one refuses the other person:
+
+```
+$ curl -X POST -H "Authorization: Bearer $MARCO_TOKEN" … /withdraw
+{"status":409,"error_code":"work_permit.withdrawer_must_be_requester",
+ "detail":"A work permit can only be withdrawn by its requester ('priya-eng'); anyone else can decline it."}
+
+$ curl -X POST -H "Authorization: Bearer $PRIYA_TOKEN" … /decline
+{"status":409,"error_code":"work_permit.decliner_must_differ",
+ "detail":"A work permit must be declined by someone other than its requester ('priya-eng'), who can withdraw it."}
+```
+
+The reason is stored in `completion_note`, as for a revoked permit, and the
+audit trail names who ended the request. The permit was never issued, so nobody
+reads an authorization in the record that nobody gave.
+
+Both also work when the permit can no longer be issued, because its order is over
+or its procedure is retired.
+
 ## Closing a permit
 
 ```
@@ -231,7 +259,7 @@ $ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?status=issued"
 | Parameter | Effect |
 |-----------|--------|
 | `order_id` | Permits for one order |
-| `status` | `requested`, `issued`, `closed`, `revoked` |
+| `status` | `requested`, `issued`, `closed`, `revoked`, `withdrawn`, `declined` |
 
 `?status=requested` is the queue of permits waiting for someone to issue them.
 It also holds those that can no longer be issued. `?status=issued` is the list

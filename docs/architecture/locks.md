@@ -51,7 +51,7 @@ and that one waits for nothing more.
 
 | Request | Locks, in order | So that |
 |---------|-----------------|---------|
-| Change the status of an asset, order, incident, commissioning test, punch item, procedure or token; close or revoke a permit | The row, exclusively | The status it checks is the one it replaces |
+| Change the status of an asset, order, incident, commissioning test, punch item, procedure or token; close, revoke, withdraw or decline a permit | The row, exclusively | The status it checks is the one it replaces |
 | Edit or move an asset | The asset, exclusively; its new location, shared | Nobody opens work on it while it moves |
 | Open an order, incident, commissioning test or punch item | The asset or location it names, shared | That does not move or disappear meanwhile |
 | Create an asset, or a location under another | The location it goes into, shared | That is not deleted meanwhile |

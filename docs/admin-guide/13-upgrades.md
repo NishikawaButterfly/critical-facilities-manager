@@ -317,6 +317,8 @@ allowed.
 
 ## Upgrading from 0.3.2
 
+### Cancelling an order that has an issued permit
+
 An order with an issued permit can no longer be cancelled.
 `POST /maintenance-orders/{id}/cancel` answers 409 with
 `maintenance_order.open_permit`, as `/complete` already did. A program that
@@ -325,6 +327,13 @@ cancels orders has to close or revoke their issued permits first.
 The upgrade does not change a permit that an earlier release left issued on a
 cancelled order. [The query above](#permits-issued-on-an-order-that-is-over)
 finds them.
+
+### Two new states of a permit
+
+A permit that is only requested can now end as `withdrawn` or `declined`. A
+program that reads the `status` of a permit has to know both. The upgrade changes
+no permit, and requests that nobody will issue can be ended with `/withdraw` or
+`/decline`, also when their order is over.
 
 ## Downtime
 

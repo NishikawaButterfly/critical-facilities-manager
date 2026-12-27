@@ -13,8 +13,10 @@ from ..schemas import (
     Page,
     WorkPermitClose,
     WorkPermitCreate,
+    WorkPermitDecline,
     WorkPermitResponse,
     WorkPermitRevoke,
+    WorkPermitWithdraw,
 )
 from ..services.permits import create_permit, read_permit, transition_permit
 from ..services.references import referenced
@@ -137,5 +139,47 @@ def revoke_permit(
             permit,
             WorkPermitStatus.REVOKED,
             note=reason,
+        )
+    )
+
+
+@router.post("/{permit_id}/withdraw", response_model=WorkPermitResponse)
+def withdraw_permit(
+    permit_id: str,
+    payload: WorkPermitWithdraw,
+    session: SessionDep,
+    actor: ActorDep,
+    access: SiteAccessDep,
+) -> WorkPermitResponse:
+    permit = read_permit(session, permit_id, access.readable(WorkPermit))
+    access.require_site(permit.site_id)
+    return work_permit_response(
+        transition_permit(
+            session,
+            actor,
+            permit,
+            WorkPermitStatus.WITHDRAWN,
+            note=payload.reason,
+        )
+    )
+
+
+@router.post("/{permit_id}/decline", response_model=WorkPermitResponse)
+def decline_permit(
+    permit_id: str,
+    payload: WorkPermitDecline,
+    session: SessionDep,
+    actor: ActorDep,
+    access: SiteAccessDep,
+) -> WorkPermitResponse:
+    permit = read_permit(session, permit_id, access.readable(WorkPermit))
+    access.require_site(permit.site_id)
+    return work_permit_response(
+        transition_permit(
+            session,
+            actor,
+            permit,
+            WorkPermitStatus.DECLINED,
+            note=payload.reason,
         )
     )

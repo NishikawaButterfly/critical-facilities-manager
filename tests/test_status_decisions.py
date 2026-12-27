@@ -37,7 +37,12 @@ from cfm.api.incidents import (
     start_investigation,
 )
 from cfm.api.maintenance import cancel_order, start_order
-from cfm.api.permits import create_permit_endpoint, issue_permit, revoke_permit
+from cfm.api.permits import (
+    create_permit_endpoint,
+    decline_permit,
+    issue_permit,
+    revoke_permit,
+)
 from cfm.api.procedures import (
     approve_procedure_endpoint,
     create_new_version_endpoint,
@@ -83,6 +88,7 @@ from cfm.schemas import (
     PunchItemClose,
     SiteGrantCreate,
     WorkPermitCreate,
+    WorkPermitDecline,
 )
 from cfm.services.evidence import store_and_attach
 
@@ -173,6 +179,7 @@ APPROVE = _asks(approve_procedure_endpoint, "draft")
 RETIRE = _asks(retire_procedure_endpoint, "approved")
 NEW_VERSION = _asks(create_new_version_endpoint, "approved")
 ISSUE = _asks(issue_permit, "requested")
+DECLINE = _asks(decline_permit, "requested", WorkPermitDecline(reason="Raised twice."))
 START = _asks(start_order, "order")
 RETIRE_PAIR = _asks(retire_constraint_endpoint, "pair")
 CLOSE = _asks(close_punch_item, "started", PunchItemClose(closing_note="Guard fitted."))
@@ -395,6 +402,15 @@ def test_no_new_work_names_a_procedure_that_is_being_retired(
 ) -> None:
     assert refusal_of_the_second(engine, RETIRE, "UPDATE procedures SET status", work) == refused
     assert trail(engine) == ["approved: status_changed"]
+
+
+@pytest.mark.parametrize(("first", "second"), [(ISSUE, DECLINE), (DECLINE, ISSUE)])
+def test_a_request_is_issued_or_declined_and_not_both(
+    engine: Engine, first: Work, second: Work
+) -> None:
+    refused = refusal_of_the_second(engine, first, "UPDATE work_permits SET status", second)
+    assert refused == "work_permit.invalid_transition"
+    assert trail(engine) == ["requested: status_changed"]
 
 
 def test_a_note_waits_for_a_result_under_way(engine: Engine) -> None:

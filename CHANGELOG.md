@@ -6,6 +6,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A request for a work permit can end without being issued (#24). Its requester
+  withdraws it with `POST /work-permits/{id}/withdraw`, and anyone else declines
+  it with `POST /work-permits/{id}/decline`. Both need a reason, and leave the
+  permit in a state of its own, `withdrawn` or `declined`. Before, the only way
+  out was to issue the permit and revoke it, which recorded an authorization that
+  nobody meant to give.
+
 ### Fixed
 
 - An order can no longer be cancelled while one of its permits is issued (#25).
