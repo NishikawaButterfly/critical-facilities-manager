@@ -13,6 +13,7 @@ from datetime import date
 from typing import Any, NamedTuple
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
@@ -316,7 +317,7 @@ async def test_an_asset_with_open_work_stays_on_its_site(client: AsyncClient, wo
 
 
 @pytest.mark.anyio
-async def test_a_permit_holds_the_asset_of_its_order(client: AsyncClient) -> None:
+async def test_a_permit_holds_the_asset_of_its_order(app: FastAPI, client: AsyncClient) -> None:
     """While it is requested for work still to do, and for as long as it is issued."""
     site = await create_hierarchy(client)
     asset = await create_asset(client, site["room"]["id"])
@@ -329,7 +330,10 @@ async def test_a_permit_holds_the_asset_of_its_order(client: AsyncClient) -> Non
         client, asset["id"], "maintenance orders: 1, work permits: 2"
     )
     await _post(client, f"work-permits/{first['id']}/issue", APPROVER)
-    await _post(client, f"{path}/cancel")
+    # Release 0.3.2 and older left it issued when the order was cancelled.
+    with app.state.session_factory() as session:
+        session.get_one(MaintenanceOrder, order["id"]).status = "cancelled"
+        session.commit()
     # The second one is still requested, for an order that is over.
     there = await create_hierarchy(client, "THERE")
     refused = await client.patch(

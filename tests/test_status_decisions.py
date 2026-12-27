@@ -110,6 +110,7 @@ def _records() -> list[Base]:
         Procedure(id="draft", status="draft", version=1, **procedure),
         Procedure(id="approved", status="approved", version=1, **procedure),
         MaintenanceOrder(id="order", status="scheduled", **order),
+        MaintenanceOrder(id="without-permits", status="scheduled", **order),
         WorkPermit(id="requested", status="requested", procedure_id="approved", **permit),
         WorkPermit(id="issued", status="issued", **permit),
         Incident(id="incident", status="open", severity="high", **WORK),
@@ -434,9 +435,9 @@ def _uploads(store: EvidenceStore, model: type[Any], record_id: str) -> Work:
         (CLOSE, "UPDATE punch_items SET status", (PunchItem, "started")),
         (_asks(revoke_permit, "issued"), "UPDATE work_permits SET status", (WorkPermit, "issued")),
         (
-            _asks(cancel_order, "order"),
+            _asks(cancel_order, "without-permits"),
             "UPDATE maintenance_orders SET status",
-            (MaintenanceOrder, "order"),
+            (MaintenanceOrder, "without-permits"),
         ),
     ],
 )

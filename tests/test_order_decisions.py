@@ -319,10 +319,13 @@ def test_a_permit_is_not_issued_while_its_order_ends(
     assert _trail(engine) == [f"order-ups-1: in_progress -> {status.value}"]
 
 
-def test_a_completion_waits_for_a_permit_being_issued(engine: Engine) -> None:
+@pytest.mark.parametrize("ends", [_complete, _cancel])
+def test_an_order_does_not_end_while_a_permit_is_being_issued(
+    engine: Engine, ends: Callable[[Session], object]
+) -> None:
     _set_order(engine, "in_progress")
     _request_permit(engine)
-    refusals = interleave(engine, _issue, MOVES_PERMIT, _complete)
+    refusals = interleave(engine, _issue, MOVES_PERMIT, ends)
     assert refusals == [None, "maintenance_order.open_permit"]
     assert _statuses(engine)[0] == "in_progress"
     assert _trail(engine) == ["permit: requested -> issued"]

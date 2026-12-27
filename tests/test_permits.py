@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy import text
 
 from cfm.models import MaintenanceOrder
@@ -293,6 +293,42 @@ async def test_requested_permit_does_not_block_completion(client: AsyncClient) -
         headers=ACTOR,
     )
     assert completed.status_code == 200
+
+
+@pytest.mark.parametrize("steps", [["schedule"], ["schedule", "start"]])
+async def test_order_cannot_be_cancelled_with_an_issued_permit(
+    client: AsyncClient, steps: list[str]
+) -> None:
+    """It would leave a live authorization for work that will not happen."""
+    order = await _order(client, *steps)
+    finished, withdrawn = [await create_permit(client, order["id"]) for _ in range(2)]
+    for permit in (finished, withdrawn):
+        await client.post(f"/api/v1/work-permits/{permit['id']}/issue", headers=APPROVER)
+    url = f"/api/v1/maintenance-orders/{order['id']}"
+    trail = f"/api/v1/audit-entries?entity_id={order['id']}"
+    before = [(await client.get(path)).json() for path in (url, trail)]
+
+    async def cancel() -> Response:
+        return await client.post(f"{url}/cancel", json={"reason": "Called off."}, headers=ACTOR)
+
+    refusals = [await cancel()]
+    await client.post(
+        f"/api/v1/work-permits/{finished['id']}/close",
+        json={"completion_note": "Area left clear."},
+        headers=ACTOR,
+    )
+    refusals.append(await cancel())
+    for refused in refusals:
+        assert refused.status_code == 409
+        assert refused.json()["error_code"] == "maintenance_order.open_permit"
+        assert "before cancelling the order" in refused.json()["detail"]
+    assert [(await client.get(path)).json() for path in (url, trail)] == before
+
+    await client.post(f"/api/v1/work-permits/{withdrawn['id']}/revoke", headers=ACTOR)
+    cancelled = await cancel()
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    assert cancelled.json()["completion_notes"] == "Called off."
 
 
 async def _refused_issue(client: AsyncClient, permit: dict[str, Any]) -> dict[str, Any]:
