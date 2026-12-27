@@ -259,8 +259,9 @@ Three independent facts, in increasing order of strength:
 1. **The API offers no write.** There is one audit endpoint and it is a `GET`.
 2. **The application never updates or deletes these rows.** Recording is an
    insert and nothing else.
-3. **The database refuses.** Triggers on the audit table — and on the evidence
-   objects, evidence attachments, and commissioning evidence tables — reject
+3. **The database refuses.** Triggers on the audit table — and on the tables of
+   evidence objects, evidence attachments, evidence declarations, commissioning
+   evidence, and site attributions — reject
    `UPDATE` and `DELETE` outright, and an insert that would take a stored
    row's place, whatever connects:
 
