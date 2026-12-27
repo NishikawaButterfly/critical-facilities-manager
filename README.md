@@ -198,9 +198,10 @@ describes what the platform is and how it is built.
   [Retention and legal hold](docs/admin-guide/16-retention-and-legal-hold.md),
   not silently ignored. Until that design exists, any operational deletion
   takes a deliberate migration, on purpose.
-- Editing in the web interface. It reads every domain object and runs the
-  maintenance-order transitions; creating assets, procedures, permits, or
-  incidents still goes through the API.
+- Editing in the web interface. It reads every domain object, runs the
+  maintenance-order transitions, and requests a work permit and runs its
+  transitions; creating assets, orders, procedures, or incidents still goes
+  through the API.
 
 ## Web interface
 
@@ -248,10 +249,11 @@ job). It covers: each of the three views painting the figures the API
 returned with nothing thrown and nothing logged as an error; a viewer
 token being offered no action buttons and told why; a rejected token
 producing the 401 banner; an action clicked on a card moving its order
-between columns and appearing in the audit timeline; and the board's
-columns laid out as columns rather than collapsed into one. It does not
-check appearance — spacing, colour, and whether any of it looks good are
-outside it — and it runs one browser engine, so a defect specific to
+between columns and appearing in the audit timeline; the steps of a work
+permit taken by two users on the board, up to the start of its order; and
+the board's columns laid out as columns rather than collapsed into one. It
+does not check appearance — spacing, colour, and whether any of it looks
+good are outside it — and it runs one browser engine, so a defect specific to
 Firefox or Safari would pass. The tests need a browser binary and are
 therefore left out of the default suite run:
 

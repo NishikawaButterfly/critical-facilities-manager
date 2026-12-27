@@ -26,11 +26,25 @@ from httpx import ASGITransport, AsyncClient
 
 from cfm import __version__
 from cfm.config import Settings
-from cfm.domain import ORDER_TRANSITIONS, MaintenanceOrderStatus
+from cfm.domain import (
+    ORDER_TRANSITIONS,
+    PERMIT_TRANSITIONS,
+    MaintenanceOrderStatus,
+    WorkPermitStatus,
+)
 from cfm.main import create_app
+from cfm.services.permits import PERMITTABLE_ORDER_STATUSES
 from cfm.web import PINNED_MEDIA_TYPES, WEB_DIR, WEB_INDEX, pin_media_types
 
-from .conftest import build_app
+from .conftest import (
+    ACTOR,
+    APPROVER,
+    build_app,
+    create_asset,
+    create_hierarchy,
+    create_order,
+    create_permit,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -94,6 +108,7 @@ async def test_page_needs_no_token_but_the_api_still_does(anon_client: AsyncClie
         ("/ui/views/board.js", "javascript"),
         ("/ui/app.css", "text/css"),
         ("/ui/order-actions.json", "application/json"),
+        ("/ui/permit-actions.json", "application/json"),
     ],
 )
 async def test_assets_carry_media_types_a_browser_will_execute(
@@ -270,9 +285,126 @@ def test_order_action_fields_match_the_request_schemas(tmp_path: Path) -> None:
             assert required == field["required"], action["path"]
 
 
+# --------------------------------------------------------------------------
+# The API contract the permits on the board depend on
+# --------------------------------------------------------------------------
+
+
+def permit_actions() -> dict[str, Any]:
+    """The board's table of permit actions, read when a test asks for it."""
+    table: dict[str, Any] = json.loads(
+        (WEB_DIR / "permit-actions.json").read_text(encoding="utf-8")
+    )
+    return table
+
+
+def _assert_field_matches(schema: dict[str, Any] | None, field: Any, where: str) -> None:
+    """The text a form asks for is the property its endpoint takes."""
+    if field is None:
+        assert schema is None, where
+        return
+    assert schema is not None, where
+    assert field["name"] in schema["properties"], where
+    assert (field["name"] in schema.get("required", [])) == field["required"], where
+
+
+def test_permit_actions_mirror_the_domain_state_machine() -> None:
+    """The board offers on a permit the transitions the domain allows.
+
+    ``permit-actions.json`` is the board's copy of
+    :data:`cfm.domain.PERMIT_TRANSITIONS`, as ``order-actions.json`` is its
+    copy of the order transitions.
+    """
+    table = permit_actions()
+    statuses = {status.value for status in WorkPermitStatus}
+    assert set(table["actions"]) == statuses
+
+    for status, allowed in PERMIT_TRANSITIONS.items():
+        offered = {action["to"] for action in table["actions"][status.value]}
+        assert offered == {target.value for target in allowed}, status.value
+
+
+def test_permit_actions_match_the_endpoints_the_api_publishes(tmp_path: Path) -> None:
+    """Each permit button maps to a POST the API documents, with its field."""
+    openapi = inspection_app(tmp_path).openapi()
+    for actions in permit_actions()["actions"].values():
+        for action in actions:
+            path = f"/api/v1/work-permits/{{permit_id}}/{action['path']}"
+            assert "post" in openapi["paths"].get(path, {}), path
+            _assert_field_matches(_request_schema(openapi, path), action.get("field"), path)
+
+
+def test_the_permit_request_matches_the_api(tmp_path: Path) -> None:
+    """The request is offered on the orders that take one, and sends a scope."""
+    request = permit_actions()["request"]
+    assert set(request["orderStatuses"]) == {status.value for status in PERMITTABLE_ORDER_STATUSES}
+    assert set(request["orderStatuses"]) <= set(ORDER_ACTIONS["statuses"])
+
+    openapi = inspection_app(tmp_path).openapi()
+    schema = _request_schema(openapi, "/api/v1/work-permits")
+    _assert_field_matches(schema, request["field"], "request")
+    assert schema is not None
+    # The board sends the order and the field, and nothing else is required.
+    assert set(schema["required"]) == {"order_id", request["field"]["name"]}
+
+
+async def test_permit_actions_name_who_may_take_them(client: AsyncClient) -> None:
+    """``by`` says whether the requester or another user takes an action.
+
+    Each action is sent once by the requester and once by another engineer,
+    each time to a fresh permit. The API accepts the one that the table would
+    offer to that user and refuses the other with 409.
+    """
+    hierarchy = await create_hierarchy(client)
+    asset = await create_asset(client, hierarchy["room"]["id"], status="operational")
+    order = await create_order(client, asset["id"])
+    scheduled = await client.post(
+        f"/api/v1/maintenance-orders/{order['id']}/schedule", headers=ACTOR
+    )
+    assert scheduled.status_code == 200, scheduled.text
+
+    async def permit_at(status: str) -> dict[str, Any]:
+        permit = await create_permit(client, order["id"])
+        if status == "issued":
+            issued = await client.post(
+                f"/api/v1/work-permits/{permit['id']}/issue", headers=APPROVER
+            )
+            assert issued.status_code == 200, issued.text
+        return permit
+
+    table = permit_actions()
+    seen = set()
+    for status in ("requested", "issued"):
+        for action in table["actions"][status]:
+            by = action.get("by", "anyone")
+            seen.add(by)
+            field = action.get("field")
+            body = None if field is None else {field["name"]: "Said on the board."}
+            for headers, offered in (
+                (ACTOR, by in {"requester", "anyone"}),
+                (APPROVER, by in {"other", "anyone"}),
+            ):
+                permit = await permit_at(status)
+                response = await client.post(
+                    f"/api/v1/work-permits/{permit['id']}/{action['path']}",
+                    json=body,
+                    headers=headers,
+                )
+                expected = 200 if offered else 409
+                assert response.status_code == expected, (action["path"], response.text)
+                if offered:
+                    assert response.json()["status"] == action["to"], action["path"]
+    assert seen == {"requester", "other", "anyone"}
+
+
 async def test_the_views_read_only_endpoints_that_exist(client: AsyncClient) -> None:
     """Every list the three views load answers with the envelope they expect."""
-    for path in ("/api/v1/locations", "/api/v1/assets", "/api/v1/maintenance-orders"):
+    for path in (
+        "/api/v1/locations",
+        "/api/v1/assets",
+        "/api/v1/maintenance-orders",
+        "/api/v1/work-permits",
+    ):
         response = await client.get(path, params={"limit": 200, "offset": 0})
         assert response.status_code == 200, path
         assert set(response.json()) == {"items", "total", "limit", "offset"}, path

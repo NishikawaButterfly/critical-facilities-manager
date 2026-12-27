@@ -8,8 +8,9 @@ the system is worth more than discovering them afterwards.
 
 ## What has no interface at all
 
-The web interface has three views and exactly one kind of write: moving a
-maintenance order through its states. **Every other operation in this manual
+The web interface has three views and two kinds of write, both on the order
+board: moving a maintenance order through its states, and requesting a work
+permit and moving it through its own. **Every other operation in this manual
 requires the API.**
 
 | Area | Interface | API |
@@ -17,13 +18,14 @@ requires the API.**
 | Browsing the location hierarchy and assets | Asset tree | yes |
 | Maintenance order board | Order board | yes |
 | Schedule / start / complete / cancel an order | Order board | yes |
+| Work permits of an order: list, request, issue, decline, withdraw, close, revoke | Order board | yes |
 | Reading the audit trail | Audit timeline | yes |
-| Creating or editing **anything** | — | yes |
+| Creating or editing **anything else** | — | yes |
 | Locations: create, rename, delete | — | yes |
 | Assets: create, edit, move, change status | — | yes |
 | Maintenance orders: create, edit | — | yes |
 | Procedures: everything | — | yes |
-| Work permits: everything | — | yes |
+| Work permits: a procedure on the request, filtering | — | yes |
 | Constraints: everything | — | yes |
 | Incidents: everything | — | yes |
 | Commissioning tests: everything | — | yes |

@@ -71,7 +71,8 @@ Building and installing the wheel (`pip install .`) puts this into
   `0009_site_codes.py`, and the `migrations/support/` modules that
   `0006` and `0008` import.
 - **The web frontend**: `web/index.html`, `web/app.css`, `web/app.js`,
-  `web/api.js`, `web/dom.js`, `web/order-actions.json`, and
+  `web/api.js`, `web/dom.js`, `web/order-actions.json`,
+  `web/permit-actions.json`, and
   `web/views/{tree,board,audit}.js`. There is no build step; the files in the
   tree are the files served.
 - `py.typed`, so type checkers see the annotations.

@@ -8,6 +8,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The order board of the web interface lists the work permits of each order and
+  offers their steps (#103). A user who may write requests a permit on a scheduled
+  or in-progress order, and issues, declines, withdraws, closes or revokes one.
+  Issue and decline are offered to users other than the requester, and withdraw
+  to the requester, as the API requires. A start that is refused for want of a
+  permit says so on the card. It opens the request form, or says that a
+  requested permit waits to be issued. After each action the board reads the
+  permits of that order again, and after a refusal the order too, so the card
+  shows what another user changed meanwhile. Before, the board offered
+  **Start** and the permit had to be requested and issued through the API.
 - A request for a work permit can end without being issued (#24). Its requester
   withdraws it with `POST /work-permits/{id}/withdraw`, and anyone else declines
   it with `POST /work-permits/{id}/decline`. Both need a reason, and leave the
