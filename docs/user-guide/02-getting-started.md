@@ -61,7 +61,7 @@ $ python scripts/seed_demo.py
 Seeded the demo dataset:
   api_tokens: 4
   assets: 7
-  audit_entries: 69
+  audit_entries: 72
   commissioning_tests: 2
   constraints: 2
   incidents: 2
@@ -71,7 +71,7 @@ Seeded the demo dataset:
   punch_items: 2
   site_grants: 4
   users: 4
-  work_permits: 2
+  work_permits: 3
 Demo API tokens, shown once — store them now:
   rowan-admin: <token>
   priya-eng: <token>

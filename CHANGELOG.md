@@ -15,6 +15,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   out was to issue the permit and revoke it, which recorded an authorization that
   nobody meant to give.
 
+### Changed
+
+- An order starts only while one of its work permits is issued (#22). Before,
+  nothing checked it, and an order started with no permit at all. A start without
+  one answers 409 with `maintenance_order.permit_required`. The new setting
+  `CFM_PERMIT_REQUIRED_FROM` can ask for a permit only from a given criticality
+  up, and with `never` orders start as before.
+  [Upgrading from 0.3.2](docs/admin-guide/13-upgrades.md#orders-that-have-no-permit)
+  says how to find the scheduled orders that have no permit.
+
 ### Fixed
 
 - An order can no longer be cancelled while one of its permits is issued (#25).

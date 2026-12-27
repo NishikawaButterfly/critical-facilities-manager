@@ -328,6 +328,28 @@ The upgrade does not change a permit that an earlier release left issued on a
 cancelled order. [The query above](#permits-issued-on-an-order-that-is-over)
 finds them.
 
+### Orders that have no permit
+
+An order starts only while one of its permits is issued. Orders already in
+progress go on. A `scheduled` order without an issued permit cannot start after
+the upgrade until somebody requests one and somebody else issues it. This query
+finds those orders:
+
+```sql
+SELECT o.id AS order_id, o.site_id, o.title, o.due_date, a.criticality
+  FROM maintenance_orders o
+  JOIN assets a ON a.id = o.asset_id
+ WHERE o.status = 'scheduled'
+   AND NOT EXISTS (
+         SELECT 1 FROM work_permits p
+          WHERE p.order_id = o.id AND p.status = 'issued')
+ ORDER BY o.due_date;
+```
+
+`CFM_PERMIT_REQUIRED_FROM` asks for a permit only from a given criticality up,
+and with `never` orders start as they did before
+([Configuration](02-configuration.md)).
+
 ### Two new states of a permit
 
 A permit that is only requested can now end as `withdrawn` or `declined`. A

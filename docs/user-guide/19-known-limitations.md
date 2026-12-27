@@ -90,9 +90,8 @@ time. An auditor who wants the trail pages the API for it.
 The rules that exist are enforced firmly. These plausible-sounding ones do not
 exist:
 
-- **A permit does not gate the work.** An order starts with no permit, or with
-  one still at `requested`. The only enforced point is the end: an `issued`
-  permit blocks *completion* and *cancellation*.
+- **A revoked permit does not stop work that is under way.** Its order stays
+  `in_progress`. The permit is checked when the order starts and when it ends.
 - **The redundancy constraint fires only on `start`.** Two conflicting jobs can
   both be created and scheduled with no warning; the collision is discovered by
   whoever presses Start second, possibly with a crew already on site.
@@ -100,8 +99,7 @@ exist:
   is no "any two of these four".
 - **Asset status is never inferred.** Work in progress does not make an asset
   `under_maintenance`, and completing an order does not put it back.
-- **`criticality` and `blocking` change nothing.** Both are labels. A `critical`
-  asset is treated exactly like a `low` one; a `blocking` punch item blocks
+- **`blocking` changes nothing.** It is a label; a `blocking` punch item blocks
   nothing in software.
 - **Due dates do nothing.** No escalation, no alert, no status change.
 - **Nothing checks that a corrective order was done** before its incident is

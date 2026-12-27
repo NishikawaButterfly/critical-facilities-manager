@@ -167,6 +167,10 @@ The order stays where it was and the button stays available. Fix the cause and
 press it again. [Error messages explained](17-error-messages.md) covers what
 each status means.
 
+**Start** is also refused while no permit of the order is issued
+([Work permits](08-work-permits.md#what-a-permit-blocks)). Permits are requested
+and issued through the API, so the cause cannot be fixed from the board.
+
 ### With a viewer token
 
 No action buttons appear anywhere, and the board says why:

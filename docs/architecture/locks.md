@@ -59,7 +59,7 @@ and that one waits for nothing more.
 | Delete a location | The location, exclusively | It waits for requests that are adding a reference to it |
 | Edit an order or a procedure; start a new version of a procedure; attach a note or a file to a record | The order, procedure or record, exclusively | Its status still allows it, and a procedure gets one successor |
 | Open the corrective order of an incident, or the punch item of a failed test | The asset, shared; the incident or the test, exclusively | The link is made once |
-| Start an order | Its asset, shared; the order, exclusively; the active `mutual_exclusive_maintenance` constraints of the asset, exclusively | Two starts on two members of a constraint meet at the constraint |
+| Start an order | Its asset, shared; the order, exclusively; its issued permits, exclusively; the active `mutual_exclusive_maintenance` constraints of the asset, exclusively | The permit is still issued when the work starts; two starts on two members of a constraint meet at the constraint |
 | Create a constraint | Its assets, exclusively | It waits for a start on one of them, and later starts see it |
 | Retire a constraint | Its assets, shared; the constraint, exclusively | No member moves to another site meanwhile |
 | Request a permit, or create a commissioning test | The order or the asset, shared; the procedure, shared | The order does not end, and the procedure is not retired, meanwhile |

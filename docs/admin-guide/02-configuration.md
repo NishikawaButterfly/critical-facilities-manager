@@ -33,6 +33,7 @@ never warns. Check the effect, not the spelling.
 | `CFM_DB_AUTO_UPGRADE` | `false` | Run pending migrations at startup instead of refusing to start. See [Migrations](04-migrations.md). |
 | `CFM_EVIDENCE_DIR` | `./evidence` | Root of the content-addressed evidence store. See [Evidence storage](07-evidence-storage.md). |
 | `CFM_EVIDENCE_MAX_MB` | `25` | Largest single evidence upload, in mebibytes. Minimum 1. |
+| `CFM_PERMIT_REQUIRED_FROM` | `low` | The least criticality of an asset on which an order starts only with an issued work permit: `low` (every asset), `medium`, `high`, `critical`, or `never`. See [What a permit blocks](../user-guide/08-work-permits.md#what-a-permit-blocks). |
 | `CFM_DOCS_ENABLED` | `true` | Serve `/docs`, `/redoc`, and `/openapi.json`. |
 | `CFM_WEB_ENABLED` | `true` | Serve the frontend at `/ui` and redirect `/` to it. See [The web interface](08-web-interface.md). |
 | `CFM_CORS_ORIGINS` | `["http://localhost:3000","http://localhost:5173"]` | JSON array of browser origins allowed to call the API. |
@@ -75,6 +76,7 @@ Every case below was executed:
 | `CFM_AUTH_LOCKOUT_SECONDS=0` | `Input should be greater than or equal to 1` |
 | `CFM_EVIDENCE_MAX_MB=0` | `Input should be greater than or equal to 1` |
 | `CFM_EVIDENCE_MAX_MB=25.5` | `Input should be a valid integer, unable to parse string as an integer` |
+| `CFM_PERMIT_REQUIRED_FROM=High` | `Input should be 'low', 'medium', 'high', 'critical' or 'never'` |
 | `CFM_DB_AUTO_UPGRADE=maybe` | `Input should be a valid boolean, unable to interpret input` |
 | `CFM_DB_AUTO_UPGRADE=yes`, `CFM_TRUSTED_PROXY=1`, `CFM_DOCS_ENABLED=off`, `CFM_WEB_ENABLED=0` | All accepted — the usual boolean spellings work |
 | `CFM_CORS_ORIGINS=https://ops.example.com` | `SettingsError: error parsing value for field "cors_origins" from source "EnvSettingsSource"`. It must be a **JSON array**: `["https://ops.example.com"]` |
@@ -128,6 +130,7 @@ this variable.** The same applies to `CFM_APP_NAME`, with less at stake.
 CFM_DATABASE_URL=postgresql+psycopg://cfm:<password>@db.internal:5432/cfm
 CFM_EVIDENCE_DIR=/var/lib/cfm/evidence
 CFM_EVIDENCE_MAX_MB=25
+CFM_PERMIT_REQUIRED_FROM=low
 CFM_DOCS_ENABLED=false
 CFM_WEB_ENABLED=true
 CFM_CORS_ORIGINS=[]

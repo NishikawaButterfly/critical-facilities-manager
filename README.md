@@ -91,8 +91,10 @@ describes what the platform is and how it is built.
   Status changes only happen through the transition endpoint.
 - **Maintenance orders** — preventive or corrective, always against one asset,
   with a due date. Workflow: `draft → scheduled → in_progress → done`, with
-  `cancelled` reachable from any non-terminal state. Completing an order
-  requires completion notes. Orders are editable only while draft or scheduled.
+  `cancelled` reachable from any non-terminal state. An order starts only while
+  one of its work permits is issued; `CFM_PERMIT_REQUIRED_FROM` can limit that to
+  the more critical assets. Completing an order requires completion notes.
+  Orders are editable only while draft or scheduled.
 - **Procedures (MOP/SOP/EOP)** — a titled, ordered list of non-empty steps
   with a version lifecycle: `draft → approved → retired`. Steps and title are
   editable only while draft, and approval must come from a different actor
@@ -374,7 +376,7 @@ parameters; `total` counts the rows the caller may read.
 | GET | `/maintenance-orders/{id}` | Fetch one order |
 | PATCH | `/maintenance-orders/{id}` | Edit a draft or scheduled order |
 | POST | `/maintenance-orders/{id}/schedule` | draft → scheduled |
-| POST | `/maintenance-orders/{id}/start` | scheduled → in_progress |
+| POST | `/maintenance-orders/{id}/start` | scheduled → in_progress (issued permit required) |
 | POST | `/maintenance-orders/{id}/complete` | in_progress → done (notes required) |
 | POST | `/maintenance-orders/{id}/cancel` | any active state → cancelled |
 | POST | `/maintenance-orders/{id}/evidence-files` | Upload and attach a file as evidence (multipart) |
