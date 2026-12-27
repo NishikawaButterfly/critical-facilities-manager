@@ -25,6 +25,11 @@ ENTITY_TYPE = "maintenance_order"
 
 EDITABLE_STATUSES = frozenset({MaintenanceOrderStatus.DRAFT, MaintenanceOrderStatus.SCHEDULED})
 
+_ENDING_THE_ORDER = {
+    MaintenanceOrderStatus.DONE: "completing",
+    MaintenanceOrderStatus.CANCELLED: "cancelling",
+}
+
 
 def order_snapshot(order: MaintenanceOrder) -> dict[str, Any]:
     return {
@@ -228,6 +233,28 @@ def _check_mutual_exclusion(
     )
 
 
+def _check_no_issued_permit(session: Session, order: MaintenanceOrder, ending: str) -> None:
+    """Refuse to end the order while somebody is authorized to work on it.
+
+    The permit is not closed or revoked here. Either one states how the work was
+    left, and only a person can say that.
+    """
+    issued_permits = session.scalar(
+        select(func.count())
+        .select_from(WorkPermit)
+        .where(
+            WorkPermit.order_id == order.id,
+            WorkPermit.status == WorkPermitStatus.ISSUED.value,
+        )
+    )
+    if issued_permits:
+        raise ConflictError(
+            "The maintenance order still has an issued work permit open; "
+            f"close or revoke the permit before {ending} the order.",
+            error_code="maintenance_order.open_permit",
+        )
+
+
 def transition_order(
     session: Session,
     actor: str,
@@ -264,21 +291,8 @@ def transition_order(
         )
     if to_status is MaintenanceOrderStatus.IN_PROGRESS:
         _check_mutual_exclusion(session, order, readable)
-    if to_status is MaintenanceOrderStatus.DONE:
-        issued_permits = session.scalar(
-            select(func.count())
-            .select_from(WorkPermit)
-            .where(
-                WorkPermit.order_id == order.id,
-                WorkPermit.status == WorkPermitStatus.ISSUED.value,
-            )
-        )
-        if issued_permits:
-            raise ConflictError(
-                "The maintenance order still has an issued work permit open; "
-                "close or revoke the permit before completing the order.",
-                error_code="maintenance_order.open_permit",
-            )
+    if to_status in _ENDING_THE_ORDER:
+        _check_no_issued_permit(session, order, _ENDING_THE_ORDER[to_status])
     cleaned_notes = notes.strip() if notes is not None else None
     if to_status is MaintenanceOrderStatus.DONE and not cleaned_notes:
         raise RuleViolationError(
