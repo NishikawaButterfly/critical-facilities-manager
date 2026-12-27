@@ -35,7 +35,7 @@ requested ──▶ issued ──┬──▶ closed
 | Status | What it means | May move to |
 |--------|---------------|-------------|
 | `requested` | Asked for. Not authorization to do anything. | `issued` |
-| `issued` | Authorized. **Blocks completion of its order** until it leaves this state. | `closed`, `revoked` |
+| `issued` | Authorized. **Its order can be neither completed nor cancelled** until it leaves this state. | `closed`, `revoked` |
 | `closed` | Work finished under it, with a note. **Terminal.** | — |
 | `revoked` | Withdrawn. **Terminal.** | — |
 
@@ -144,7 +144,7 @@ was requested, and it may have been completed or cancelled since:
 
 If the work is still to be done, request a new permit that names a current
 version. A permit that was already issued when its procedure is retired stays as
-it is: it can be closed or revoked, and it blocks completion until then. If the
+it is: it can be closed or revoked, and its order cannot end until then. If the
 work should not go on under that procedure, revoke it.
 
 Both conditions hold at the moment of issue, even if somebody completes the
@@ -200,11 +200,12 @@ This matters, and it is narrower than most people expect.
 |----------|--------|
 | Can an order start without a permit? | **Yes.** Nothing checks. |
 | Can an order start with the permit still at `requested`? | **Yes.** Nothing checks. |
-| Can an order be completed with an `issued` permit outstanding? | **No.** This is the one enforced gate. |
-| Can an order be cancelled with an `issued` permit outstanding? | **Yes.** Cancellation is not blocked, and the permit is left open. |
+| Can an order be completed with an `issued` permit outstanding? | **No.** Close or revoke the permit first. |
+| Can an order be cancelled with an `issued` permit outstanding? | **No.** Close or revoke the permit first. |
 | Does a permit stop anyone else working on the asset? | **No.** That is what [constraints](09-operational-constraints.md) are for. |
 
-The single enforced rule:
+The single enforced rule is that an order does not end while a permit on it is
+issued. A cancellation gets the same answer, with "before cancelling the order":
 
 ```
 {"status":409,"error_code":"maintenance_order.open_permit",
@@ -215,8 +216,8 @@ So a permit is a record of authorization and a check on tidy closeout, not a
 lock on the work. If your organisation's rule is that work never starts without
 an issued permit, it must be enforced by your people, not by this software.
 
-An order may have several permits; only permits in the `issued` state block
-completion.
+An order may have several permits; only the ones in the `issued` state block its
+end.
 
 ## Finding permits
 

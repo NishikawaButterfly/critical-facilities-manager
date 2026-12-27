@@ -312,8 +312,19 @@ SELECT p.id AS permit_id, p.site_id, o.id AS order_id, o.status AS order_status
 
 The upgrade does not change them. Each one is an authorization for work that is
 over, so close it or revoke it through the API. On a cancelled order the permit
-may also have been issued before the cancellation, which is still allowed and
-leaves the permit open.
+may also have been issued before the cancellation, which releases until 0.3.2
+allowed.
+
+## Upgrading from 0.3.2
+
+An order with an issued permit can no longer be cancelled.
+`POST /maintenance-orders/{id}/cancel` answers 409 with
+`maintenance_order.open_permit`, as `/complete` already did. A program that
+cancels orders has to close or revoke their issued permits first.
+
+The upgrade does not change a permit that an earlier release left issued on a
+cancelled order. [The query above](#permits-issued-on-an-order-that-is-over)
+finds them.
 
 ## Downtime
 

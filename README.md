@@ -104,9 +104,9 @@ describes what the platform is and how it is built.
   retired procedures are rejected). Workflow:
   `requested → issued → closed | revoked`. The issuer must differ from the
   requester, closing requires a completion note, and a maintenance order
-  cannot be completed while one of its permits is still issued. A permit is
-  issued only while its order is scheduled or in progress and its procedure,
-  if it names one, is still approved.
+  can be neither completed nor cancelled while one of its permits is still
+  issued. A permit is issued only while its order is scheduled or in progress
+  and its procedure, if it names one, is still approved.
 - **Incidents** — an unplanned event on an asset with a severity
   (`low | medium | high | critical`) and workflow
   `open → investigating → resolved | dismissed`; resolution notes are

@@ -6,6 +6,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- An order can no longer be cancelled while one of its permits is issued (#25).
+  The permit stayed in force for work that would not happen, and nothing showed
+  it. The request now answers 409 with `maintenance_order.open_permit`, as a
+  completion does: close or revoke the permit first.
+  [Upgrading from 0.3.2](docs/admin-guide/13-upgrades.md#upgrading-from-032)
+  says how to find the permits that earlier releases left issued.
+
 ## [0.3.2] - 2026-12-27
 
 ### Added

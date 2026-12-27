@@ -91,10 +91,8 @@ The rules that exist are enforced firmly. These plausible-sounding ones do not
 exist:
 
 - **A permit does not gate the work.** An order starts with no permit, or with
-  one still at `requested`. The only enforced point is that an `issued` permit
-  blocks *completion*.
-- **Cancelling an order leaves its permits open.** A cancelled job can leave a
-  live authorization behind indefinitely, and nothing surfaces it.
+  one still at `requested`. The only enforced point is the end: an `issued`
+  permit blocks *completion* and *cancellation*.
 - **A requested permit cannot be withdrawn.** The only route out is to issue it
   and then revoke it — which puts a real authorization on the record for the
   moment in between. Once its order is over or its procedure is retired, it

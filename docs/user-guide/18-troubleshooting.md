@@ -135,16 +135,18 @@ trail keeps both.
 
 ### A permit is still `issued` on an order that was cancelled
 
-Also correct, and worth checking for. Cancelling an order does not touch its
-permits, so a live authorization can be left behind by an abandoned job. Find
-them all:
+Release 0.3.2 and older cancelled an order and left its permit issued. Now such an
+order can be neither completed nor cancelled until the permit is closed or
+revoked, but an upgrade changes no record, so a live authorization can remain from
+before. Find every issued permit:
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?status=issued"
 ```
 
-Then close or revoke the ones whose orders are no longer active. Nothing does
-this for you and nothing surfaces it.
+Then close or revoke the ones whose orders are no longer active. An administrator
+can list exactly those with [a query on the
+database](../admin-guide/13-upgrades.md#permits-issued-on-an-order-that-is-over).
 
 ### An asset has no earlier work, or a record names an asset that answers 404
 

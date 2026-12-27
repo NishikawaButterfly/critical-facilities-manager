@@ -180,8 +180,8 @@ anything.
 
 **Work permit** — Authorization to carry out one maintenance order, optionally
 under one approved procedure. Requested by one person, issued by another. Its
-only enforced effect is that an issued permit blocks completion of its order.
-See [Work permits](08-work-permits.md).
+only enforced effect is that its order can be neither completed nor cancelled
+while the permit is issued. See [Work permits](08-work-permits.md).
 
 ---
 
