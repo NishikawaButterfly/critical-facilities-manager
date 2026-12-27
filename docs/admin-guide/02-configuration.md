@@ -20,10 +20,18 @@ starting the same process with `CFM_EVIDENCE_MAX_MB=99` in the environment,
 it read 99. `.env.example` in the repository lists the same defaults as this
 chapter and can be copied to `.env` as a starting point.
 
-**Unknown `CFM_` variables are ignored silently.** Verified: a process started
-with `CFM_NOT_A_SETTING=1` starts normally and says nothing. A typo in a
-setting name is therefore invisible — the application runs with the default and
-never warns. Check the effect, not the spelling.
+**A `CFM_` name that is no setting is reported at start**, whether it comes from the
+environment or from the `.env` file:
+
+```
+CFM_DATABSE_URL is not a setting of this release, so it has no effect. Did you mean CFM_DATABASE_URL?
+```
+
+The process goes on all the same, and the setting that was meant keeps its default.
+For `CFM_DATABASE_URL` that is a SQLite file in the working directory, so look for
+this line before you migrate: the `alembic` command and
+`scripts/bootstrap_admin.py` print it too. It names the variable and never shows its
+value.
 
 ## The settings
 
@@ -43,10 +51,8 @@ never warns. Check the effect, not the spelling.
 | `CFM_TRUSTED_PROXY` | `false` | Attribute failures to the rightmost `X-Forwarded-For` entry. While it is `false`, a request carrying that header with a value counts against one shared lockout bucket as well as against the address it reports. Read [Running behind a reverse proxy](09-reverse-proxy.md) before leaving it or setting it. |
 | `CFM_API_PREFIX` | `/api/v1` | Path every API route hangs under. |
 | `CFM_APP_NAME` | `Critical Facilities Manager API` | Title in the OpenAPI document, and the heading and browser title of the frontend. |
-| `CFM_APP_VERSION` | `0.3.2` | Version string reported by `/health`, `/docs`, and `/ui/config.json`. |
 
-The last two are cosmetic with one sharp edge, covered under
-[Settings that can lie to you](#settings-that-can-lie-to-you).
+The version that the application reports [is not a setting](#the-version-is-not-a-setting).
 
 ## What a wrong value produces
 
@@ -114,15 +120,14 @@ The first is the common one: the scheme is `postgresql+psycopg`, not
 driver's connect timeout, which by default is long — add `?connect_timeout=5`
 to the URL if you would rather a misconfigured deployment fail fast.
 
-## Settings that can lie to you
+## The version is not a setting
 
-`CFM_APP_VERSION` overrides the version string the application reports about
-itself. Verified: with `CFM_APP_VERSION=99.9.9`, the settings object reports
-`99.9.9`, and that value is what `/health`, the OpenAPI document, and
-`/ui/config.json` publish. Nothing cross-checks it against the installed
-package. Since `/health` is the natural place to confirm which version is
-deployed ([Monitoring and health](14-monitoring-and-health.md)), **do not set
-this variable.** The same applies to `CFM_APP_NAME`, with less at stake.
+`/health`, the OpenAPI document, and `/ui/config.json` report the version of the
+code that is running, and no variable changes it. So `/health` is the place to
+confirm which version is deployed
+([Monitoring and health](14-monitoring-and-health.md)). Up to 0.3.2,
+`CFM_APP_VERSION` could make an installation report another one. It has no effect
+now, and each start says so until you remove it.
 
 ## A configuration for a real deployment
 

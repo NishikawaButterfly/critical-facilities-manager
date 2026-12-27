@@ -36,6 +36,7 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
+from . import __version__
 from .config import Settings
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -97,7 +98,7 @@ def build_web_router(settings: Settings) -> APIRouter:
         """
         return {
             "app_name": settings.app_name,
-            "app_version": settings.app_version,
+            "app_version": __version__,
             "api_prefix": settings.api_prefix,
         }
 

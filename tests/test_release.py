@@ -42,11 +42,7 @@ def manual_header(manual: str) -> str:
 PLACES: dict[str, Callable[[], str]] = {
     "pyproject.toml": lambda: tomllib.loads(read("pyproject.toml"))["project"]["version"],
     "cfm.__version__": lambda: cfm.__version__,
-    "default of app_version": lambda: Settings.model_fields["app_version"].default,
     "OpenAPI document": lambda: create_app(Settings(_env_file=None)).version,
-    "configuration chapter": lambda: found(
-        r"^\| `CFM_APP_VERSION` \| `([^`]+)`", read("docs/admin-guide/02-configuration.md")
-    ),
     "header of the user manual": lambda: manual_header("user-guide"),
     "header of the administrator guide": lambda: manual_header("admin-guide"),
     "newest dated section of the changelog": lambda: found(
@@ -56,8 +52,7 @@ PLACES: dict[str, Callable[[], str]] = {
 
 
 @pytest.mark.parametrize("place", PLACES)
-def test_each_place_states_this_release(place: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("CFM_APP_VERSION", raising=False)
+def test_each_place_states_this_release(place: str) -> None:
     assert PLACES[place]() == RELEASE
 
 

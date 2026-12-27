@@ -80,7 +80,7 @@ Then four checks that between them touch every subsystem:
 
 | Check | Command | Proves |
 |-------|---------|--------|
-| Version | `GET /api/v1/health` | The new code is what is running — provided nobody set `CFM_APP_VERSION` ([Configuration](02-configuration.md#settings-that-can-lie-to-you)) |
+| Version | `GET /api/v1/health` | The new code is what is running |
 | Authentication | `GET /api/v1/me` with a real token | Tokens survived; the database is readable |
 | Evidence | `GET /api/v1/evidence-objects/<known id>/content` | The store is reachable and verifying — this is the one that catches a lost `CFM_EVIDENCE_DIR` |
 | Frontend | `GET /ui/config.json` | The page can still configure itself |
@@ -316,6 +316,14 @@ may also have been issued before the cancellation, which releases until 0.3.2
 allowed.
 
 ## Upgrading from 0.3.2
+
+### Names that are no setting
+
+The application now says at start which `CFM_` variables have no effect
+([Configuration](02-configuration.md#where-settings-come-from)). Read the log of the
+first start: a variable in it may be a setting that never worked because of its
+spelling. `CFM_APP_VERSION` is one of them, because the version is no longer a
+setting. Remove it.
 
 ### Cancelling an order that has an issued permit
 

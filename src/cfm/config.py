@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import difflib
+import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    EnvSettingsSource,
+    SettingsConfigDict,
+)
 
 from .domain import AssetCriticality
+
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -23,7 +32,6 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Critical Facilities Manager API"
-    app_version: str = "0.3.2"
     api_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./cfm.db"
     db_auto_upgrade: bool = False
@@ -91,6 +99,30 @@ class Settings(BaseSettings):
         return value
 
 
+def _report_unknown_names() -> None:
+    """Warn of each ``CFM_`` name that sets nothing.
+
+    A misspelled setting would otherwise run on its default without a word. The
+    names come from the same sources as the settings. Their values are left out,
+    because one can hold a password.
+    """
+    known = {f"CFM_{field}".upper() for field in Settings.model_fields}
+    given = {
+        name.upper()
+        for source in (EnvSettingsSource(Settings), DotEnvSettingsSource(Settings))
+        for name in source.env_vars
+    }
+    for name in sorted(given - known):
+        if name.startswith("CFM_"):
+            similar = difflib.get_close_matches(name, known, n=1, cutoff=0.8)
+            hint = f" Did you mean {similar[0]}?" if similar else ""
+            logger.warning(
+                "%s is not a setting of this release, so it has no effect.%s", name, hint
+            )
+
+
 @lru_cache
 def get_settings() -> Settings:
+    """The settings of this process, read once."""
+    _report_unknown_names()
     return Settings()
