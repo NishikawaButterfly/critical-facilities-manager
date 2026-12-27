@@ -17,6 +17,7 @@ from ..domain import (
     PUNCH_ITEM_TRANSITIONS,
     AssetCriticality,
     AssetStatus,
+    PunchItemSeverity,
     WorkPermitStatus,
     open_statuses,
 )
@@ -291,6 +292,30 @@ def update_asset(
     return asset
 
 
+def _check_no_blocking_punch_item(session: Session, asset: Asset) -> None:
+    """Refuse to put the asset into service while a blocking problem on it is unsolved.
+
+    The asset is locked, so nobody raises one meanwhile. An item on the location
+    of the asset does not count, nor one that an earlier move left on another site.
+    """
+    unsolved = session.scalar(
+        select(func.count())
+        .select_from(PunchItem)
+        .where(
+            PunchItem.asset_id == asset.id,
+            PunchItem.site_id == asset.site_id,
+            PunchItem.severity == PunchItemSeverity.BLOCKING.value,
+            PunchItem.status.in_(open_statuses(PUNCH_ITEM_TRANSITIONS)),
+        )
+    )
+    if unsolved:
+        raise ConflictError(
+            f"Asset {asset.tag!r} cannot become operational while it has blocking punch items "
+            f"that are not closed ({unsolved}); close them first.",
+            error_code="asset.blocking_punch_items",
+        )
+
+
 def transition_asset(
     session: Session,
     actor: str,
@@ -307,6 +332,8 @@ def transition_asset(
             f"allowed: {allowed_names}.",
             error_code="asset.invalid_transition",
         )
+    if to_status is AssetStatus.OPERATIONAL:
+        _check_no_blocking_punch_item(session, asset)
     asset.status = to_status.value
     record_audit(
         session,
