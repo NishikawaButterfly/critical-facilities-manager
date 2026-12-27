@@ -46,6 +46,17 @@ def test_auth_throttle_rejects_invalid_values(field: str, value: int) -> None:
         Settings(_env_file=None, **{field: value})
 
 
+def test_work_on_every_asset_needs_a_permit_unless_set_otherwise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert Settings(_env_file=None).model_dump().get("permit_required_from") == "low"
+    monkeypatch.setenv("CFM_PERMIT_REQUIRED_FROM", "high")
+    assert Settings(_env_file=None).model_dump().get("permit_required_from") == "high"
+    monkeypatch.setenv("CFM_PERMIT_REQUIRED_FROM", "sometimes")
+    with pytest.raises(ValidationError, match="'critical' or 'never'"):
+        Settings(_env_file=None)
+
+
 def test_environment_prefix_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CFM_DATABASE_URL", "postgresql+psycopg://cfm:cfm@db:5432/cfm")
     monkeypatch.setenv("CFM_DOCS_ENABLED", "false")

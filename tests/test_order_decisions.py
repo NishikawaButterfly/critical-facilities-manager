@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from datetime import date
+from functools import partial
 from typing import Any
 
 import pytest
@@ -25,8 +26,9 @@ from cfm.api.maintenance import (
     start_order,
     update_order_endpoint,
 )
-from cfm.api.permits import issue_permit
+from cfm.api.permits import issue_permit, revoke_permit
 from cfm.api.procedures import retire_procedure_endpoint
+from cfm.config import Settings
 from cfm.database import build_engine
 from cfm.domain import ConstraintKind, MaintenanceOrderStatus
 from cfm.errors import DomainError
@@ -125,7 +127,7 @@ def _bind(engine: Engine) -> None:
         session.commit()
 
 
-def _request_permit(engine: Engine) -> None:
+def _request_permit(engine: Engine, status: str = "requested") -> None:
     """Request a permit for the order on ``ups-1``, under an approved procedure."""
     with Session(engine) as session:
         session.add(
@@ -147,7 +149,7 @@ def _request_permit(engine: Engine) -> None:
                 procedure_id="mop",
                 site_id="site",
                 scope="Battery cabinet.",
-                status="requested",
+                status=status,
                 requested_by="priya",
             )
         )
@@ -158,12 +160,20 @@ def _schedule(session: Session) -> object:
     return request_on(schedule_order, session, "order-ups-1")
 
 
+START = partial(start_order, settings=Settings(_env_file=None, permit_required_from="never"))
+
+
 def _start(session: Session) -> object:
-    return request_on(start_order, session, "order-ups-1")
+    return request_on(START, session, "order-ups-1")
 
 
 def _start_the_other(session: Session) -> object:
-    return request_on(start_order, session, "order-ups-2")
+    return request_on(START, session, "order-ups-2")
+
+
+def _start_under_a_permit(session: Session) -> object:
+    start = partial(start_order, settings=Settings(_env_file=None, permit_required_from="low"))
+    return request_on(start, session, "order-ups-1")
 
 
 def _complete(session: Session) -> object:
@@ -182,6 +192,10 @@ def _edit(session: Session) -> object:
 
 def _issue(session: Session) -> object:
     return request_on(issue_permit, session, "permit")
+
+
+def _revoke(session: Session) -> object:
+    return request_on(revoke_permit, session, "permit")
 
 
 def _retire(session: Session) -> object:
@@ -329,6 +343,20 @@ def test_an_order_does_not_end_while_a_permit_is_being_issued(
     assert refusals == [None, "maintenance_order.open_permit"]
     assert _statuses(engine)[0] == "in_progress"
     assert _trail(engine) == ["permit: requested -> issued"]
+
+
+def test_a_revocation_waits_for_a_start_under_the_permit(engine: Engine) -> None:
+    """When the work starts, its permit is still in force."""
+    _request_permit(engine, "issued")
+    assert interleave(engine, _start_under_a_permit, MOVES_ORDER, _revoke) == [None, None]
+    assert _trail(engine) == ["order-ups-1: scheduled -> in_progress", "permit: issued -> revoked"]
+
+
+def test_an_order_does_not_start_while_its_permit_is_revoked(engine: Engine) -> None:
+    _request_permit(engine, "issued")
+    refusals = interleave(engine, _revoke, MOVES_PERMIT, _start_under_a_permit)
+    assert refusals == [None, "maintenance_order.permit_required"]
+    assert _trail(engine) == ["permit: issued -> revoked"]
 
 
 def test_a_permit_is_not_issued_while_its_procedure_is_retired(engine: Engine) -> None:

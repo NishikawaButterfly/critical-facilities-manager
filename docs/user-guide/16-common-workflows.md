@@ -211,9 +211,9 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" $API/maintenance-orders/d389b87
 
 The same message appears on the order board card when they press **Start**.
 
-**Note what did not happen.** Nothing checked that the permit had been issued —
-an order with no permit at all would have started just as readily. And the
-asset's own status is untouched:
+**The permit was checked too.** Had Marco not issued it, this start would have been
+refused with `maintenance_order.permit_required`. The asset's own status is
+untouched:
 
 ```
 $ curl -H "Authorization: Bearer $PRIYA" $API/assets/5b0ecd1a-…
@@ -280,9 +280,8 @@ $ curl -X POST -H "Authorization: Bearer $PRIYA" -H "Content-Type: application/j
  "detail":"The maintenance order still has an issued work permit open; close or revoke the permit before completing the order."}
 ```
 
-A permit is enforced when its order ends, completed or cancelled, and not when it
-starts: the system does not check that you *had* authorization to start, only that
-you *closed out* the authorization you took.
+The permit counts twice: the order started because the authorization had been
+*given*, and it ends once the authorization has been *closed out*.
 
 ### Step 13 — Close the permit
 

@@ -195,6 +195,17 @@ person, but not by the same action:
 | `work_permit.withdrawer_must_be_requester` | You did not request this permit: [decline](08-work-permits.md#withdrawing-or-declining-a-request) it |
 | `work_permit.decliner_must_differ` | You requested this permit: withdraw it |
 
+### Work that nobody has authorized
+
+```
+{"error_code":"maintenance_order.permit_required",
+ "detail":"The maintenance order has no issued work permit, and work on its asset needs one before it starts; request a permit on the order and have somebody else issue it."}
+```
+
+Request a permit on the order, and have somebody else issue it. A permit that was
+closed, revoked, withdrawn or declined does not count. See
+[Work permits](08-work-permits.md#what-a-permit-blocks).
+
 ### The redundancy constraint
 
 ```

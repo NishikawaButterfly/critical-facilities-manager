@@ -52,8 +52,9 @@ as passed or failed, naming an executor and a different witness. See
 **Corrective** — A *maintenance order* that repairs
 something. The type raised automatically from an *incident*.
 
-**Criticality** — `low`, `medium`, `high`, or `critical` on an asset. Purely
-descriptive; the system behaves identically whatever it says.
+**Criticality** — `low`, `medium`, `high`, or `critical` on an asset. An
+installation can ask for a *work permit* only from one of them up. Nothing else
+depends on it.
 
 **Declined** — Terminal state of a *work permit* whose request somebody other
 than its requester refused, with a reason. It never authorized anything.
@@ -185,9 +186,9 @@ cover the test's site, and must not be the executor. Is never asked to confirm
 anything.
 
 **Work permit** — Authorization to carry out one maintenance order, optionally
-under one approved procedure. Requested by one person, issued by another. Its
-only enforced effect is that its order can be neither completed nor cancelled
-while the permit is issued. See [Work permits](08-work-permits.md).
+under one approved procedure. Requested by one person, issued by another. The
+order starts only while a permit is issued, unless the installation asks for none
+on its asset, and ends only when none is. See [Work permits](08-work-permits.md).
 
 ---
 

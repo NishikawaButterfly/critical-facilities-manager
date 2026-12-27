@@ -77,7 +77,16 @@ or `in_progress` order.
 $ curl -X POST -H "Authorization: Bearer $TOKEN" $API/maintenance-orders/{id}/start
 ```
 
-No body. **This is where the redundancy check fires.** If an active
+No body. **An order starts only while one of its permits is issued**, unless your
+installation has set that its asset needs none
+([Work permits](08-work-permits.md#what-a-permit-blocks)):
+
+```
+{"status":409,"error_code":"maintenance_order.permit_required",
+ "detail":"The maintenance order has no issued work permit, and work on its asset needs one before it starts; request a permit on the order and have somebody else issue it."}
+```
+
+**This is also where the redundancy check fires.** If an active
 mutual-exclusion constraint contains this order's asset and another member
 asset already has an order in progress, the start is refused:
 
@@ -97,13 +106,7 @@ maintenance: no order id, no title, no asset id. A refusal does not hand over
 what a `GET` on that order would have refused you. See
 [Operational constraints](09-operational-constraints.md#when-the-blocking-order-is-on-a-site-you-cannot-read).
 
-**Starting does not require a work permit.** An order with no permit at all, or
-with a permit still sitting at `requested`, starts perfectly happily. If your
-site's rule is that work never begins without an issued permit, that rule is
-yours to enforce; the software does not. See
-[Known limitations](19-known-limitations.md).
-
-**Starting does not change the asset's status** either. Move the asset to
+**Starting does not change the asset's status.** Move the asset to
 `under_maintenance` yourself if that is true of the equipment.
 
 ### Complete (`in_progress` → `done`)
@@ -127,8 +130,7 @@ Whitespace only:
 ```
 
 **An issued permit blocks completion.** It blocks a
-[cancellation](#cancel-from-draft-scheduled-or-in_progress) in the same way. No
-other step of an order looks at its permits:
+[cancellation](#cancel-from-draft-scheduled-or-in_progress) in the same way:
 
 ```
 {"status":409,"error_code":"maintenance_order.open_permit",

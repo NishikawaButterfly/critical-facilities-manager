@@ -503,6 +503,34 @@ async def test_retiring_a_procedure_leaves_an_issued_permit_as_it_is(client: Asy
     assert closed.status_code == 200, closed.text
 
 
+def _query_of_the_upgrade_chapter(start: str) -> str:
+    chapter = Path(__file__).parents[1] / "docs" / "admin-guide" / "13-upgrades.md"
+    queries = re.findall(r"```sql\n(.*?)```", chapter.read_text(encoding="utf-8"), re.DOTALL)
+    (query,) = [query for query in queries if query.startswith(start)]
+    return str(query)
+
+
+async def test_the_upgrade_chapter_finds_scheduled_orders_without_an_issued_permit(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    order = await _order(client, "schedule")
+    query = _query_of_the_upgrade_chapter("SELECT o.id AS order_id")
+
+    def found() -> list[str]:
+        with app.state.session_factory() as session:
+            return [row["order_id"] for row in session.execute(text(query)).mappings()]
+
+    assert found() == [order["id"]]
+    permit = await create_permit(client, order["id"])
+    assert found() == [order["id"]]
+    await client.post(f"/api/v1/work-permits/{permit['id']}/issue", headers=APPROVER)
+    assert found() == []
+    await client.post(f"/api/v1/work-permits/{permit['id']}/revoke", headers=APPROVER)
+    assert found() == [order["id"]]
+    await client.post(f"/api/v1/maintenance-orders/{order['id']}/start", headers=ACTOR)
+    assert found() == []
+
+
 async def test_the_upgrade_chapter_finds_permits_issued_on_an_order_that_is_over(
     app: FastAPI, client: AsyncClient
 ) -> None:
@@ -510,9 +538,7 @@ async def test_the_upgrade_chapter_finds_permits_issued_on_an_order_that_is_over
     order = await _order(client, "schedule")
     issued = await create_permit(client, order["id"])
     await create_permit(client, order["id"])
-    chapter = Path(__file__).parents[1] / "docs" / "admin-guide" / "13-upgrades.md"
-    queries = re.findall(r"```sql\n(.*?)```", chapter.read_text(encoding="utf-8"), re.DOTALL)
-    (query,) = [query for query in queries if "FROM work_permits" in query]
+    query = _query_of_the_upgrade_chapter("SELECT p.id AS permit_id")
     await client.post(f"/api/v1/work-permits/{issued['id']}/issue", headers=APPROVER)
     with app.state.session_factory() as session:
         for status, found in (("in_progress", []), ("done", [issued]), ("cancelled", [issued])):

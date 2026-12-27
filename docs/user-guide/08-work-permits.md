@@ -220,32 +220,49 @@ question nobody will be able to answer later.
 Use revoke when the authorization should never have been given or must be
 withdrawn mid-job; use close when the work finished under it.
 
-## What a permit actually blocks
+## What a permit blocks
 
-This matters, and it is narrower than most people expect.
+**An order starts only while one of its permits is issued, and it does not end
+until none of them is.**
 
 | Question | Answer |
 |----------|--------|
-| Can an order start without a permit? | **Yes.** Nothing checks. |
-| Can an order start with the permit still at `requested`? | **Yes.** Nothing checks. |
+| Can an order start without a permit? | **No**, unless your installation has set that its asset [needs none](#work-that-needs-no-permit). |
+| Can an order start with the permit still at `requested`? | **No.** Somebody else has to issue it first. |
+| Does an order stop when its permit is closed or revoked? | **No.** It stays `in_progress`. Stopping the work is up to the people on site. |
 | Can an order be completed with an `issued` permit outstanding? | **No.** Close or revoke the permit first. |
 | Can an order be cancelled with an `issued` permit outstanding? | **No.** Close or revoke the permit first. |
 | Does a permit stop anyone else working on the asset? | **No.** That is what [constraints](09-operational-constraints.md) are for. |
 
-The single enforced rule is that an order does not end while a permit on it is
-issued. A cancellation gets the same answer, with "before cancelling the order":
+A start without an issued permit is refused:
+
+```
+{"status":409,"error_code":"maintenance_order.permit_required",
+ "detail":"The maintenance order has no issued work permit, and work on its asset needs one before it starts; request a permit on the order and have somebody else issue it."}
+```
+
+So is a completion while a permit is issued. A cancellation gets the same answer,
+with "before cancelling the order":
 
 ```
 {"status":409,"error_code":"maintenance_order.open_permit",
  "detail":"The maintenance order still has an issued work permit open; close or revoke the permit before completing the order."}
 ```
 
-So a permit is a record of authorization and a check on tidy closeout, not a
-lock on the work. If your organisation's rule is that work never starts without
-an issued permit, it must be enforced by your people, not by this software.
+An order may have several permits. One in the `issued` state is enough to start
+it, and all of them have to leave that state before it ends.
 
-An order may have several permits; only the ones in the `issued` state block its
-end.
+### Work that needs no permit
+
+An administrator can ask for a permit only from a given
+[criticality](05-assets.md#about-asset_type-and-criticality) up, with
+`CFM_PERMIT_REQUIRED_FROM` ([Configuration](../admin-guide/02-configuration.md)).
+With `high`, for example, an order on a `high` or `critical` asset needs a permit
+to start, and one on a `low` or `medium` asset does not. The setting is `low`
+unless somebody changed it, so every asset needs one.
+
+An order that needs no permit can still have one, and then does not end while it
+is issued.
 
 ## Finding permits
 

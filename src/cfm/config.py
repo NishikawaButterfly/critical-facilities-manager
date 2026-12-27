@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from .domain import AssetCriticality
 
 
 class Settings(BaseSettings):
@@ -60,6 +63,17 @@ class Settings(BaseSettings):
     # bounded; deployments that need large videos should raise it (and its
     # costs) deliberately.
     evidence_max_mb: int = Field(default=25, ge=1)
+    # An order starts only with an issued work permit if its asset is at least
+    # this critical. The default covers every asset. With "never" any order
+    # starts without a permit.
+    permit_required_from: Literal["low", "medium", "high", "critical", "never"] = "low"
+
+    @property
+    def permit_threshold(self) -> AssetCriticality | None:
+        """The criticality from which work needs a permit, or ``None`` if no work does."""
+        if self.permit_required_from == "never":
+            return None
+        return AssetCriticality(self.permit_required_from)
 
     @field_validator("api_prefix")
     @classmethod

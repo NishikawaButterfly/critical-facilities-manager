@@ -37,9 +37,12 @@ that every UPS is typed `ups` rather than `UPS` or `ups-system`. Agree a
 convention before you load an estate, because the type is a filter key and
 inconsistent values fragment your lists silently.
 
-`criticality` is descriptive only. Nothing in the system behaves differently for
-a `critical` asset than for a `low` one — it does not change what work is
-allowed, who may authorize it, or what constraints apply. If you want two
+`criticality` decides one thing: whether an order on the asset needs an issued
+work permit to start. Every asset needs one, unless an administrator has set that
+only the more critical ones do
+([Work that needs no permit](08-work-permits.md#work-that-needs-no-permit)).
+Nothing else behaves differently for a `critical` asset than for a `low` one: not
+who may authorize the work, nor what constraints apply. If you want two
 redundant units protected from simultaneous maintenance, that is a
 [constraint](09-operational-constraints.md), not a criticality.
 

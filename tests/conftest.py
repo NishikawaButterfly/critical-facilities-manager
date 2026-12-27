@@ -117,6 +117,9 @@ async def build_app(database_url: str, **settings_overrides: Any) -> AsyncIterat
             else:
                 temporary_dir = stack.enter_context(TemporaryDirectory(prefix="cfm-test-evidence-"))
                 settings_overrides["evidence_dir"] = Path(temporary_dir)
+        # Most tests start an order for another reason than its permit.
+        # tests/test_permit_before_work.py has the rule as it is by default.
+        settings_overrides.setdefault("permit_required_from", "never")
         settings = Settings(
             database_url=database_url,
             docs_enabled=False,
