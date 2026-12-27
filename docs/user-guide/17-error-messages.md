@@ -187,6 +187,14 @@ Four codes, one rule: you cannot do both halves.
 **Get a colleague.** There is no override, no supervisor bypass, and an admin
 token is no substitute — the check is on the username, not the role.
 
+A request for a permit that will not be issued ends in the hands of either
+person, but not by the same action:
+
+| `error_code` | What to do |
+|--------------|------------|
+| `work_permit.withdrawer_must_be_requester` | You did not request this permit: [decline](08-work-permits.md#withdrawing-or-declining-a-request) it |
+| `work_permit.decliner_must_differ` | You requested this permit: withdraw it |
+
 ### The redundancy constraint
 
 ```
@@ -350,7 +358,8 @@ any site.
 **A required note is blank.** Whitespace does not count:
 
 `maintenance_order.completion_notes_required`,
-`work_permit.completion_note_required`, `punch_item.closing_note_required`,
+`work_permit.completion_note_required`, `work_permit.reason_required`,
+`punch_item.closing_note_required`,
 `incident.resolution_notes_required`,
 `commissioning_test.evidence_note_required`,
 `commissioning_test.witness_required`, `procedure.step_text_required`.

@@ -207,7 +207,7 @@ The refusal counts what is still open:
 |-----------|-------------|
 | Order in `draft`, `scheduled` or `in_progress` | Complete it or cancel it |
 | Permit at `issued` | Close it or revoke it |
-| Permit at `requested` | Nothing of its own: it stops counting when its order ends, and cannot be issued after that |
+| Permit at `requested` | Withdraw it or have it declined. It also stops counting when its order ends, and cannot be issued after that |
 | Incident at `open` or `investigating` | Resolve it or dismiss it |
 | Commissioning test at `pending` | Pass it or fail it — a test cannot be cancelled |
 | Punch item at `open` or `in_progress` | Start it and have somebody else close it |

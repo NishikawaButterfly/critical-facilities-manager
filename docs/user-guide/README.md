@@ -49,7 +49,7 @@ one to read if you only read one: it walks complete jobs from beginning to end.
 | 5 | [Assets](05-assets.md) | Equipment records and their lifecycle |
 | 6 | [Maintenance orders](06-maintenance-orders.md) | Every state, every legal transition, and what each means |
 | 7 | [Procedures](07-procedures.md) | MOP, SOP, EOP; versions; four-eyes approval |
-| 8 | [Work permits](08-work-permits.md) | Request, issue, close, revoke — and what a permit blocks |
+| 8 | [Work permits](08-work-permits.md) | Request, issue, decline, close, revoke — and what a permit blocks |
 | 9 | [Operational constraints](09-operational-constraints.md) | Stopping two redundant units from being worked on at once |
 | 10 | [Incidents](10-incidents.md) | Unplanned events and the corrective work they raise |
 | 11 | [Commissioning tests](11-commissioning-tests.md) | Witnessed acceptance tests, evidence, pass and fail |

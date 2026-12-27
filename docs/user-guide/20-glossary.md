@@ -55,6 +55,9 @@ something. The type raised automatically from an *incident*.
 **Criticality** — `low`, `medium`, `high`, or `critical` on an asset. Purely
 descriptive; the system behaves identically whatever it says.
 
+**Declined** — Terminal state of a *work permit* whose request somebody other
+than its requester refused, with a reason. It never authorized anything.
+
 **Draft** — The starting state of a maintenance order (not yet committed to) and
 of a procedure (still editable). The two are unrelated.
 
@@ -124,14 +127,14 @@ finding, against exactly one asset or one location. Started by the fixer, closed
 by somebody else. Cannot be edited. See [Punch items](12-punch-items.md).
 
 **Requested** — The starting state of a *work permit*: asked for,
-not yet authorization to do anything. The only route out is issuing, while its
-order is scheduled or in progress.
+not yet authorization to do anything. It is issued, while its order is scheduled
+or in progress, or it ends as *withdrawn* or *declined*.
 
 **Retired** — Terminal state of a procedure (withdrawn from use) or a constraint
 (no longer enforced). Existing references to a retired procedure stay, but a
 permit that is only requested can no longer be issued under it.
 
-**Revoked** — Terminal state of a work permit (authorization withdrawn) or of an
+**Revoked** — Terminal state of a work permit (authorization taken back) or of an
 API token (permanently rejected).
 
 **Role** — `viewer`, `engineer`, or `admin`. Says what kind of operation a user
@@ -163,8 +166,8 @@ writes — records outside it answer 404, as if they did not exist. See
 *procedure* kinds.
 
 **Terminal state** — A state with no legal transitions out. `done`, `cancelled`,
-`closed`, `revoked`, `resolved`, `dismissed`, `passed`, `failed`, `retired`, and
-`decommissioned` are all terminal. Nothing reopens.
+`closed`, `revoked`, `withdrawn`, `declined`, `resolved`, `dismissed`, `passed`,
+`failed`, `retired`, and `decommissioned` are all terminal. Nothing reopens.
 
 **Transition** — A move between states, performed as a named operation with its
 own address (`/schedule`, `/start`, `/complete`) rather than by setting a field.
@@ -172,6 +175,9 @@ Illegal moves are refused with a message naming what is allowed.
 
 **Under maintenance** — An asset status. Never set automatically by any work;
 somebody must transition the asset.
+
+**Withdrawn** — Terminal state of a *work permit* whose requester took the
+request back, with a reason. It never authorized anything.
 
 **Witness** — The user named as having observed a
 *commissioning test*. Must be an active user of this installation whose grants

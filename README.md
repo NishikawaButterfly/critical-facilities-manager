@@ -102,11 +102,12 @@ describes what the platform is and how it is built.
 - **Work permits** — authorization to carry out a maintenance order that is
   scheduled or in progress, optionally under an approved procedure (draft and
   retired procedures are rejected). Workflow:
-  `requested → issued → closed | revoked`. The issuer must differ from the
-  requester, closing requires a completion note, and a maintenance order
-  can be neither completed nor cancelled while one of its permits is still
-  issued. A permit is issued only while its order is scheduled or in progress
-  and its procedure, if it names one, is still approved.
+  `requested → issued → closed | revoked`. A request that is not issued ends as
+  `withdrawn`, by its requester, or `declined`, by somebody else, with a reason.
+  The issuer must differ from the requester, closing requires a completion note,
+  and a maintenance order can be neither completed nor cancelled while one of its
+  permits is still issued. A permit is issued only while its order is scheduled
+  or in progress and its procedure, if it names one, is still approved.
 - **Incidents** — an unplanned event on an asset with a severity
   (`low | medium | high | critical`) and workflow
   `open → investigating → resolved | dismissed`; resolution notes are
@@ -392,6 +393,8 @@ parameters; `total` counts the rows the caller may read.
 | POST | `/work-permits/{id}/issue` | requested → issued (distinct issuer) |
 | POST | `/work-permits/{id}/close` | issued → closed (note required) |
 | POST | `/work-permits/{id}/revoke` | issued → revoked |
+| POST | `/work-permits/{id}/withdraw` | requested → withdrawn (by its requester, reason required) |
+| POST | `/work-permits/{id}/decline` | requested → declined (by anyone else, reason required) |
 | POST | `/work-permits/{id}/evidence-files` | Upload and attach a file as evidence (multipart) |
 | GET | `/work-permits/{id}/evidence-files` | List the permit's file evidence |
 | POST | `/incidents` | Report an incident (starts as open) |

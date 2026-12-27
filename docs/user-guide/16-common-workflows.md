@@ -185,8 +185,9 @@ $ curl -X POST -H "Authorization: Bearer $MARCO" $API/work-permits/63a1066d-…/
  "updated_at":"2026-12-27T00:00:13.325486Z", …}
 ```
 
-**Four eyes, two.** Note there is no route back: a requested permit can only be
-issued, never withdrawn ([Work permits](08-work-permits.md#a-requested-permit-cannot-be-withdrawn)).
+**Four eyes, two.** Marco could also have declined the request, and Priya could
+have withdrawn it
+([Work permits](08-work-permits.md#withdrawing-or-declining-a-request)).
 
 ### Step 9 — Start the order, and meet the constraint check
 
