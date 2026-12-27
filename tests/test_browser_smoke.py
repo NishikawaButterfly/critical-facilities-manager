@@ -44,7 +44,7 @@ import httpx
 import pytest
 
 from cfm.config import Settings
-from cfm.demo import SEED_ENGINEER, SEED_VIEWER, seed_demo
+from cfm.demo import SEED_ENGINEER, SEED_REVIEWER, SEED_VIEWER, seed_demo
 from cfm.main import create_app
 from cfm.web import WEB_DIR
 
@@ -86,6 +86,18 @@ VIEW_LANDMARKS = {
 
 DRAFT_ORDER = "PDU thermal scan"
 """A seeded order left in ``draft``, so ``Schedule`` is offered and needs no note."""
+
+SCHEDULED_ORDER = "Quarterly UPS inspection"
+"""A seeded order left in ``scheduled``, with one permit that the engineer requested."""
+
+IN_PROGRESS_ORDER = "Replace failed fan module"
+"""A seeded order in ``in_progress`` whose one permit is issued."""
+
+DONE_ORDER = "Annual chiller service"
+"""A seeded order in ``done`` whose one permit was issued and then closed."""
+
+DONE_ORDER_PERMIT = "Annual service of chiller 1 with the unit isolated."
+"""The scope of that permit."""
 
 VIEWPORT = {"width": 1280, "height": 900}
 """Wide enough for the board's five columns to sit side by side."""
@@ -231,6 +243,28 @@ def column(page: Page, status: str) -> Locator:
     return page.locator("section.column").filter(has=page.locator(f"#column-{status}"))
 
 
+def api(demo: Demo, user: str) -> httpx.Client:
+    """A client of the served API with the token of one seeded user."""
+    return httpx.Client(
+        base_url=f"{demo.base_url}/api/v1",
+        headers={"Authorization": f"Bearer {demo.tokens[user]}"},
+    )
+
+
+def order_id(client: httpx.Client, title: str) -> str:
+    """The id of the seeded order with this title, read over the API."""
+    orders = client.get("/maintenance-orders", params={"limit": 200}).json()["items"]
+    (order,) = [item for item in orders if item["title"] == title]
+    return str(order["id"])
+
+
+def permit_id(client: httpx.Client, title: str) -> str:
+    """The id of the one permit of the seeded order with this title."""
+    listed = client.get("/work-permits", params={"order_id": order_id(client, title)})
+    (permit,) = listed.json()["items"]
+    return str(permit["id"])
+
+
 def api_summary(view: str, counts: dict[str, int]) -> str:
     """The sentence each view prints from the API's own totals."""
     return {
@@ -289,6 +323,224 @@ def test_a_viewer_is_offered_no_actions_and_told_why(chromium: Browser, demo: De
         assert "This token may read but not write" in painted
         assert "the API would refuse every workflow action with 403" in painted
         assert "may read only" in screen.page.locator("#identity").inner_text()
+
+
+def test_the_board_shows_the_permits_of_an_order(chromium: Browser, demo: Demo) -> None:
+    """A viewer reads the permit of an order with its status, and gets no button."""
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_VIEWER]) as screen:
+        board = screen.page.locator("#board-root")
+        permits = board.locator("article.card", has_text=DONE_ORDER).locator(".permit")
+        assert permits.count() == 1
+        shown = permits.text_content() or ""
+        assert DONE_ORDER_PERMIT in shown
+        assert f"Requested by {SEED_ENGINEER}" in shown
+        assert f"issued by {SEED_REVIEWER}" in shown
+        assert permits.locator(".badge").text_content() == "closed"
+        assert board.locator("button").count() == 0
+        screen.assert_browser_stayed_quiet()
+
+
+def test_a_refused_start_leads_to_a_permit_that_another_user_issues(
+    chromium: Browser, demo: Demo
+) -> None:
+    """Start is refused, the permit is requested, a second user issues it, the order starts.
+
+    The permit is closed at the end, with its note.
+
+    The order is the seeded draft, scheduled here first, so it has no permit.
+    The first user is offered the withdrawal and not the issue. The second
+    user is offered the issue and not the withdrawal.
+    """
+    scope = "Thermal scan of the PDU with its covers removed."
+
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        card = screen.page.locator("article.card", has_text=DRAFT_ORDER)
+        card.get_by_role("button", name="Schedule", exact=True).click()
+        card.locator(".message").filter(
+            has_text="The API moved this order to scheduled."
+        ).wait_for()
+        assert card.locator(".permit").count() == 0
+        card.get_by_role("button", name="Start", exact=True).click()
+
+        card.locator(".message").filter(
+            has_text="this order needs an issued work permit"
+        ).wait_for()
+        assert "maintenance_order.permit_required" in card.inner_text()
+        field = card.get_by_label("Scope")
+        field.wait_for()
+        assert field.evaluate("(node) => node === document.activeElement")
+
+        field.fill(scope)
+        card.get_by_role("button", name="Confirm Request permit", exact=True).click()
+        permit = card.locator(".permit", has_text=scope)
+        permit.locator(".badge", has_text="requested").wait_for()
+        assert f"Requested by {SEED_ENGINEER}" in (permit.text_content() or "")
+        assert permit.get_by_role("button", name="Withdraw permit", exact=True).count() == 1
+        assert permit.get_by_role("button", name="Issue permit", exact=True).count() == 0
+        assert permit.get_by_role("button", name="Decline permit", exact=True).count() == 0
+        # The refused start is reported, not thrown. The browser's own note
+        # about that request is the one thing it logged.
+        assert screen.uncaught == [], screen.uncaught
+        assert len(screen.logged) == 1, screen.logged
+        assert "409 (Conflict)" in screen.logged[0]
+
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_REVIEWER]) as screen:
+        card = screen.page.locator("article.card", has_text=DRAFT_ORDER)
+        permit = card.locator(".permit", has_text=scope)
+        assert permit.get_by_role("button", name="Withdraw permit", exact=True).count() == 0
+        assert permit.get_by_role("button", name="Decline permit", exact=True).count() == 1
+        permit.get_by_role("button", name="Issue permit", exact=True).click()
+        permit.locator(".badge", has_text="issued").wait_for()
+        assert f"issued by {SEED_REVIEWER}" in (permit.text_content() or "")
+        screen.assert_browser_stayed_quiet()
+
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        page = screen.page
+        page.locator("article.card", has_text=DRAFT_ORDER).get_by_role(
+            "button", name="Start", exact=True
+        ).click()
+        moved = column(page, "in_progress").locator("article.card", has_text=DRAFT_ORDER)
+        moved.locator(".message").filter(
+            has_text="The API moved this order to in_progress."
+        ).wait_for()
+        permit = moved.locator(".permit", has_text=scope)
+        permit.locator(".badge", has_text="issued").wait_for()
+
+        permit.get_by_role("button", name="Close permit", exact=True).click()
+        permit.get_by_label("Completion note").fill("Scan finished and the covers are back on.")
+        permit.get_by_role("button", name="Confirm Close permit", exact=True).click()
+        permit.locator(".badge", has_text="closed").wait_for()
+        assert "Scan finished and the covers are back on." in (permit.text_content() or "")
+        screen.assert_browser_stayed_quiet()
+
+
+def test_a_requester_withdraws_a_permit_with_a_reason(chromium: Browser, demo: Demo) -> None:
+    """The request needs no refused start, and the withdrawal takes its reason."""
+    scope = "Battery string checks with the UPS on bypass."
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        card = screen.page.locator("article.card", has_text=SCHEDULED_ORDER)
+        card.get_by_role("button", name="Request permit", exact=True).click()
+        card.get_by_label("Scope").fill(scope)
+        card.get_by_role("button", name="Confirm Request permit", exact=True).click()
+
+        permit = card.locator(".permit", has_text=scope)
+        permit.get_by_role("button", name="Withdraw permit", exact=True).click()
+        permit.get_by_label("Reason").fill("Requested for the wrong day.")
+        permit.get_by_role("button", name="Confirm Withdraw permit", exact=True).click()
+
+        permit.locator(".badge", has_text="withdrawn").wait_for()
+        assert "Requested for the wrong day." in (permit.text_content() or "")
+        assert permit.locator("button").count() == 0
+        screen.assert_browser_stayed_quiet()
+
+
+def test_another_user_declines_a_request_and_revokes_a_permit(
+    chromium: Browser, demo: Demo
+) -> None:
+    """Decline takes a reason. Revoke goes without one."""
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_REVIEWER]) as screen:
+        page = screen.page
+        requested = page.locator("article.card", has_text=SCHEDULED_ORDER).locator(".permit")
+        requested.get_by_role("button", name="Decline permit", exact=True).click()
+        requested.get_by_label("Reason").fill("The transfer test needs a second engineer.")
+        requested.get_by_role("button", name="Confirm Decline permit", exact=True).click()
+        requested.locator(".badge", has_text="declined").wait_for()
+        assert requested.locator("button").count() == 0
+
+        issued = page.locator("article.card", has_text=IN_PROGRESS_ORDER).locator(".permit")
+        issued.get_by_role("button", name="Revoke permit", exact=True).click()
+        issued.get_by_role("button", name="Confirm Revoke permit", exact=True).click()
+        issued.locator(".badge", has_text="revoked").wait_for()
+        assert issued.locator("button").count() == 0
+        screen.assert_browser_stayed_quiet()
+
+
+def test_a_refused_start_with_a_request_pending_opens_no_form(
+    chromium: Browser, demo: Demo
+) -> None:
+    """The seeded scheduled order has a requested permit, so the card says to wait for it."""
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        card = screen.page.locator("article.card", has_text=SCHEDULED_ORDER)
+        card.get_by_role("button", name="Start", exact=True).click()
+        message = card.locator(".message").filter(has_text="this order needs an issued work permit")
+        message.wait_for()
+        shown = message.inner_text()
+        assert "A permit of this order is requested and not issued yet." in shown
+        assert "maintenance_order.permit_required" in shown
+        assert card.get_by_label("Scope").count() == 0
+        assert card.locator("form").count() == 0
+        assert card.locator(".permit").count() == 1
+        assert screen.uncaught == [], screen.uncaught
+        assert len(screen.logged) == 1, screen.logged
+        assert "409 (Conflict)" in screen.logged[0]
+
+
+def test_a_start_shows_the_permit_that_another_user_issued_meanwhile(
+    chromium: Browser, demo: Demo
+) -> None:
+    """The permit is issued over the API behind an open page, which is not reloaded.
+
+    The start then succeeds, and the card shows the permit as the API has it.
+    """
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        page = screen.page
+        card = page.locator("article.card", has_text=SCHEDULED_ORDER)
+        card.locator(".permit .badge", has_text="requested").wait_for()
+        with api(demo, SEED_REVIEWER) as client:
+            issued = client.post(f"/work-permits/{permit_id(client, SCHEDULED_ORDER)}/issue")
+        assert issued.status_code == 200, issued.text
+
+        card.get_by_role("button", name="Start", exact=True).click()
+        moved = column(page, "in_progress").locator("article.card", has_text=SCHEDULED_ORDER)
+        moved.locator(".message").filter(
+            has_text="The API moved this order to in_progress."
+        ).wait_for()
+        permit = moved.locator(".permit")
+        assert permit.locator(".badge").text_content() == "issued"
+        assert f"issued by {SEED_REVIEWER}" in (permit.text_content() or "")
+        assert permit.get_by_role("button", name="Close permit", exact=True).count() == 1
+        assert permit.get_by_role("button", name="Withdraw permit", exact=True).count() == 0
+        screen.assert_browser_stayed_quiet()
+
+
+def test_a_refusal_shows_what_another_user_changed_meanwhile(chromium: Browser, demo: Demo) -> None:
+    """A permit is revoked and an order cancelled over the API behind an open page.
+
+    The page is not reloaded. Each step that the API then refuses leaves its
+    card as the API has it: the permit revoked, the order in ``cancelled``.
+    """
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        page = screen.page
+        card = page.locator("article.card", has_text=IN_PROGRESS_ORDER)
+        permit = card.locator(".permit")
+        permit.locator(".badge", has_text="issued").wait_for()
+        with api(demo, SEED_REVIEWER) as client:
+            revoked = client.post(
+                f"/work-permits/{permit_id(client, IN_PROGRESS_ORDER)}/revoke", json={}
+            )
+            cancelled = client.post(
+                f"/maintenance-orders/{order_id(client, DRAFT_ORDER)}/cancel", json={}
+            )
+        assert revoked.status_code == 200, revoked.text
+        assert cancelled.status_code == 200, cancelled.text
+
+        permit.get_by_role("button", name="Close permit", exact=True).click()
+        permit.get_by_label("Completion note").fill("Fan module replaced.")
+        permit.get_by_role("button", name="Confirm Close permit", exact=True).click()
+        card.locator(".message").filter(has_text="work_permit.invalid_transition").wait_for()
+        assert permit.locator(".badge").text_content() == "revoked"
+        assert permit.locator("button").count() == 0
+
+        page.locator("article.card", has_text=DRAFT_ORDER).get_by_role(
+            "button", name="Schedule", exact=True
+        ).click()
+        moved = column(page, "cancelled").locator("article.card", has_text=DRAFT_ORDER)
+        moved.locator(".message").filter(has_text="maintenance_order.invalid_transition").wait_for()
+        assert moved.locator("button").count() == 0
+        assert column(page, "draft").locator("article.card", has_text=DRAFT_ORDER).count() == 0
+        assert screen.uncaught == [], screen.uncaught
+        assert len(screen.logged) == 2, screen.logged
+        assert all("409 (Conflict)" in line for line in screen.logged)
 
 
 def test_a_rejected_token_raises_the_401_banner(chromium: Browser, demo: Demo) -> None:
