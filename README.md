@@ -458,6 +458,11 @@ installation-wide grant returns `403` with `auth.scope_forbidden` without one.
 A write on a record that no grant covers returns `404`, as if the record did
 not exist, and one whose body names such a record returns `422`.
 
+## Contributing
+
+[Contributing](CONTRIBUTING.md) says how to report a wrong result and how to propose a
+change.
+
 ## License
 
 [MIT](LICENSE)

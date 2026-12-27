@@ -1,0 +1,38 @@
+# Contributing
+
+Reports of wrong results, questions and pull requests are welcome.
+
+Do not put the details of a security problem in an issue. Open one that says only
+that there is a problem, and a private report will be opened for you.
+
+## Report a wrong result
+
+Open an issue with the requests in their order, what each one answered, the version,
+the database (SQLite or PostgreSQL), and what you expected. Leave the tokens out. Use made-up data. Do not send data of a real facility or client.
+
+## Set up and check
+
+The [README](README.md#local-development) says how to install the application for
+development. CI runs these checks:
+
+```bash
+ruff format --check .
+ruff check .
+mypy
+python -m pytest
+```
+
+It also runs the tests against PostgreSQL, and the web pages in Chromium.
+
+## Propose a change
+
+- Open an issue first for a change of an answer of the API, of the database or of who may do what. It is cheaper to agree on it before it is written.
+- Write the test first, and see it fail without your change.
+- A change of a table needs a migration that works on SQLite and on PostgreSQL. Never change a migration that has been released.
+- A check that leads to a write takes its lock first, in the order of [Locks](docs/architecture/locks.md).
+- The [user guide](docs/user-guide/README.md) and the [administrator guide](docs/admin-guide/README.md) show what the application answers.
+- After a change of the requirements run `uv lock`.
+- Add a line under *Unreleased* in the [changelog](CHANGELOG.md), for the people who use the program and do not read its code.
+- Keep one subject in each pull request. Say what was wrong, what changes, how you checked it, and what it does not cover.
+
+Contributions are published under the [license](LICENSE) of the project.
