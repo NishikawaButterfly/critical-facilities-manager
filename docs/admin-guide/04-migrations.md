@@ -361,7 +361,7 @@ rows a schema it does not know about.
 
 `CFM_DB_AUTO_UPGRADE=true` makes the application run `upgrade head` itself
 during startup. Verified: pointed at a database stamped `0003`, the process
-started and answered `{"status":"ok","version":"0.3.1","database":"ok"}`, with
+started and answered `{"status":"ok","version":"0.3.2","database":"ok"}`, with
 the database at `0009` afterwards.
 
 Safe when **all** of these hold:

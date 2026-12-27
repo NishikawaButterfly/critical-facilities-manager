@@ -29,7 +29,7 @@ copies.
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.1","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok"}
 ```
 
 **The record is complete.** `GET /audit-entries` reported `72` on the restored

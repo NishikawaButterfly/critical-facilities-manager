@@ -73,7 +73,7 @@ trail writable.
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.1","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok"}
 ```
 
 Then four checks that between them touch every subsystem:
@@ -136,7 +136,7 @@ Sites that would read more or fewer records than now:
   CAMP-B: 0 more, 4 fewer
 
 spans_transfer (1):
-  maintenance_orders d9f8359d-b410-41b1-8164-2ff1d971522e: CAMP-B (open_work)
+  maintenance_orders ac82c118-98be-4608-9b69-1b2f051c8ee6: CAMP-B (open_work)
 
 Evidence attachments, by where their declaration comes from:
   none
@@ -205,9 +205,9 @@ changes anything:
 ```
 $ alembic upgrade head
 FAILED: Refusing to upgrade to 0006: the data names no site for some records (3), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
-maintenance_orders a3308899-14fe-45c6-8be8-c27666ee89b0: asset d3849b5c-7616-4d7e-8bd4-35abe6a60ad2 is not there, or not on a site
-maintenance_orders 4e06e682-6f8b-4f59-acdb-2803bbc64083: asset d3849b5c-7616-4d7e-8bd4-35abe6a60ad2 is not there, or not on a site
-incidents 411c9c08-ba6e-430b-b2f3-f60e1c90b4b7: asset d3849b5c-7616-4d7e-8bd4-35abe6a60ad2 is not there, or not on a site
+maintenance_orders c1d56e76-bac4-423d-b74e-ec1061329e82: asset ce6c7463-c796-44ca-bd5c-d434841bfb2d is not there, or not on a site
+maintenance_orders 0b6d4b45-b247-4702-85e1-faf3597b3984: asset ce6c7463-c796-44ca-bd5c-d434841bfb2d is not there, or not on a site
+incidents 0d3d0ef5-3373-4f59-bdde-49be9592a3a4: asset ce6c7463-c796-44ca-bd5c-d434841bfb2d is not there, or not on a site
 ```
 
 The application never deletes an asset, so somebody removed the row by hand. Put
@@ -263,7 +263,7 @@ If two sites share a code already, the upgrade stops before it changes anything:
 ```
 $ alembic upgrade head
 FAILED: Refusing to upgrade to 0009: some sites share a code (1), and nothing has been changed. See 'Upgrading from 0.3.1' in docs/admin-guide/13-upgrades.md.
-CAMP-A: 0d5e3c1a-7f0b-4d53-9a35-2b8f6c1e4a77, 9b1f64d2-3c58-4e0e-8a6d-51c7e2f09b34
+CAMP-A: 95419bc3-c426-4937-bc88-bf7b9fd63743, d47606b8-83b8-4cd4-82ec-627f749fe0a5
 ```
 
 This query finds them before you stop the service, on SQLite as on PostgreSQL:

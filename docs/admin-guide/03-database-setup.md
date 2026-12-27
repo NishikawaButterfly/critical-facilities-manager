@@ -43,10 +43,10 @@ Verified, with a second process holding `BEGIN EXCLUSIVE` on the database file:
 
 | Request | Result |
 |---------|--------|
-| `POST /api/v1/maintenance-orders` | `HTTP 500` after 7.7 s |
-| `GET /api/v1/health` to a process with no connection open yet | `HTTP 500` after 7.6 s |
-| `GET /api/v1/health` to one that has a connection open | `200`, in 6 ms: its query reads nothing from the file |
-| `GET /api/v1/health`, after the lock was released | `200`, in 6 ms |
+| `POST /api/v1/maintenance-orders` | `HTTP 500` after 7.9 s |
+| `GET /api/v1/health` to a process with no connection open yet | `HTTP 500` after 7.7 s |
+| `GET /api/v1/health` to one that has a connection open | `200`, in 4 ms: its query reads nothing from the file |
+| `GET /api/v1/health`, after the lock was released | `200`, in 4 ms |
 
 The server log names the cause:
 

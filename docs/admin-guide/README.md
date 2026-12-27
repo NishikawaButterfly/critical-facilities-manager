@@ -1,7 +1,7 @@
 # Critical Facilities Manager — Administrator and Deployment Guide
 
-**Documents version 0.3.1.** The example output was captured on 2026-12-26
-against the 0.3.1 build, most of it on a fresh demo dataset. [About the
+**Documents version 0.3.2.** The example output was captured on 2026-12-27
+against the 0.3.2 build, most of it on a fresh demo dataset. [About the
 examples](#about-the-examples) names what could not be run.
 
 This guide is for whoever installs the software, configures it, holds the
@@ -54,8 +54,10 @@ Chapters 1 to 5 are the installation path, in order. The rest are reference.
 
 ## About the examples
 
-The examples were executed by a script against version 0.3.1 and copied from the
-output. An ellipsis marks what was left out. A refusal can also be shown without
+The examples were executed by a script against version 0.3.2 and copied from the
+output. The measurements in [Running behind a reverse proxy](09-reverse-proxy.md)
+and [Rate limiting](10-rate-limiting.md) are from 0.3.1, whose limiter is the
+same. An ellipsis marks what was left out. A refusal can also be shown without
 its `type`, `title` and `instance`, a Python traceback by the line that names the
 error, and a command of Alembic without the lines that the text does not need.
 Three caveats:

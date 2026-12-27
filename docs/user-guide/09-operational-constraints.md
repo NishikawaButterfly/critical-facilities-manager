@@ -27,11 +27,11 @@ From the demo campus, where `UPS-C-01` and `UPS-C-02` are members of the
 constraint named "UPS redundancy pair":
 
 ```
-$ curl -X POST -H "Authorization: Bearer $TOKEN" $API/maintenance-orders/164ba7fb-…/start
+$ curl -X POST -H "Authorization: Bearer $TOKEN" $API/maintenance-orders/d389b876-…/start
 {
   "title": "Request conflicts with current state",
   "status": 409,
-  "detail": "Constraint 'UPS redundancy pair' (be708685-65ae-4881-bd11-5d1d8d9262b8) allows only one of its member assets under maintenance at a time; order 1f797ffe-4227-490a-a9a7-b9f2723552ed ('UPS 1 battery string replacement') is already in progress on asset de018a10-35f4-46d1-bbbb-c84ebaf7d8ee.",
+  "detail": "Constraint 'UPS redundancy pair' (ca6f1431-9468-40fb-a5d4-56cd1d576172) allows only one of its member assets under maintenance at a time; order 02284d4a-6d00-4062-820c-1db13c24cab0 ('UPS 1 battery string replacement') is already in progress on asset 5b0ecd1a-d74a-477e-8866-95f35a49b81c.",
   "error_code": "maintenance_order.mutual_exclusion_conflict"
 }
 ```
@@ -61,7 +61,7 @@ answers `404` for, as though it did not exist — the refusal does not name it:
 {
   "title": "Request conflicts with current state",
   "status": 409,
-  "detail": "Constraint 'UPS redundancy pair' (be708685-65ae-4881-bd11-5d1d8d9262b8) allows only one of its member assets under maintenance at a time; another member asset, on a site your grants do not cover, already has an order in progress. That order is not named here because you may not read it: wait for it to finish, or ask somebody whose grants reach that site.",
+  "detail": "Constraint 'UPS redundancy pair' (ca6f1431-9468-40fb-a5d4-56cd1d576172) allows only one of its member assets under maintenance at a time; another member asset, on a site your grants do not cover, already has an order in progress. That order is not named here because you may not read it: wait for it to finish, or ask somebody whose grants reach that site.",
   "error_code": "maintenance_order.mutual_exclusion_conflict"
 }
 ```
@@ -115,8 +115,8 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
     -d '{"kind":"mutual_exclusive_maintenance",
          "name":"UPS redundancy pair",
          "description":"UPS 1 and UPS 2 back each other; only one may be worked on at a time.",
-         "asset_ids":["de018a10-35f4-46d1-bbbb-c84ebaf7d8ee",
-                      "d83a1f0f-9388-4708-801e-91f9dab3c667"]}' \
+         "asset_ids":["5b0ecd1a-d74a-477e-8866-95f35a49b81c",
+                      "aa68865b-38f0-4ee2-9f90-fa552becf203"]}' \
     $API/constraints
 ```
 
@@ -190,7 +190,7 @@ it, such as the completion notes of the order that made it obsolete.
 ## Finding constraints
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" "$API/constraints?asset_id=de018a10-…"
+$ curl -H "Authorization: Bearer $TOKEN" "$API/constraints?asset_id=5b0ecd1a-…"
 ```
 
 | Parameter | Effect |

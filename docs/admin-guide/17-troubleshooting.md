@@ -206,14 +206,14 @@ writable by the service account. Nothing validates it at startup, and
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object e0c3ddc6-… cannot be served: Evidence object 866ebd9a… failed
+ "detail":"Evidence object 60dc4a0d-… cannot be served: Evidence object 866ebd9a… failed
  verification: its content hashes to f41f3fa6…. The object is corrupted and will not be served."}
 ```
 
 or
 
 ```
-"detail":"Evidence object cca73ce1-… cannot be served: Evidence object 6a8235ea… is missing from the store."
+"detail":"Evidence object 6a94f684-… cannot be served: Evidence object 6a8235ea… is missing from the store."
 ```
 
 **Cause,** in the order worth checking: `CFM_EVIDENCE_DIR` points somewhere
@@ -253,7 +253,7 @@ least `CFM_EVIDENCE_MAX_MB` plus framing
 ```
 $ curl -s -w "\nHTTP %{http_code} in %{time_total}s\n" http://localhost:8000/api/v1/health
 Internal Server Error
-HTTP 500 in 7.605174s
+HTTP 500 in 7.713196s
 ```
 
 ```

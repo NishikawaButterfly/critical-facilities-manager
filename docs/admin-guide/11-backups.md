@@ -25,7 +25,7 @@ started, and:
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.1","database":"ok"}
+{"status":"ok","version":"0.3.2","database":"ok"}
 ```
 
 Health is fine. The record is fine — the metadata endpoint still answers with
@@ -33,7 +33,7 @@ the hash, size, filename, and uploader. Only the content is gone:
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object cca73ce1-… cannot be served: Evidence object 6a8235ea… is
+ "detail":"Evidence object 6a94f684-… cannot be served: Evidence object 6a8235ea… is
  missing from the store."}
 ```
 
@@ -56,8 +56,8 @@ fail requests ([Database setup](03-database-setup.md)).
 
 ```
 $ systemctl stop cfm            # or however the service is supervised
-$ cp /var/lib/cfm/cfm.db        /backups/cfm-2026-12-26/cfm.db
-$ cp -a /var/lib/cfm/evidence   /backups/cfm-2026-12-26/evidence
+$ cp /var/lib/cfm/cfm.db        /backups/cfm-2026-12-27/cfm.db
+$ cp -a /var/lib/cfm/evidence   /backups/cfm-2026-12-27/evidence
 $ systemctl start cfm
 ```
 
@@ -117,7 +117,7 @@ incremental or deduplicating backup tool will therefore transfer each object
 exactly once, forever. Use one.
 
 The database is small by comparison. A demo database with seven assets and
-sixty-nine audit entries was 488 KB; the audit trail grows with activity and
+sixty-nine audit entries was 496 KB; the audit trail grows with activity and
 never shrinks, but it is text.
 
 ## Testing the backup

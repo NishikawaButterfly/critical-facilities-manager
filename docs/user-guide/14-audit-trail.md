@@ -12,13 +12,13 @@ anyone, through any route.
 ```
 {
   "id": 157,
-  "occurred_at": "2026-12-26T19:30:06.840149Z",
+  "occurred_at": "2026-12-27T00:00:21.897320Z",
   "actor": "priya-eng",
   "entity_type": "maintenance_order",
-  "entity_id": "b1fd7bdd-099b-49b9-b8dd-bcf28bffb0f0",
+  "entity_id": "5e78f6b9-8ae0-45ab-ba00-a4f5982c1381",
   "action": "status_changed",
   "scope": "installation",
-  "resource_scope": "site:e731cffc-3a64-4a06-a4dd-97cde966051f",
+  "resource_scope": "site:c93a3f77-9529-476e-8c2d-74250e9daf0c",
   "before": {
     "status": "in_progress",
     "completion_notes": null
@@ -82,25 +82,25 @@ has the whole asset as it was on the site it left:
 ```
 {
   "id": 158,
-  "occurred_at": "2026-12-26T19:30:06.901439Z",
+  "occurred_at": "2026-12-27T00:00:21.960804Z",
   "actor": "priya-eng",
   "entity_type": "asset",
-  "entity_id": "04dfb1ff-9f56-40f0-a2a7-978930031432",
+  "entity_id": "1d526e32-bed9-4c1f-91c0-24ca2c3df7d7",
   "action": "transferred_out",
   "scope": "installation",
-  "resource_scope": "site:e731cffc-3a64-4a06-a4dd-97cde966051f",
+  "resource_scope": "site:c93a3f77-9529-476e-8c2d-74250e9daf0c",
   "before": {
-    "id": "04dfb1ff-9f56-40f0-a2a7-978930031432",
+    "id": "1d526e32-bed9-4c1f-91c0-24ca2c3df7d7",
     "tag": "GEN-T-01",
     "name": "Mobile generator",
     "asset_type": "generator",
     "criticality": "high",
     "status": "planned",
-    "location_id": "e731cffc-3a64-4a06-a4dd-97cde966051f",
-    "site_id": "e731cffc-3a64-4a06-a4dd-97cde966051f"
+    "location_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c",
+    "site_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c"
   },
   "after": {
-    "transfer_id": "f7bf5460-83c9-45a8-b33d-092548c905ae"
+    "transfer_id": "b1a9b410-852c-47dc-8c50-4969a0b5e263"
   },
   "withheld": []
 }
@@ -121,7 +121,7 @@ site about its own assets. They carry the constraint's id, kind and name.
 `scope` records the authority the write went through:
 
 - `installation` — covered by an installation-wide grant.
-- `site:e731cffc-…` — covered by a grant on that site.
+- `site:c93a3f77-…` — covered by a grant on that site.
 - `null` — no site check applied. User management, token management, and
   anything done by the seed or bootstrap scripts.
 
@@ -202,7 +202,7 @@ Its counter states the position plainly:
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" \
-    "$API/audit-entries?entity_type=maintenance_order&entity_id=1f797ffe-…"
+    "$API/audit-entries?entity_type=maintenance_order&entity_id=02284d4a-…"
 ```
 
 | Parameter | Effect |
@@ -239,11 +239,11 @@ The complete history of the UPS battery replacement from
 [Workflow 1](16-common-workflows.md#workflow-1-planned-ups-maintenance-end-to-end):
 
 ```
-#82  2026-12-26T19:29:56.883461Z  priya-eng  status_changed     scope=installation
-#80  2026-12-26T19:29:56.565871Z  priya-eng  evidence_attached  scope=installation
-#76  2026-12-26T19:29:56.137779Z  priya-eng  status_changed     scope=installation
-#73  2026-12-26T19:29:55.876148Z  priya-eng  status_changed     scope=installation
-#72  2026-12-26T19:29:55.803279Z  priya-eng  created            scope=installation
+#82  2026-12-27T00:00:14.347882Z  priya-eng  status_changed     scope=installation
+#80  2026-12-27T00:00:13.979354Z  priya-eng  evidence_attached  scope=installation
+#76  2026-12-27T00:00:13.415715Z  priya-eng  status_changed     scope=installation
+#73  2026-12-27T00:00:13.094914Z  priya-eng  status_changed     scope=installation
+#72  2026-12-27T00:00:13.011679Z  priya-eng  created            scope=installation
 ```
 
 Five lines: created as a draft, scheduled, started, evidenced, completed. The

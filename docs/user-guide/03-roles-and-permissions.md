@@ -51,7 +51,7 @@ viewer cannot do is change anything:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $VIEWER_TOKEN" -H "Content-Type: application/json" \
-    -d '{"order_type":"preventive","asset_id":"de018a10-...","title":"x","due_date":"2027-04-15"}' \
+    -d '{"order_type":"preventive","asset_id":"5b0ecd1a-...","title":"x","due_date":"2027-04-15"}' \
     $API/maintenance-orders
 {
   "title": "Permission denied",
@@ -166,15 +166,15 @@ The examples below use a temporary engineer account with the login name
 `contractor-temp`. It starts with the default installation-wide grant:
 
 ```
-$ curl -H "Authorization: Bearer $ADMIN_TOKEN" $API/users/c04eb743-.../site-grants
+$ curl -H "Authorization: Bearer $ADMIN_TOKEN" $API/users/12467fbc-.../site-grants
 {
   "items": [
     {
-      "id": "76bb7c04-d86b-4a6f-8c49-a96d069bcc0b",
-      "user_id": "c04eb743-62e1-4303-a1ba-cc736e54a574",
+      "id": "8defd556-51af-4d21-b51d-224f098597ac",
+      "user_id": "12467fbc-776d-4ca4-ac9c-19a6610043d9",
       "site_id": null,
       "scope": "installation",
-      "created_at": "2026-12-26T19:29:58.224873Z"
+      "created_at": "2026-12-27T00:00:15.530591Z"
     }
   ],
   "total": 1, "limit": 50, "offset": 0
@@ -185,7 +185,7 @@ With that grant, a write on the demo campus succeeds. Remove the grant:
 
 ```
 $ curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" \
-    $API/users/c04eb743-.../site-grants/76bb7c04-d86b-4a6f-8c49-a96d069bcc0b
+    $API/users/12467fbc-.../site-grants/8defd556-51af-4d21-b51d-224f098597ac
 (204 No Content)
 ```
 
@@ -193,12 +193,12 @@ and the same write is refused — with the role untouched:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $CONTRACTOR_TOKEN" -H "Content-Type: application/json" \
-    -d '{"asset_id":"8da44d23-...","severity":"low","title":"Scope demonstration incident"}' \
+    -d '{"asset_id":"bcbf5db8-...","severity":"low","title":"Scope demonstration incident"}' \
     $API/incidents
 {
   "title": "Domain rule violated",
   "status": 422,
-  "detail": "Asset 8da44d23-... was not found.",
+  "detail": "Asset bcbf5db8-... was not found.",
   "error_code": "incident.asset_not_found"
 }
 ```
@@ -219,11 +219,11 @@ $ curl -H "Authorization: Bearer $CONTRACTOR_TOKEN" "$API/assets?limit=1"
 Asking for one of those assets by id gets the same answer a made-up id gets:
 
 ```
-$ curl -H "Authorization: Bearer $CONTRACTOR_TOKEN" $API/assets/de018a10-...
+$ curl -H "Authorization: Bearer $CONTRACTOR_TOKEN" $API/assets/5b0ecd1a-...
 {
   "title": "Resource not found",
   "status": 404,
-  "detail": "Asset de018a10-... was not found.",
+  "detail": "Asset 5b0ecd1a-... was not found.",
   "error_code": "asset.not_found"
 }
 ```
@@ -238,14 +238,14 @@ Grant the campus site only:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-    -d '{"site_id":"e731cffc-3a64-4a06-a4dd-97cde966051f"}' \
-    $API/users/c04eb743-.../site-grants
+    -d '{"site_id":"c93a3f77-9529-476e-8c2d-74250e9daf0c"}' \
+    $API/users/12467fbc-.../site-grants
 {
-  "id": "fdce810a-13e1-4d11-80dc-9c288efb4e2b",
-  "user_id": "c04eb743-62e1-4303-a1ba-cc736e54a574",
-  "site_id": "e731cffc-3a64-4a06-a4dd-97cde966051f",
-  "scope": "site:e731cffc-3a64-4a06-a4dd-97cde966051f",
-  "created_at": "2026-12-26T19:29:58.622930Z"
+  "id": "be1d7f55-b23e-4ae2-9ae4-7e4ad3c46f26",
+  "user_id": "12467fbc-776d-4ca4-ac9c-19a6610043d9",
+  "site_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c",
+  "scope": "site:c93a3f77-9529-476e-8c2d-74250e9daf0c",
+  "created_at": "2026-12-27T00:00:15.896991Z"
 }
 ```
 
@@ -306,13 +306,13 @@ $ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: applica
     -d '{"username":"contractor-temp","display_name":"Contractor Account","role":"engineer"}' \
     $API/users
 {
-  "id": "c04eb743-62e1-4303-a1ba-cc736e54a574",
+  "id": "12467fbc-776d-4ca4-ac9c-19a6610043d9",
   "username": "contractor-temp",
   "display_name": "Contractor Account",
   "role": "engineer",
   "is_active": true,
-  "created_at": "2026-12-26T19:29:58.219001Z",
-  "updated_at": "2026-12-26T19:29:58.219006Z"
+  "created_at": "2026-12-27T00:00:15.524492Z",
+  "updated_at": "2026-12-27T00:00:15.524498Z"
 }
 ```
 
@@ -342,13 +342,13 @@ Two refusals worth recognising:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-    -d '{"label":"manual-demo"}' $API/users/c04eb743-.../tokens
+    -d '{"label":"manual-demo"}' $API/users/12467fbc-.../tokens
 {
-  "id": "81b49296-4827-482a-81dc-d86bee4ba180",
+  "id": "765c4f04-a0af-437f-b16a-f5c6f2565077",
   "label": "manual-demo",
   "expires_at": null,
   "revoked": false,
-  "created_at": "2026-12-26T19:29:58.281835Z",
+  "created_at": "2026-12-27T00:00:15.584728Z",
   "token": "EXAMPLEtokenNOTREALdoNotUseThisValueAnywhere"
 }
 ```
@@ -379,13 +379,13 @@ label, expiry, revoked flag, creation time. The secret is never in it.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
-    $API/users/c04eb743-.../tokens/81b49296-.../revoke
+    $API/users/12467fbc-.../tokens/765c4f04-.../revoke
 {
-  "id": "81b49296-4827-482a-81dc-d86bee4ba180",
+  "id": "765c4f04-a0af-437f-b16a-f5c6f2565077",
   "label": "manual-demo",
   "expires_at": null,
   "revoked": true,
-  "created_at": "2026-12-26T19:29:58.281835Z"
+  "created_at": "2026-12-27T00:00:15.584728Z"
 }
 ```
 
@@ -406,7 +406,7 @@ at the token list rather than guessing.
 ### Deactivating a user
 
 ```
-$ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" $API/users/c04eb743-.../deactivate
+$ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" $API/users/12467fbc-.../deactivate
 { ... "is_active": false ... }
 ```
 

@@ -92,7 +92,7 @@ that comes back is a new punch item.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"location_id":"dfa76ca1-598f-4afa-b5d4-392bd2f9a020",
+    -d '{"location_id":"d9008209-5776-4c65-92a5-13ade5a316ad",
          "category":"documentation","severity":"blocking",
          "title":"As-built cable schedule missing for Data Hall 1",
          "description":"The handover pack lacks the final cable schedule; acceptance is blocked.",

@@ -42,31 +42,31 @@ being attached to something. The request is a multipart form:
 $ curl -X POST -H "Authorization: Bearer $TOKEN" \
     -F "file=@battery-cell-voltages.txt;type=text/plain" \
     -F "note=Cell voltages recorded after the string was replaced." \
-    $API/maintenance-orders/1f797ffe-4227-490a-a9a7-b9f2723552ed/evidence-files
+    $API/maintenance-orders/02284d4a-6d00-4062-820c-1db13c24cab0/evidence-files
 ```
 
 ```
 {
   "id": 1,
   "evidence_object": {
-    "id": "1d69bc94-ebc7-4e98-9004-595d8711fb4b",
+    "id": "fc4415db-b545-4352-9e4d-49af42d409e1",
     "sha256": "c8d9ebc9ba76c75016b96078b2df22acde619cae1df891d238123541884d8c99",
     "size_bytes": 122,
     "filename": "battery-cell-voltages.txt",
     "content_type": "text/plain",
     "uploaded_by": "priya-eng",
-    "created_at": "2026-12-26T19:29:56.564945Z"
+    "created_at": "2026-12-27T00:00:13.978526Z"
   },
   "filename": "battery-cell-voltages.txt",
   "content_type": "text/plain",
   "declaration_origin": "attach",
   "commissioning_test_id": null,
   "punch_item_id": null,
-  "order_id": "1f797ffe-4227-490a-a9a7-b9f2723552ed",
+  "order_id": "02284d4a-6d00-4062-820c-1db13c24cab0",
   "permit_id": null,
   "note": "Cell voltages recorded after the string was replaced.",
   "attached_by": "priya-eng",
-  "attached_at": "2026-12-26T19:29:56.564945Z"
+  "attached_at": "2026-12-27T00:00:13.978526Z"
 }
 ```
 
@@ -113,7 +113,7 @@ Attaching the same content to the *same* record twice is refused:
 
 ```
 {"status":409,"error_code":"evidence.already_attached",
- "detail":"Evidence object 1d69bc94-… (sha256 c8d9ebc9…) is already attached to this maintenance order."}
+ "detail":"Evidence object fc4415db-… (sha256 c8d9ebc9…) is already attached to this maintenance order."}
 ```
 
 One file can legitimately evidence several records — the same test certificate
@@ -160,7 +160,7 @@ trail records.
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" \
-    $API/maintenance-orders/1f797ffe-…/evidence-files
+    $API/maintenance-orders/02284d4a-…/evidence-files
 ```
 
 Returns a plain list — not a paged envelope — of attachments in the order they
@@ -211,7 +211,7 @@ The response headers:
 
 ```
 HTTP/1.1 200 OK
-date: Sat, 26 Dec 2026 19:30:05 GMT
+date: Sun, 27 Dec 2026 00:00:20 GMT
 server: uvicorn
 content-disposition: attachment; filename="battery-cell-voltages.txt"; filename*=UTF-8''battery-cell-voltages.txt
 x-content-type-options: nosniff
@@ -226,15 +226,15 @@ the content type is a client declaration and cannot be trusted.
 An object has an address of its own too:
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" $API/evidence-objects/1d69bc94-…
+$ curl -H "Authorization: Bearer $TOKEN" $API/evidence-objects/fc4415db-…
 {
-  "id": "1d69bc94-ebc7-4e98-9004-595d8711fb4b",
+  "id": "fc4415db-b545-4352-9e4d-49af42d409e1",
   "sha256": "c8d9ebc9ba76c75016b96078b2df22acde619cae1df891d238123541884d8c99",
   "size_bytes": 122,
   "filename": "battery-cell-voltages.txt",
   "content_type": "text/plain",
   "uploaded_by": "priya-eng",
-  "created_at": "2026-12-26T19:29:56.564945Z"
+  "created_at": "2026-12-27T00:00:13.978526Z"
 }
 ```
 
@@ -276,17 +276,17 @@ Every attachment writes an audit entry against the record it evidences:
 ```
 {
   "id": 80,
-  "occurred_at": "2026-12-26T19:29:56.565871Z",
+  "occurred_at": "2026-12-27T00:00:13.979354Z",
   "actor": "priya-eng",
   "entity_type": "maintenance_order",
-  "entity_id": "1f797ffe-4227-490a-a9a7-b9f2723552ed",
+  "entity_id": "02284d4a-6d00-4062-820c-1db13c24cab0",
   "action": "evidence_attached",
   "scope": "installation",
-  "resource_scope": "site:e731cffc-3a64-4a06-a4dd-97cde966051f",
+  "resource_scope": "site:c93a3f77-9529-476e-8c2d-74250e9daf0c",
   "before": null,
   "after": {
     "attachment_id": 1,
-    "evidence_object_id": "1d69bc94-ebc7-4e98-9004-595d8711fb4b",
+    "evidence_object_id": "fc4415db-b545-4352-9e4d-49af42d409e1",
     "sha256": "c8d9ebc9ba76c75016b96078b2df22acde619cae1df891d238123541884d8c99",
     "size_bytes": 122,
     "filename": "battery-cell-voltages.txt",
