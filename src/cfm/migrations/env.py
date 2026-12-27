@@ -63,7 +63,9 @@ from cfm.database import Base, build_engine
 from cfm.migrations.transaction import MigrationRun
 
 if context.config.config_file_name is not None:
-    fileConfig(context.config.config_file_name)
+    # The loggers of the application stay on: one of them reports a setting
+    # with a name that does not exist.
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

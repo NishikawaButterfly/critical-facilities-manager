@@ -37,10 +37,6 @@ def test_default_settings() -> None:
     assert settings.database_url == "sqlite:///./cfm.db"
     assert settings.db_auto_upgrade is False
     assert settings.docs_enabled is True
-    # Asserted against the package's own version so a release bumps one
-    # place; the point of the setting is that the API reports what is
-    # installed, not that it reports any particular literal.
-    assert settings.app_version == __version__
 
 
 @pytest.mark.parametrize("prefix", ["", "/", "api", "/api/", "/api//v1"])

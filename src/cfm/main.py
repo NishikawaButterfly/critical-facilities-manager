@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import __version__
 from .api import router
 from .bodylimit import EvidenceBodyLimitMiddleware
 from .config import Settings, get_settings
@@ -43,7 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     openapi_url = "/openapi.json" if runtime_settings.docs_enabled else None
     application = FastAPI(
         title=runtime_settings.app_name,
-        version=runtime_settings.app_version,
+        version=__version__,
         docs_url=docs_url,
         redoc_url=redoc_url,
         openapi_url=openapi_url,

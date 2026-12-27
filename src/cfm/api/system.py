@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from sqlalchemy import text
 
-from ..config import Settings
+from .. import __version__
 from ..schemas import HealthResponse
 from .deps import SessionDep
 
@@ -13,7 +13,6 @@ router = APIRouter(tags=["system"])
 
 
 @router.get("/health", response_model=HealthResponse)
-def health(request: Request, session: SessionDep) -> HealthResponse:
+def health(session: SessionDep) -> HealthResponse:
     session.execute(text("SELECT 1"))
-    settings: Settings = request.app.state.settings
-    return HealthResponse(status="ok", version=settings.app_version, database="ok")
+    return HealthResponse(status="ok", version=__version__, database="ok")
