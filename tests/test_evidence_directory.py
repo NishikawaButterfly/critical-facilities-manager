@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient, Response
 
 from cfm.config import Settings
+from cfm.evidence import EvidenceStoreError
 from cfm.main import create_app
 
 from .conftest import ACTOR, create_hierarchy, create_punch_item
@@ -62,7 +63,7 @@ async def test_the_application_does_not_start_with_a_directory_it_cannot_use(
     if taken:
         directory.mkdir()
     (directory / taken).write_text("a file where a directory has to be", encoding="utf-8")
-    with pytest.raises(Exception, match="CFM_EVIDENCE_DIR") as refused:
+    with pytest.raises(EvidenceStoreError, match="CFM_EVIDENCE_DIR") as refused:
         async with _started(app.state.settings.database_url, directory):
             pass
     assert "elsewhere" in str(refused.value)
@@ -83,7 +84,7 @@ async def test_a_directory_without_the_stored_files_is_refused(
     assert (await _attach(client, item)).status_code == 201
     unmounted = tmp_path / "unmounted"
     unmounted.mkdir()
-    with pytest.raises(Exception, match="the database records stored files"):
+    with pytest.raises(EvidenceStoreError, match="the database records stored files"):
         async with _started(app.state.settings.database_url, unmounted):
             pass
     assert list(unmounted.iterdir()) == []

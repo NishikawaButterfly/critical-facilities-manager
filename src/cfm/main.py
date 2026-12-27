@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import select
 
 from . import __version__
 from .api import router
@@ -15,6 +16,7 @@ from .config import Settings, get_settings
 from .database import build_engine, build_session_factory
 from .evidence import EvidenceStore
 from .migrate import ensure_schema_current, upgrade_to_head
+from .models import EvidenceObject
 from .problems import register_problem_handlers
 from .ratelimit import AuthRateLimiter
 from .web import mount_web
@@ -24,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     runtime_settings = settings or get_settings()
     engine = build_engine(runtime_settings.database_url)
     session_factory = build_session_factory(engine)
+    evidence_store = EvidenceStore(runtime_settings.evidence_dir)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -36,6 +39,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             upgrade_to_head(runtime_settings.database_url)
         else:
             ensure_schema_current(runtime_settings.database_url)
+        with session_factory() as session:
+            has_files = session.scalar(select(EvidenceObject.id).limit(1)) is not None
+        evidence_store.prepare(has_files=has_files)
         yield
         engine.dispose()
 
@@ -61,7 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         window_seconds=runtime_settings.auth_failure_window_seconds,
         lockout_seconds=runtime_settings.auth_lockout_seconds,
     )
-    application.state.evidence_store = EvidenceStore(runtime_settings.evidence_dir)
+    application.state.evidence_store = evidence_store
     # Added before CORS so CORS stays outermost and even a 413 rejected
     # here reaches browsers with the usual CORS headers.
     application.add_middleware(

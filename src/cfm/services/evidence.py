@@ -276,7 +276,10 @@ def store_and_attach(
             "An evidence file needs content; the upload was empty.",
             error_code="evidence.empty",
         )
-    stored = store.write(_capped_chunks(first, stream, max_bytes, filename))
+    try:
+        stored = store.write(_capped_chunks(first, stream, max_bytes, filename))
+    except OSError as error:
+        raise store.unusable(error) from error
 
     lock_row(session, type(target), target.id, exclusive=True)
     _require_active(target)

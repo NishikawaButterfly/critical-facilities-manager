@@ -47,6 +47,7 @@ from .conftest import (
     create_scoped_user,
     interleave,
     populate_site,
+    ready_store,
     refusal,
 )
 
@@ -355,7 +356,7 @@ def test_concurrent_first_uploads_share_one_object(
     engine: Engine, tmp_path: Path, stops_before: str
 ) -> None:
     """The second upload runs while the first is about to insert, and neither fails."""
-    store = EvidenceStore(tmp_path / "evidence")
+    store = ready_store(tmp_path)
     refusals = interleave(
         engine, _upload(store, "SOUTH"), f"INSERT INTO {stops_before}", _upload(store, "NORTH")
     )
@@ -370,7 +371,7 @@ def test_concurrent_first_uploads_share_one_object(
 def test_two_uploads_of_the_same_bytes_to_one_record_attach_them_once(
     engine: Engine, tmp_path: Path
 ) -> None:
-    upload = _upload(EvidenceStore(tmp_path / "evidence"), "SOUTH")
+    upload = _upload(ready_store(tmp_path), "SOUTH")
     refusals = interleave(engine, upload, "INSERT INTO evidence_attachments", upload)
     assert refusals == [None, "evidence.already_attached"]
 
@@ -398,6 +399,7 @@ def test_a_record_that_closes_during_the_upload_takes_no_evidence(
             session.commit()
 
     store = _Interrupted(tmp_path / "evidence", close)
+    store.prepare(has_files=False)
     assert refusal(engine, _upload(store, "SOUTH")) == "evidence.target_not_active"
     with Session(engine) as session:
         assert session.scalars(select(EvidenceAttachment)).all() == []
@@ -406,7 +408,7 @@ def test_a_record_that_closes_during_the_upload_takes_no_evidence(
 def test_an_attachment_inserted_by_hand_has_no_recorded_declaration(
     engine: Engine, tmp_path: Path
 ) -> None:
-    refusal(engine, _upload(EvidenceStore(tmp_path / "evidence"), "SOUTH"))
+    refusal(engine, _upload(ready_store(tmp_path), "SOUTH"))
     with Session(engine) as session:
         stored = session.scalars(select(EvidenceObject)).one()
         order = select(MaintenanceOrder.id).where(MaintenanceOrder.title == "NORTH")

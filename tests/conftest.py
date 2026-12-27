@@ -23,6 +23,7 @@ from sqlalchemy.pool import NullPool
 from cfm.authz import SiteAccess
 from cfm.config import Settings
 from cfm.errors import DomainError
+from cfm.evidence import EvidenceStore
 from cfm.main import create_app
 from cfm.models import ApiToken, AuditEntry, SiteGrant, User
 from cfm.services.tokens import hash_token
@@ -152,6 +153,13 @@ async def build_app(database_url: str, **settings_overrides: Any) -> AsyncIterat
                     session.add(SiteGrant(user_id=user.id, site_id=None))
                 session.commit()
             yield application
+
+
+def ready_store(tmp_path: Path) -> EvidenceStore:
+    """A new evidence store, as the application has it once it has started."""
+    store = EvidenceStore(tmp_path / "evidence")
+    store.prepare(has_files=False)
+    return store
 
 
 @contextmanager
