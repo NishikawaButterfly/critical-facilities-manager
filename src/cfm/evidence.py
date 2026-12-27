@@ -18,23 +18,29 @@ as an error, never as silently wrong bytes.
 
 This module is the only place that touches the object filesystem, and the
 rest of the application depends only on the small :class:`EvidenceStore`
-surface (``prepare`` / ``check`` / ``write`` / ``read_verified``), so an S3-compatible remote
-backend can replace the local directory later without touching callers.
-That remote backend is documented future work, deliberately not built yet.
+surface, so an S3-compatible remote backend can replace the local directory
+later without touching callers. That remote backend is documented future work,
+deliberately not built yet.
 """
 
 from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
 READ_CHUNK_BYTES = 1024 * 1024
+OBJECT_NAME = re.compile(r"[0-9a-f]{64}")
+PART_SUFFIX = ".part"
+"""Of an upload until all of it is written."""
+CHECK_SUFFIX = ".check"
+"""Of the few bytes with which the store is tried."""
 
 
 class EvidenceIntegrityError(Exception):
@@ -57,6 +63,21 @@ class StoredObject:
     size_bytes: int
     deduplicated: bool
     """True when the content already existed and no new object was written."""
+
+
+@dataclass(frozen=True)
+class FoundFile:
+    """One file in the evidence directory, whoever put it there."""
+
+    place: str
+    """Its path below the directory, with forward slashes."""
+    size_bytes: int
+    sha256: str | None
+    """The hash of the object that belongs at this place, or ``None`` if none does."""
+    modified: float
+    """When it was last written, in seconds since the epoch."""
+    temporary: bool
+    """Named like the files that an upload or a check of the store writes and removes."""
 
 
 class EvidenceStore:
@@ -106,7 +127,7 @@ class EvidenceStore:
         """
         self._require_objects()
         content = uuid4().bytes
-        name = f"{uuid4()}.check"
+        name = f"{uuid4()}{CHECK_SUFFIX}"
         incoming, stored = self._incoming / name, self._objects / name
         try:
             self._incoming.mkdir(exist_ok=True)
@@ -162,7 +183,7 @@ class EvidenceStore:
         """
         self._require_objects()
         self._incoming.mkdir(exist_ok=True)
-        temp_path = self._incoming / f"{uuid4()}.part"
+        temp_path = self._incoming / f"{uuid4()}{PART_SUFFIX}"
         digest = hashlib.sha256()
         size_bytes = 0
         try:
@@ -193,6 +214,33 @@ class EvidenceStore:
         except BaseException:
             temp_path.unlink(missing_ok=True)
             raise
+
+    def size_of(self, sha256_hex: str) -> int | None:
+        """The size of the object on disk, or ``None`` if it is not there."""
+        try:
+            return self.object_path(sha256_hex).stat().st_size
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+
+    def files(self) -> Iterator[FoundFile]:
+        """Every file below the directory of the store."""
+        for directory, subdirectories, names in os.walk(self._root):
+            subdirectories.sort()
+            for name in sorted(names):
+                path = Path(directory) / name
+                try:
+                    status = path.stat()
+                except FileNotFoundError:
+                    # An upload ended in the meantime and took its file away.
+                    continue
+                belongs = OBJECT_NAME.fullmatch(name) and path == self.object_path(name)
+                yield FoundFile(
+                    place=path.relative_to(self._root).as_posix(),
+                    size_bytes=status.st_size,
+                    sha256=name if belongs else None,
+                    modified=status.st_mtime,
+                    temporary=path.suffix in {PART_SUFFIX, CHECK_SUFFIX},
+                )
 
     def read_verified(self, sha256_hex: str) -> bytes:
         """The object's bytes, re-hashed and compared before they leave.
