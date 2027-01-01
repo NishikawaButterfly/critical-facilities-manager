@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -60,7 +60,16 @@ is raised instead.
 """
 
 try:
-    from playwright.sync_api import Browser, ConsoleMessage, Error, Locator, Page, sync_playwright
+    from playwright.sync_api import (
+        Browser,
+        ConsoleMessage,
+        Error,
+        Locator,
+        Page,
+        Request,
+        Route,
+        sync_playwright,
+    )
 except ImportError:  # pragma: no cover - the browser extra is optional
     if REQUIRE_BROWSER:
         raise
@@ -98,6 +107,9 @@ DONE_ORDER = "Annual chiller service"
 
 DONE_ORDER_PERMIT = "Annual service of chiller 1 with the unit isolated."
 """The scope of that permit."""
+
+TYPED_VALUE = "typed-into-the-token-field"
+"""What a test types into the token field. It is the token of no user."""
 
 VIEWPORT = {"width": 1280, "height": 900}
 """Wide enough for the board's five columns to sit side by side."""
@@ -166,11 +178,16 @@ def demo(tmp_path: Path) -> Iterator[Demo]:
 
 @dataclass
 class Screen:
-    """A loaded page together with every complaint the browser made about it."""
+    """A loaded page together with every complaint the browser made about it.
+
+    ``requested`` holds the address of every request the page made, its own
+    document included.
+    """
 
     page: Page
     uncaught: list[str] = field(default_factory=list)
     logged: list[str] = field(default_factory=list)
+    requested: list[str] = field(default_factory=list)
 
     def assert_browser_stayed_quiet(self) -> None:
         """No uncaught exception and nothing logged as an error. The whole point."""
@@ -200,7 +217,12 @@ def wait_for_view(page: Page, view: str) -> None:
 
 @contextmanager
 def open_page(
-    browser: Browser, demo: Demo, *, view: str, token: str | None = None
+    browser: Browser,
+    demo: Demo,
+    *,
+    view: str,
+    token: str | None = None,
+    config: Callable[[Route], None] | None = None,
 ) -> Iterator[Screen]:
     """Load one view in a clean browser context, watching for browser complaints.
 
@@ -208,6 +230,10 @@ def open_page(
     page's first paint is the authenticated one -- the path a returning
     operator takes, and the one both known defects appeared on. Pass ``None``
     to load the page with no token at all.
+
+    ``config`` answers the page's request for ``config.json`` in place of the
+    server. Such a page may never paint a view, so the caller waits for what
+    it expects.
     """
     context = browser.new_context(viewport=VIEWPORT)
     # A missing element means the page is broken, not that the machine is
@@ -229,10 +255,17 @@ def open_page(
             if message.type == "error":
                 screen.logged.append(message.text)
 
+        def record_request(request: Request) -> None:
+            screen.requested.append(request.url)
+
         page.on("pageerror", record_uncaught)
         page.on("console", record_console)
+        page.on("request", record_request)
+        if config is not None:
+            page.route("**/ui/config.json", config)
         page.goto(f"{demo.base_url}/ui/#/{view}", wait_until="load")
-        wait_for_view(page, view)
+        if config is None:
+            wait_for_view(page, view)
         yield screen
     finally:
         context.close()
@@ -263,6 +296,41 @@ def permit_id(client: httpx.Client, title: str) -> str:
     listed = client.get("/work-permits", params={"order_id": order_id(client, title)})
     (permit,) = listed.json()["items"]
     return str(permit["id"])
+
+
+def refuse(route: Route) -> None:
+    """Answer a request with 503, as a server that cannot give the file would."""
+    route.fulfill(status=503)
+
+
+def watch_submissions(page: Page) -> None:
+    """Have the page note, for each form it is asked to send, whether a script took it.
+
+    A form that no script takes is sent by the browser itself. The listener
+    sits on the window, so it runs after the listeners of the form.
+    """
+    page.evaluate(
+        """() => {
+             window.taken = [];
+             window.addEventListener("submit", (event) => {
+               window.taken.push(event.defaultPrevented);
+             });
+           }"""
+    )
+
+
+def send_token_form(page: Page, value: str) -> None:
+    """Type a value into the token field and send the form: with Enter, then the button."""
+    page.fill("#token-input", value)
+    page.press("#token-input", "Enter")
+    page.click("#token-form button[type='submit']")
+
+
+def assert_no_address_holds(screen: Screen, value: str) -> None:
+    """Neither the address of the page nor that of any request names the token."""
+    for address in [screen.page.url, *screen.requested]:
+        assert "token=" not in address, address
+        assert value not in address, address
 
 
 def api_summary(view: str, counts: dict[str, int]) -> str:
@@ -563,6 +631,71 @@ def test_a_rejected_token_raises_the_401_banner(chromium: Browser, demo: Demo) -
         # the refused request is the only thing it logged.
         assert screen.uncaught == [], screen.uncaught
         assert all("401 (Unauthorized)" in line for line in screen.logged), screen.logged
+
+
+def test_a_page_that_could_not_start_keeps_the_token_out_of_the_address(
+    chromium: Browser, demo: Demo
+) -> None:
+    """The page cannot read its configuration, and the token form is sent all the same.
+
+    A form that no script takes is sent by the browser: a GET to the address
+    of the page, with the named fields in the query. A token sent that way
+    stands in the address bar, in the history of the browser and in the access
+    log of the server. So the form is sent with Enter and with the button, and
+    nothing may leave the page.
+    """
+    with open_page(chromium, demo, view="tree", config=refuse) as screen:
+        page = screen.page
+        banner = page.locator("#banner")
+        banner.wait_for(state="visible", timeout=RENDER_TIMEOUT_MS)
+        assert "The frontend could not start" in banner.inner_text()
+
+        watch_submissions(page)
+        send_token_form(page, TYPED_VALUE)
+
+        assert page.evaluate("() => window.taken") == [True, True]
+        assert_no_address_holds(screen, TYPED_VALUE)
+        # The document is the one that was loaded, so the field still has its value.
+        assert page.input_value("#token-input") == TYPED_VALUE
+        # The refused configuration is reported, never thrown. The browser's
+        # own note about that request is the only thing it logged.
+        assert screen.uncaught == [], screen.uncaught
+        assert len(screen.logged) == 1, screen.logged
+        assert "503" in screen.logged[0]
+
+
+def test_a_page_that_is_still_starting_keeps_the_token_out_of_the_address(
+    chromium: Browser, demo: Demo
+) -> None:
+    """The answer to the configuration is held back, and the form is sent meanwhile.
+
+    Nothing leaves the page while it waits. Once the answer comes the page
+    starts as on any other load, and with no token: what was sent before the
+    start is not applied.
+    """
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    with open_page(chromium, demo, view="tree", config=hold) as screen:
+        page = screen.page
+        watch_submissions(page)
+        send_token_form(page, TYPED_VALUE)
+
+        assert page.evaluate("() => window.taken") == [True, True]
+        assert_no_address_holds(screen, TYPED_VALUE)
+
+        (route,) = held
+        route.continue_()
+        wait_for_view(page, "tree")
+        assert "API at" in page.locator("#app-version").inner_text()
+        assert "No token entered" in page.locator("#identity").inner_text()
+        assert_no_address_holds(screen, TYPED_VALUE)
+        # With no token the page asks the API nothing, so the browser has
+        # nothing to note.
+        assert screen.uncaught == [], screen.uncaught
+        assert screen.logged == [], screen.logged
 
 
 def test_an_action_moves_an_order_and_the_trail_records_it(chromium: Browser, demo: Demo) -> None:
