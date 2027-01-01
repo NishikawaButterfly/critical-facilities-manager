@@ -80,7 +80,9 @@ old code against a new API.
 so next to the button that forgets it. That means the token survives closing
 the tab, on a machine you do not control. Shared workstations are the risk
 case; the answer is per-person tokens and revocation
-([Token lifecycle](06-token-lifecycle.md)), not a setting.
+([Token lifecycle](06-token-lifecycle.md)), not a setting. The page sends the
+token in the `Authorization` header alone and never puts it into its address,
+so the token stays out of the browser history and out of the access log.
 
 ## What it does not need
 

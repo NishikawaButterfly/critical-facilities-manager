@@ -79,6 +79,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   [Upgrading from 0.3.2](docs/admin-guide/13-upgrades.md#upgrading-from-032)
   says how to find the permits that earlier releases left issued.
 
+### Security
+
+- The web interface no longer puts the API token into the address of the page.
+  Until the page had read its configuration, and for good when it could not,
+  the browser sent the token form itself. **Use token** or Enter then loaded
+  the page again with `?token=` and the token in the address, so the token
+  stood in the address bar, in the browser history and in the access log of the
+  server. The page now takes the form as soon as its script runs, and the
+  token field has no name, so a form that the browser sends itself carries no
+  token. Every release from 0.2.0 to 0.3.2 is affected.
+  [Upgrading from 0.3.2](docs/admin-guide/13-upgrades.md#a-token-in-an-access-log)
+  says what to look for in the access logs.
+
 ## [0.3.2] - 2026-12-27
 
 ### Added
