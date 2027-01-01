@@ -384,6 +384,23 @@ closed. Assets that are `operational` already stay so. For the others, close the
 item first. If its severity was wrong, close it with a note that says so and open
 a correct one.
 
+### A token in an access log
+
+From 0.2.0 to 0.3.2 the web interface could put the API token into the address of
+the page. Until the page had read its configuration, and for good when it could
+not, **Use token** or Enter loaded the page again with `?token=` and the token.
+Such an address stays in the history of the browser, and in the access log of the
+server and of any proxy in front of it.
+
+Search those logs for `?token=`. What follows it is the secret of a token, and no
+listing shows a secret. Ask `GET /api/v1/me` with each token that you find: the answer
+names its user, and `401` means that the token no longer works. Revoke the tokens of
+that user and mint new ones ([Token lifecycle](06-token-lifecycle.md#revocation)).
+
+The page no longer puts the token into its address: it takes the form as soon as its
+script runs, and the token field has no name, so a form that the browser sends itself
+carries no token.
+
 ## Downtime
 
 There is downtime, and the design assumes it. The service must be stopped while
@@ -462,6 +479,7 @@ same four checks.
 [ ] Confirm the append-only triggers still exist
 [ ] Start the service
 [ ] /health, /me, a known evidence download, /ui/config.json
+[ ] From 0.3.2 or earlier: search the access logs for ?token=, revoke those users' tokens
 [ ] Keep the backup until the new version has run a full working day
 ```
 

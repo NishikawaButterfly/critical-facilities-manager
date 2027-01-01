@@ -163,7 +163,23 @@ async function loadConfig() {
   return response.json();
 }
 
+/**
+ * Whether the page has read its configuration and has a client for a token.
+ * Until then, and after a start that failed, the token form does nothing.
+ */
+let started = false;
+
 async function start() {
+  // Attached before the first await, so the form is never without it. A form
+  // that no script takes is sent by the browser itself: a GET to this address
+  // with its named fields in the query.
+  element("token-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (started) {
+      void applyToken(element("token-input").value);
+    }
+  });
+
   let config;
   try {
     config = await loadConfig();
@@ -184,10 +200,7 @@ async function start() {
   element("token-input").value = readToken();
   updateTokenHelp();
 
-  element("token-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    void applyToken(element("token-input").value);
-  });
+  started = true;
   element("token-forget").addEventListener("click", () => {
     void applyToken("");
   });

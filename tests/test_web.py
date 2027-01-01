@@ -17,6 +17,7 @@ import subprocess
 import tomllib
 from collections.abc import Iterator
 from fnmatch import fnmatch
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -479,3 +480,45 @@ def test_frontend_module_imports_resolve() -> None:
             if not target.startswith("."):
                 continue
             assert (path.parent / target).resolve().is_file(), f"{path.name} -> {target}"
+
+
+# --------------------------------------------------------------------------
+# What the token form may send
+# --------------------------------------------------------------------------
+
+
+class TokenFormControls(HTMLParser):
+    """The attributes of every control inside the token form, in page order."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.inside = False
+        self.controls: list[dict[str, str | None]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "form":
+            self.inside = attributes.get("id") == "token-form"
+        elif self.inside and tag in {"button", "input", "select", "textarea"}:
+            self.controls.append(attributes)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "form":
+            self.inside = False
+
+
+def test_no_control_of_the_token_form_has_a_name() -> None:
+    """A control without a name is left out of what a form sends.
+
+    The page reads the token from its field by id and sends it in a header.
+    A form that the browser sends itself puts each named control into the
+    query of the address, where the history of the browser and the access log
+    of the server keep it. So the token field has no name, and neither has any
+    other control of that form.
+    """
+    page = TokenFormControls()
+    page.feed((WEB_DIR / "index.html").read_text(encoding="utf-8"))
+    fields = [control for control in page.controls if control.get("id") == "token-input"]
+    assert len(fields) == 1, "the token form has lost its field"
+    named = [control["name"] for control in page.controls if "name" in control]
+    assert named == [], f"the token form would send {named}"
