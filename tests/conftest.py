@@ -121,9 +121,9 @@ async def build_app(database_url: str, **settings_overrides: Any) -> AsyncIterat
         # Most tests start an order for another reason than its permit.
         # tests/test_permit_before_work.py has the rule as it is by default.
         settings_overrides.setdefault("permit_required_from", "never")
+        settings_overrides.setdefault("docs_enabled", False)
         settings = Settings(
             database_url=database_url,
-            docs_enabled=False,
             db_auto_upgrade=True,
             **settings_overrides,
         )
