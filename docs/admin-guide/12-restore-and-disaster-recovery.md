@@ -20,7 +20,7 @@ The PostgreSQL equivalent differs only in how the database half is moved.
 
 ## What a verified restore looks like
 
-The source installation held 72 audit entries and 3 evidence objects, one of
+The source installation held 75 audit entries and 3 evidence objects, one of
 them attached moments before the backup. Database and evidence directory were
 copied with the service stopped, and the application was started against the
 copies.
@@ -29,11 +29,11 @@ copies.
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
+{"status":"ok","version":"0.4.0","database":"ok","evidence":"ok"}
 ```
 
-**The record is complete.** `GET /audit-entries` reported `72` on the restored
-database, against `72` on the source. The audit trail is the right thing to
+**The record is complete.** `GET /audit-entries` reported `75` on the restored
+database, against `75` on the source. The audit trail is the right thing to
 count: it grows with every write and never shrinks, so a matching total means
 nothing was lost between the last write and the copy. Ask as an administrator
 with an installation-wide grant: any other token is told a total that
@@ -47,11 +47,11 @@ copy of the evidence, which reports healthy and fails only on download
 
 **No recorded file is missing.** The download looks at one file, and
 [`cfm check-evidence`](07-evidence-storage.md#comparing-the-store-with-the-database) at all of them. On
-another copy of a database and its evidence directory, taken together:
+the same restored copy:
 
 ```
 $ cfm check-evidence --read
-2 files recorded: 2 found, 0 missing, 0 damaged, 0 unreadable. 0 files unrecorded, 0 unexpected. The content was read.
+3 files recorded: 3 found, 0 missing, 0 damaged, 0 unreadable. 0 files unrecorded, 0 unexpected. The content was read.
 ```
 
 **The append-only triggers came back with the schema.** They are part of the
@@ -144,7 +144,7 @@ evidence by one file:
 
 ```
 $ cfm check-evidence
-missing d092504b…f0764919: maintenance order 70a0f432-f8bc-4dab-8211-5728d149c9f1
+missing a4dbdf05…5d72ffc5: maintenance order aa6717df-6cc9-475e-b5b0-b40e53460896
 3 files recorded: 2 found, 1 missing, 0 damaged, 0 unreadable. 0 files unrecorded, 0 unexpected. Only sizes were compared: see --read.
 ```
 

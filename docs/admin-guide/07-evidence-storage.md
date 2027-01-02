@@ -61,7 +61,7 @@ attachment.
 
 ```
 {"status":409,"error_code":"evidence.already_attached",
- "detail":"Evidence object 60dc4a0d-… (sha256 866ebd9a…) is already attached to this maintenance order."}
+ "detail":"Evidence object 13e63262-… (sha256 866ebd9a…) is already attached to this maintenance order."}
 ```
 
 There is no delete endpoint, anywhere. An attachment cannot be removed, an
@@ -77,7 +77,7 @@ recorded SHA-256 before anything is sent. A healthy download:
 ```
 $ curl -D - -H "Authorization: Bearer $TOKEN" $API/evidence-objects/<id>/content
 HTTP/1.1 200 OK
-date: Sun, 27 Dec 2026 00:04:12 GMT
+date: Sat, 02 Jan 2027 01:59:21 GMT
 server: uvicorn
 content-disposition: attachment; filename="ups-a-load-bank.txt"; filename*=UTF-8''ups-a-load-bank.txt
 x-content-type-options: nosniff
@@ -90,7 +90,7 @@ Overwriting the object on disk with different bytes and downloading again:
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object 60dc4a0d-… cannot be served: Evidence object 866ebd9a… failed
+ "detail":"Evidence object 13e63262-… cannot be served: Evidence object 866ebd9a… failed
  verification: its content hashes to f41f3fa6…. The object is corrupted and will not be served."}
 ```
 
@@ -98,7 +98,7 @@ Deleting the object file instead:
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object 60dc4a0d-… cannot be served: Evidence object 866ebd9a… is missing from the store."}
+ "detail":"Evidence object 13e63262-… cannot be served: Evidence object 866ebd9a… is missing from the store."}
 ```
 
 And with the original bytes restored, the download answered `200` again with
@@ -135,8 +135,8 @@ been added to another, and an upload had been cut off:
 
 ```
 $ cfm check-evidence --read
-missing a31f570a…489b2761: punch item 87b1d305-8410-4ce8-b5b4-16dfda6c3e6c
-damaged f5661b0e…16ae2eff (35 bytes in place of 34): maintenance order c316d10b-43c6-492f-9a33-b588afad983a
+missing 18b9fb5a…f4c37f7a: punch item 88ce5ae4-4300-4ef2-9f06-549292304214
+damaged d5f51786…652cbd2a (35 bytes in place of 34): maintenance order aa6717df-6cc9-475e-b5b0-b40e53460896
 unexpected incoming/7d1c.part (5 bytes)
 3 files recorded: 1 found, 1 missing, 1 damaged, 0 unreadable. 0 files unrecorded, 1 unexpected. The content was read.
 ```

@@ -256,10 +256,12 @@ returned with nothing thrown and nothing logged as an error; a viewer
 token being offered no action buttons and told why; a rejected token
 producing the 401 banner; an action clicked on a card moving its order
 between columns and appearing in the audit timeline; the steps of a work
-permit taken by two users on the board, up to the start of its order; and
-the board's columns laid out as columns rather than collapsed into one; and
-the page in each of its languages, with a pseudo language that shows any text
-the page did not take from its language file. It
+permit taken by two users on the board, up to the start of its order; a card
+whose controls are off while its action is in progress; a card that could not
+be read again, which says so and offers to read it; the board's columns laid out
+as columns rather than collapsed into one; and the page in each of its
+languages, with a pseudo language that shows any text the page did not take from
+its language file. It
 does not check appearance — spacing, colour, and whether any of it looks
 good are outside it — and it runs one browser engine, so a defect specific to
 Firefox or Safari would pass. The tests need a browser binary and are
@@ -304,8 +306,9 @@ CI additionally gates test coverage, runs the migration chain and the
 full suite against a real PostgreSQL server (set `CFM_TEST_DATABASE_URL`
 to a PostgreSQL URL to do the same locally), and loads the web pages in a
 headless browser (see [Web interface](#web-interface)); day-to-day local
-runs stay on SQLite for speed. CI also runs the language logic of the page in
-Node, which needs no package: `node --test "tests/js/*.test.mjs"`.
+runs stay on SQLite for speed. CI also runs the language logic and the order
+board of the page in Node, which needs no package:
+`node --test "tests/js/*.test.mjs"`.
 
 Code that checks one thing and writes another takes its locks in the order
 given in [Locks](docs/architecture/locks.md).

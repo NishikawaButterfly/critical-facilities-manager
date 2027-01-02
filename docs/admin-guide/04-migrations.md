@@ -363,7 +363,7 @@ rows a schema it does not know about.
 
 `CFM_DB_AUTO_UPGRADE=true` makes the application run `upgrade head` itself
 during startup. Verified: pointed at a database stamped `0003`, the process
-started and answered `{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}`, with
+started and answered `{"status":"ok","version":"0.4.0","database":"ok","evidence":"ok"}`, with
 the database at `0009` afterwards.
 
 Safe when **all** of these hold:
@@ -473,11 +473,11 @@ After which the only table left is `alembic_version` — verified. `downgrade
 base` is not a rollback, it is a delete of everything.
 
 With one such audit entry in it, `0007` refuses, because the site it concerns
-would be lost. Executed on a database with 69:
+would be lost. Executed on a database with 72:
 
 ```
 $ cfm db downgrade 0006
-FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (72). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```
 
 `0008` refuses in the same way if there is one evidence attachment, because what
