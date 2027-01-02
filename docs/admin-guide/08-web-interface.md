@@ -28,7 +28,7 @@ learns three things it cannot guess:
 
 ```
 $ curl -s http://localhost:8000/ui/config.json
-{"app_name":"Critical Facilities Manager API","app_version":"0.3.2","api_prefix":"/api/v1"}
+{"app_name":"Critical Facilities Manager API","app_version":"0.4.0","api_prefix":"/api/v1"}
 ```
 
 That third field is why a non-default `CFM_API_PREFIX` works end to end without
@@ -167,7 +167,7 @@ subdomain, avoids the question entirely and is what this guide assumes.
 $ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/ui/
 200
 $ curl -s http://localhost:8000/ui/config.json
-{"app_name":"Critical Facilities Manager API","app_version":"0.3.2","api_prefix":"/api/v1"}
+{"app_name":"Critical Facilities Manager API","app_version":"0.4.0","api_prefix":"/api/v1"}
 $ curl -s -D - -o /dev/null http://localhost:8000/ui/app.js | grep -i "content-type\|nosniff"
 content-type: text/javascript; charset=utf-8
 x-content-type-options: nosniff

@@ -65,22 +65,22 @@ procedure. With the API:
 
 ```
 $ curl -X POST -H "Authorization: Bearer $PRIYA_TOKEN" -H "Content-Type: application/json" \
-    -d '{"order_id":"02284d4a-6d00-4062-820c-1db13c24cab0",
-         "procedure_id":"da9ba148-97a2-49f1-a786-b58fa6837fe6",
+    -d '{"order_id":"b9451976-031b-449b-b49e-3f801c0b8772",
+         "procedure_id":"30eecfc5-16df-4f21-872d-c61f0648d118",
          "scope":"Replace battery string A of UPS-C-01 in Electrical Room 1A; UPS on maintenance bypass."}' \
     $API/work-permits
 {
-  "id": "63a1066d-45e9-4ed8-be79-fe8aefecc1b2",
-  "order_id": "02284d4a-6d00-4062-820c-1db13c24cab0",
-  "site_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c",
-  "procedure_id": "da9ba148-97a2-49f1-a786-b58fa6837fe6",
+  "id": "906ba942-dfa5-467e-8cd4-d5b295a68d7f",
+  "order_id": "b9451976-031b-449b-b49e-3f801c0b8772",
+  "site_id": "4e8736b8-1dd7-4852-8fa7-98890c008028",
+  "procedure_id": "30eecfc5-16df-4f21-872d-c61f0648d118",
   "scope": "Replace battery string A of UPS-C-01 in Electrical Room 1A; UPS on maintenance bypass.",
   "status": "requested",
   "requested_by": "priya-eng",
   "issued_by": null,
   "completion_note": null,
-  "created_at": "2026-12-27T00:00:13.186572Z",
-  "updated_at": "2026-12-27T00:00:13.186576Z"
+  "created_at": "2027-01-02T01:50:36.277381Z",
+  "updated_at": "2027-01-02T01:50:36.277386Z"
 }
 ```
 
@@ -90,7 +90,7 @@ Two conditions must hold:
 
 ```
 {"status":422,"error_code":"work_permit.order_not_active",
- "detail":"A work permit requires a scheduled or in_progress maintenance order; order 11cd5fdf-… is 'draft'."}
+ "detail":"A work permit requires a scheduled or in_progress maintenance order; order 4e5e3943-… is 'draft'."}
 ```
 
 Schedule the order first. A permit cannot be prepared against a draft, and
@@ -100,7 +100,7 @@ cannot be raised against work that is already done or cancelled.
 
 ```
 {"status":422,"error_code":"work_permit.procedure_not_approved",
- "detail":"A work permit can only reference an approved procedure; procedure 70c9ef2f-… is 'draft'."}
+ "detail":"A work permit can only reference an approved procedure; procedure 7c9f56da-… is 'draft'."}
 ```
 
 Omit `procedure_id` entirely if the work needs no written procedure; the field
@@ -129,14 +129,14 @@ was requested, and it may have been completed or cancelled since:
 
 ```
 {"status":409,"error_code":"work_permit.order_no_longer_active",
- "detail":"A work permit can only be issued while its maintenance order is scheduled or in_progress; order 5bfeb561-… no longer is."}
+ "detail":"A work permit can only be issued while its maintenance order is scheduled or in_progress; order 9966bc15-… no longer is."}
 ```
 
 **A named procedure must still be approved:**
 
 ```
 {"status":409,"error_code":"work_permit.procedure_no_longer_approved",
- "detail":"A work permit can only be issued while its procedure is approved; procedure 58e37044-… no longer is."}
+ "detail":"A work permit can only be issued while its procedure is approved; procedure dcb17ad2-… no longer is."}
 ```
 
 If the work is still to be done, request a new permit that names a current
@@ -277,7 +277,7 @@ is issued.
 order, and nothing filters them. With the API:
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?order_id=3aec3779-…"
+$ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?order_id=3b0e2d63-…"
 $ curl -H "Authorization: Bearer $TOKEN" "$API/work-permits?status=issued"
 ```
 

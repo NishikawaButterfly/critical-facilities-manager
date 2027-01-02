@@ -162,10 +162,10 @@ the database URL. Three things are observable from outside:
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
+{"status":"ok","version":"0.4.0","database":"ok","evidence":"ok"}
 
 $ curl -s http://localhost:8000/ui/config.json
-{"app_name":"Critical Facilities Manager API","app_version":"0.3.2","api_prefix":"/api/v1"}
+{"app_name":"Critical Facilities Manager API","app_version":"0.4.0","api_prefix":"/api/v1"}
 
 $ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/docs
 200

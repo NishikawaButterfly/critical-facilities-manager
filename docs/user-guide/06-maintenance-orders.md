@@ -92,7 +92,7 @@ asset already has an order in progress, the start is refused:
 
 ```
 {"status":409,"error_code":"maintenance_order.mutual_exclusion_conflict",
- "detail":"Constraint 'UPS redundancy pair' (ca6f1431-9468-40fb-a5d4-56cd1d576172) allows only one of its member assets under maintenance at a time; order 02284d4a-6d00-4062-820c-1db13c24cab0 ('UPS 1 battery string replacement') is already in progress on asset 5b0ecd1a-d74a-477e-8866-95f35a49b81c."}
+ "detail":"Constraint 'UPS redundancy pair' (1c9830f9-3217-43a2-a3d2-2ca043e67ede) allows only one of its member assets under maintenance at a time; order b9451976-031b-449b-b49e-3f801c0b8772 ('UPS 1 battery string replacement') is already in progress on asset 1cbe74a4-fbc4-4954-a114-efaa90f22e4d."}
 ```
 
 The message names the constraint, the conflicting order, its title, and the
@@ -177,23 +177,23 @@ but cannot create one.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"order_type":"preventive","asset_id":"5b0ecd1a-d74a-477e-8866-95f35a49b81c",
+    -d '{"order_type":"preventive","asset_id":"1cbe74a4-fbc4-4954-a114-efaa90f22e4d",
          "title":"UPS 1 battery string replacement",
          "description":"Replace battery string A under the approved MOP; UPS 2 carries the load.",
          "due_date":"2027-02-12"}' \
     $API/maintenance-orders
 {
-  "id": "02284d4a-6d00-4062-820c-1db13c24cab0",
+  "id": "b9451976-031b-449b-b49e-3f801c0b8772",
   "order_type": "preventive",
   "status": "draft",
-  "asset_id": "5b0ecd1a-d74a-477e-8866-95f35a49b81c",
-  "site_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c",
+  "asset_id": "1cbe74a4-fbc4-4954-a114-efaa90f22e4d",
+  "site_id": "4e8736b8-1dd7-4852-8fa7-98890c008028",
   "title": "UPS 1 battery string replacement",
   "description": "Replace battery string A under the approved MOP; UPS 2 carries the load.",
   "due_date": "2027-02-12",
   "completion_notes": null,
-  "created_at": "2026-12-27T00:00:13.009887Z",
-  "updated_at": "2026-12-27T00:00:13.009892Z"
+  "created_at": "2027-01-02T01:50:36.160694Z",
+  "updated_at": "2027-01-02T01:50:36.160698Z"
 }
 ```
 
@@ -268,15 +268,15 @@ Everything that ever happened to an order is in the audit trail:
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" \
-    "$API/audit-entries?entity_type=maintenance_order&entity_id=02284d4a-..."
+    "$API/audit-entries?entity_type=maintenance_order&entity_id=b9451976-..."
 ```
 
 ```
-#82  2026-12-27T00:00:14.347882Z  priya-eng  status_changed     scope=installation
-#80  2026-12-27T00:00:13.979354Z  priya-eng  evidence_attached  scope=installation
-#76  2026-12-27T00:00:13.415715Z  priya-eng  status_changed     scope=installation
-#73  2026-12-27T00:00:13.094914Z  priya-eng  status_changed     scope=installation
-#72  2026-12-27T00:00:13.011679Z  priya-eng  created            scope=installation
+#87  2027-01-02T01:50:37.242856Z  priya-eng  status_changed     scope=installation
+#85  2027-01-02T01:50:36.922424Z  priya-eng  evidence_attached  scope=installation
+#79  2027-01-02T01:50:36.466603Z  priya-eng  status_changed     scope=installation
+#76  2027-01-02T01:50:36.214327Z  priya-eng  status_changed     scope=installation
+#75  2027-01-02T01:50:36.162320Z  priya-eng  created            scope=installation
 ```
 
 Newest first. Each `status_changed` entry carries the before and after states,
