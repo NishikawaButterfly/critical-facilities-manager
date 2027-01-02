@@ -333,6 +333,10 @@ label {
   color: var(--text-muted);
 }
 
+.message button {
+  margin-top: 0.4rem;
+}
+
 .level-error {
   border-inline-start-color: var(--danger);
   background: var(--danger-bg);

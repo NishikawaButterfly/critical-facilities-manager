@@ -60,23 +60,23 @@ Both end states are terminal. A recurrence is a new incident.
 
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"asset_id":"2a1bb203-c446-4a71-a956-972eb2c62a9c",
+    -d '{"asset_id":"5d6fd6a6-c4ec-4da5-8968-5fbe237186bc",
          "severity":"high",
          "title":"Generator failed to start on weekly test",
          "description":"Crank attempt timed out; battery charger showing a fault light."}' \
     $API/incidents
 {
-  "id": "0c0fbb5f-075d-4aed-9fcc-6f96f2c4dccb",
-  "asset_id": "2a1bb203-c446-4a71-a956-972eb2c62a9c",
-  "site_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c",
+  "id": "0a0b1917-e6a2-4802-9cd9-f06f53cd3d21",
+  "asset_id": "5d6fd6a6-c4ec-4da5-8968-5fbe237186bc",
+  "site_id": "4e8736b8-1dd7-4852-8fa7-98890c008028",
   "severity": "high",
   "status": "open",
   "title": "Generator failed to start on weekly test",
   "description": "Crank attempt timed out; battery charger showing a fault light.",
   "resolution_notes": null,
   "corrective_order_id": null,
-  "created_at": "2026-12-27T00:00:15.173165Z",
-  "updated_at": "2026-12-27T00:00:15.173168Z"
+  "created_at": "2027-01-02T01:50:38.160399Z",
+  "updated_at": "2027-01-02T01:50:38.160403Z"
 }
 ```
 
@@ -146,17 +146,17 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
          "description":"Renew the start battery, replace the faulty charger module, retest under load."}' \
     $API/incidents/{id}/corrective-order
 {
-  "id": "68cd0189-a94e-4458-8fe3-94a22aa26ea2",
+  "id": "f5fcd9d7-6506-480d-b65f-ba3778c79387",
   "order_type": "corrective",
   "status": "draft",
-  "asset_id": "2a1bb203-c446-4a71-a956-972eb2c62a9c",
-  "site_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c",
+  "asset_id": "5d6fd6a6-c4ec-4da5-8968-5fbe237186bc",
+  "site_id": "4e8736b8-1dd7-4852-8fa7-98890c008028",
   "title": "Replace generator start battery and charger",
   "description": "Renew the start battery, replace the faulty charger module, retest under load.",
   "due_date": "2027-01-08",
   "completion_notes": null,
-  "created_at": "2026-12-27T00:00:15.280689Z",
-  "updated_at": "2026-12-27T00:00:15.280692Z"
+  "created_at": "2027-01-02T01:50:38.273225Z",
+  "updated_at": "2027-01-02T01:50:38.273230Z"
 }
 ```
 
@@ -176,7 +176,7 @@ Two refusals:
 ```
 A second corrective order:
 {"status":409,"error_code":"incident.corrective_order_exists",
- "detail":"Incident 0c0fbb5f-… is already linked to corrective order 68cd0189-…."}
+ "detail":"Incident 0a0b1917-… is already linked to corrective order f5fcd9d7-…."}
 
 After the incident is closed:
 {"status":409,"error_code":"incident.not_active",
@@ -199,20 +199,20 @@ connection survives even though it lives in one nullable field:
 | Entity | Action | Payload |
 |--------|--------|---------|
 | `maintenance_order` | `created` | The full order |
-| `maintenance_order` | `created_from_incident` | `{"incident_id": "0c0fbb5f-…"}` |
-| `incident` | `corrective_order_created` | `{"corrective_order_id": "68cd0189-…"}` |
+| `maintenance_order` | `created_from_incident` | `{"incident_id": "0a0b1917-…"}` |
+| `incident` | `corrective_order_created` | `{"corrective_order_id": "f5fcd9d7-…"}` |
 
 Reading one incident's history:
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" "$API/audit-entries?entity_id=0c0fbb5f-…"
+$ curl -H "Authorization: Bearer $TOKEN" "$API/audit-entries?entity_id=0a0b1917-…"
 ```
 
 ```
-#99   priya-eng  incident  status_changed            {"status": "resolved", "resolution_notes": …}
-#98   priya-eng  incident  corrective_order_created  {"corrective_order_id": "68cd0189-…"}
-#95   priya-eng  incident  status_changed            {"status": "investigating"}
-#94   priya-eng  incident  created                   {"id": "0c0fbb5f-…", "asset_id": …}
+#104  priya-eng  incident  status_changed            {"status": "resolved", "resolution_notes": …}
+#103  priya-eng  incident  corrective_order_created  {"corrective_order_id": "f5fcd9d7-…"}
+#100  priya-eng  incident  status_changed            {"status": "investigating"}
+#99   priya-eng  incident  created                   {"id": "0a0b1917-…", "asset_id": …}
 ```
 
 ## Finding incidents

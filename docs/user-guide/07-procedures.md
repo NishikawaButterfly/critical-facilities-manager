@@ -82,7 +82,7 @@ The chain is strictly linear — one successor per procedure, no branching:
 
 ```
 {"status":409,"error_code":"procedure.successor_exists",
- "detail":"Procedure d194197c-bfff-4028-b04c-d5740d88120f already has a successor (version 2)."}
+ "detail":"Procedure dbb63143-711a-4616-a93c-d6bd86170792 already has a successor (version 2)."}
 ```
 
 and only an approved procedure may start one:
@@ -97,12 +97,12 @@ and only an approved procedure may start one:
 Ask any version for the chain and you get all of them, oldest first:
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" $API/procedures/817c1e49-.../versions
+$ curl -H "Authorization: Bearer $TOKEN" $API/procedures/9d6b9955-.../versions
 ```
 
 ```
-v1  approved  d194197c-bfff-4028-b04c-d5740d88120f  pred=None       3 steps
-v2  draft     817c1e49-6a9b-4779-92e0-4e34e8b4f3bd  pred=d194197c…  4 steps
+v1  approved  dbb63143-711a-4616-a93c-d6bd86170792  pred=None       3 steps
+v2  draft     9d6b9955-e935-4404-b7d3-8c44bd03b6ce  pred=dbb63143…  4 steps
 ```
 
 That is the demo campus's data hall access SOP: version 1 approved and in use,
@@ -123,7 +123,7 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
                   "Return to normal operation and confirm the transfer with operations."]}' \
     $API/procedures
 {
-  "id": "da9ba148-97a2-49f1-a786-b58fa6837fe6",
+  "id": "30eecfc5-16df-4f21-872d-c61f0648d118",
   "kind": "mop",
   "status": "draft",
   "title": "UPS battery string replacement",
@@ -132,8 +132,8 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
   "predecessor_id": null,
   "last_edited_by": "priya-eng",
   "approved_by": null,
-  "created_at": "2026-12-27T00:00:12.743431Z",
-  "updated_at": "2026-12-27T00:00:12.743436Z"
+  "created_at": "2027-01-02T01:50:35.984464Z",
+  "updated_at": "2027-01-02T01:50:35.984468Z"
 }
 ```
 
@@ -186,7 +186,7 @@ Both refuse a draft or retired one:
 
 ```
 {"status":422,"error_code":"work_permit.procedure_not_approved",
- "detail":"A work permit can only reference an approved procedure; procedure 70c9ef2f-… is 'draft'."}
+ "detail":"A work permit can only reference an approved procedure; procedure 7c9f56da-… is 'draft'."}
 
 {"status":422,"error_code":"commissioning_test.procedure_not_approved", …}
 ```
