@@ -54,7 +54,11 @@ WEB_PREFIX = "/ui"
 """Mount point of the frontend, kept clear of the API prefix."""
 
 WEB_INDEX = f"{WEB_PREFIX}/"
-"""Canonical address of the page; ``/`` redirects here."""
+"""Canonical address of the page; ``/`` and ``/ui`` redirect here.
+
+Every redirect of the application is to this address, and it names neither a
+scheme nor a host: the server does not always know the ones the reader used.
+"""
 
 PINNED_MEDIA_TYPES: dict[str, str] = {
     ".css": "text/css",
@@ -77,10 +81,15 @@ def pin_media_types() -> None:
 
 
 class WebStaticFiles(StaticFiles):
-    """Static files that refuse to be sniffed."""
+    """Static files that refuse to be sniffed and never redirect to another host."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         response = await super().get_response(path, scope)
+        if isinstance(response, RedirectResponse):
+            # A directory with an index.html, asked for without a slash at its
+            # end, as in ``/ui/.``. The page is the only such directory, and
+            # Starlette names it with the Host header of the request.
+            response = RedirectResponse(WEB_INDEX)
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
@@ -94,6 +103,7 @@ def build_web_router(settings: Settings) -> APIRouter:
     router = APIRouter(include_in_schema=False)
 
     @router.get("/")
+    @router.get(WEB_PREFIX)
     def web_root() -> RedirectResponse:
         return RedirectResponse(WEB_INDEX)
 

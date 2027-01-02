@@ -55,6 +55,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=docs_url,
         redoc_url=redoc_url,
         openapi_url=openapi_url,
+        # An address of the API with one more slash is unknown. The router would
+        # redirect it to an absolute address, built from the Host header and from
+        # the scheme that the server saw, before the token is checked, and a
+        # client can repeat its token and its body there. This router alone
+        # redirects: the ones that are included in it only match.
+        redirect_slashes=False,
         lifespan=lifespan,
     )
     application.state.settings = runtime_settings

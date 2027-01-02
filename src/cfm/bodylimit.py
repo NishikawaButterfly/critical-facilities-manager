@@ -36,7 +36,7 @@ class EvidenceBodyLimitMiddleware:
     def _applies(self, scope: Scope) -> bool:
         if scope.get("type") != "http" or scope.get("method") != "POST":
             return False
-        path = str(scope.get("path", "")).rstrip("/")
+        path = str(scope.get("path", ""))
         return path.startswith(f"{self.api_prefix}/") and path.endswith(UPLOAD_PATH_SUFFIX)
 
     async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:

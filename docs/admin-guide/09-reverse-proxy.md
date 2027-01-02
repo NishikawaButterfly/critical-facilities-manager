@@ -43,6 +43,18 @@ Read timeouts deserve one thought: an evidence download re-hashes the whole
 object before sending a byte, so a large file has a pause before the first byte,
 not a slow stream.
 
+The application sends no redirect that names a scheme or a host. Its only one
+leads to the page, with `Location: /ui/`. A proxy at the root of a host has
+nothing to rewrite in it; one that serves the application under a path, such as
+`/cfm/`, must put that path in front (see
+[Serving it under a path prefix](08-web-interface.md#serving-it-under-a-path-prefix)).
+An address of the API with one more slash at its end, such as
+`/api/v1/locations/`, gets `404`. 0.4.0 answered it with `307` and an absolute
+address, built from the `Host` header and from the scheme that the server saw.
+That scheme was `http` unless uvicorn trusted the `X-Forwarded-Proto` of the
+proxy, and a client that followed the redirect could repeat its token and its
+body there without TLS.
+
 ## Client addresses, and the layer underneath
 
 The application attributes failed authentications to network sources, and locks

@@ -42,7 +42,7 @@ variable and never shows its value.
 | `CFM_EVIDENCE_MAX_MB` | `25` | Largest single evidence upload, in mebibytes. Minimum 1. |
 | `CFM_PERMIT_REQUIRED_FROM` | `low` | The least criticality of an asset on which an order starts only with an issued work permit: `low` (every asset), `medium`, `high`, `critical`, or `never`. See [What a permit blocks](../user-guide/08-work-permits.md#what-a-permit-blocks). |
 | `CFM_DOCS_ENABLED` | `true` | Serve `/docs`, `/redoc`, and `/openapi.json`. |
-| `CFM_WEB_ENABLED` | `true` | Serve the frontend at `/ui` and redirect `/` to it. See [The web interface](08-web-interface.md). |
+| `CFM_WEB_ENABLED` | `true` | Serve the frontend at `/ui/` and redirect `/` and `/ui` to it. See [The web interface](08-web-interface.md). |
 | `CFM_CORS_ORIGINS` | `["http://localhost:3000","http://localhost:5173"]` | JSON array of browser origins allowed to call the API. |
 | `CFM_AUTH_MAX_FAILURES` | `10` | Failed authentications per source before lockout; `0` disables the limiter. |
 | `CFM_AUTH_FAILURE_WINDOW_SECONDS` | `60` | Sliding window in which those failures must fall. Minimum 1. |

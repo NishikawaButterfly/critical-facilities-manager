@@ -2,10 +2,10 @@
 
 [← The audit trail](14-audit-trail.md) · [Manual index](README.md) · [Next: Common workflows →](16-common-workflows.md)
 
-The web interface is served at `/ui/`; the service root redirects there. It has
-three views and one header, and it is deliberately small: it shows what the API
-reports, offers only the actions the API would accept, and prints the API's
-refusals word for word rather than paraphrasing them.
+The web interface is served at `/ui/`; the service root and `/ui` redirect there.
+It has three views and one header, and it is deliberately small: it shows what
+the API reports, offers only the actions the API would accept, and prints the
+API's refusals word for word rather than paraphrasing them.
 
 Before reading the three sections below, know what the page as a whole does
 **not** offer: no search, no filters, no forms for creating assets or orders, no

@@ -162,7 +162,7 @@ describes what the platform is and how it is built.
   [Migrations](docs/admin-guide/04-migrations.md)).
 - **A web interface** — the asset tree, the order board with its state
   actions, and the audit trail as a timeline, served by the application
-  itself at `/ui` with no build step (see
+  itself at `/ui/` with no build step (see
   [Web interface](#web-interface)).
 - **Problem-details errors** — every error body follows the RFC 9457 shape
   (see [Problem details](#problem-details)).
@@ -205,10 +205,10 @@ describes what the platform is and how it is built.
 
 ## Web interface
 
-A small web interface ships with the application at `/ui` — plain HTML,
+A small web interface ships with the application at `/ui/` — plain HTML,
 CSS, and ES modules served by the same process, with no build step and no
-runtime dependency. It can be switched off for deployments that want the API
-surface and nothing else (see
+runtime dependency. `/` and `/ui` redirect to it. It can be switched off for
+deployments that want the API surface and nothing else (see
 [The web interface](docs/admin-guide/08-web-interface.md)). It authenticates
 with the same bearer token the API takes, entered once and kept in the
 browser's `localStorage` (which the page says out loud, next to the button
@@ -362,7 +362,8 @@ endpoints return
 `{items, total, limit, offset}` and accept `limit` and `offset` query
 parameters; `total` counts the rows the caller may read. `HEAD` on any GET
 address gets the status and the headers of the GET, after the same checks,
-without the body.
+without the body. An address of the API with one more slash at its end is an
+unknown address: it gets `404`, not a redirect.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
