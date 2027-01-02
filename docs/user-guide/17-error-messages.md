@@ -138,6 +138,8 @@ yours to read or to write. Reload the page.
 `api.http_error` at 404 means the address itself is wrong. Check the method and
 the path; a `PATCH` where only `POST` exists gives 405 with the same code.
 
+Every 405 lists the methods that the address takes, in its `Allow` header.
+
 ---
 
 ## 409: conflicts with the current state

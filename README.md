@@ -478,7 +478,9 @@ presented (see
 failures return `403` with `auth.forbidden`; a write that takes an
 installation-wide grant returns `403` with `auth.scope_forbidden` without one.
 A write on a record that no grant covers returns `404`, as if the record did
-not exist, and one whose body names such a record returns `422`.
+not exist, and one whose body names such a record returns `422`. A method that
+an address does not take returns `405`, and the `Allow` header lists the
+methods that it takes.
 
 ## Contributing
 
