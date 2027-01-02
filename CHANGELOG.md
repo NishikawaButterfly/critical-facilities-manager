@@ -6,6 +6,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The order board sends an action once, and what a card advises is current
+  (#114). Before, the buttons of a card stayed on while an action had no answer,
+  and two presses sent two requests. After a refused start the card could ask for
+  a permit that had been issued meanwhile, and nothing said when a card could not
+  be read again. Now the controls of a card are off from the press until the card
+  has been read again, and the keyboard focus stays on the card. The advice under
+  a refusal follows the order and the permits that this read found. A card that
+  could not be read again says that it may be out of date, and its button
+  **Read again** reads it. An answer also no longer empties a form that is being
+  filled in on another card.
+
 ## [0.4.0] - 2027-01-02
 
 ### Added

@@ -23,7 +23,8 @@ python -m pytest
 ```
 
 It also runs the tests against PostgreSQL, the web pages in Chromium, and the
-language logic of the page in Node (`node --test "tests/js/*.test.mjs"`).
+language logic and the order board of the page in Node
+(`node --test "tests/js/*.test.mjs"`).
 
 ## Propose a change
 

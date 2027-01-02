@@ -83,6 +83,16 @@ Nothing refreshes on its own and nothing polls. Reload the page to see changes
 made elsewhere. After running an action, the board updates only the card that
 changed.
 
+### "This card may be out of date: it could not be read again"
+
+The board sent your action and then could not read the order or its permits.
+Press **Read again** on the card. If the notice stays, that read failed again: see
+[The API could not be reached](#the-api-could-not-be-reached).
+
+If the card also says that the API could not be reached, your action got no
+answer, and the API may have carried it out or not. Read the card again before you
+repeat the action.
+
 ### A warning about locations or assets that are not shown
 
 > N location(s) the API returned are not shown: their parent is not among the
