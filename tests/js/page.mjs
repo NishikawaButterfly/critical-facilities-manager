@@ -27,9 +27,9 @@ await cp(fileURLToPath(new URL("../../src/cfm/web/", import.meta.url)), copy, { 
 await writeFile(join(copy, "package.json"), '{ "type": "module" }');
 
 const load = (name) => import(pathToFileURL(join(copy, name)).href);
-const { createTranslator, useTranslator } = await load("i18n.js");
+const { createTranslator, fill, useTranslator } = await load("i18n.js");
 const { createClient } = await load("api.js");
-const { replace } = await load("dom.js");
+const { data, identifier, phrase, redraw, renderMessage, replace } = await load("dom.js");
 const { renderBoard } = await load("views/board.js");
 
 const english = JSON.parse(await readFile(join(copy, "locales", "en.json"), "utf8"));
@@ -191,6 +191,25 @@ class FakeElement extends FakeNode {
   }
 }
 
+/** Every node below the root in page order, each as the page is when it is asked for. */
+class FakeWalker {
+  constructor(root) {
+    this.root = root;
+    this.currentNode = root;
+  }
+
+  nextNode() {
+    let node = this.currentNode;
+    let next = node.firstChild;
+    while (next === null && node !== this.root) {
+      next = node.nextSibling;
+      node = node.parentNode;
+    }
+    this.currentNode = next ?? this.currentNode;
+    return next;
+  }
+}
+
 const byTag = (...tags) => (node) => tags.includes(node.tagName.toLowerCase());
 const byClass = (name) => (node) => (node.getAttribute("class") ?? "").split(" ").includes(name);
 
@@ -199,7 +218,9 @@ function newDocument() {
   globalThis.document = {
     createElement: (tag) => new FakeElement(tag),
     createTextNode: (text) => new FakeText(text),
+    createTreeWalker: (root) => new FakeWalker(root),
   };
+  globalThis.NodeFilter = { SHOW_ELEMENT: 1, SHOW_TEXT: 4 };
   document.body = new FakeElement("body");
   document.activeElement = document.body;
   const stored = new Map([["cfm.api-token", "a-token"]]);
@@ -349,6 +370,77 @@ export function aPermit(id, orderId, status, more = {}) {
 }
 
 /* ---------- the page ---------- */
+
+/** The element that holds the code of a message, as every view and the banner draw it. */
+export function drawCode(code) {
+  newDocument();
+  const message = renderMessage({ level: "error", heading: "A refusal", code });
+  const [node] = message.all(byClass("message__code"));
+  return node;
+}
+
+/** An identifier alone, as every view draws it. */
+export function drawIdentifier(value, options) {
+  newDocument();
+  const node = new FakeElement("p");
+  replace(node, [identifier(value, options)]);
+  return node;
+}
+
+/** The identifiers on a node that go to the next line whole. */
+export const wholeIn = (node) => node.all(byClass("identifier")).map((whole) => whole.textContent);
+
+/** The scripts of the page that draw something, by name, as they were written. */
+export async function drawingScripts() {
+  const views = ["audit", "board", "tree"].map((view) => join("views", `${view}.js`));
+  const read = async (name) => [name, await readFile(join(copy, name), "utf8")];
+  return Object.fromEntries(await Promise.all(["app.js", ...views].map(read)));
+}
+
+/**
+ * A sentence of the page in one language. Each of `values` is data, and the ones
+ * that `identifiers` names are identifiers. `again` writes it in another language.
+ */
+export async function drawSentence(code, key, identifiers, values = {}) {
+  newDocument();
+  const speak = async (language) => {
+    const messages = JSON.parse(await readFile(join(copy, "locales", `${language}.json`), "utf8"));
+    useTranslator(createTranslator(language, messages, english));
+    return messages[key];
+  };
+  const nodes = {};
+  for (const [name, value] of Object.entries(values)) {
+    nodes[name] = data(value);
+  }
+  for (const [name, value] of Object.entries(identifiers)) {
+    nodes[name] = identifier(value);
+  }
+  const read = (template) => ({
+    text: node.textContent,
+    expected: fill(template, { ...values, ...identifiers }),
+    groups: wholeIn(node),
+    data: node.all(byTag("bdi")).map((value) => value.textContent),
+  });
+  let node;
+  try {
+    const template = await speak(code);
+    node = phrase(key, nodes);
+    return {
+      ...read(template),
+      again: async (language) => {
+        try {
+          const other = await speak(language);
+          redraw(node);
+          return read(other);
+        } finally {
+          useTranslator(translator);
+        }
+      },
+    };
+  } finally {
+    useTranslator(translator);
+  }
+}
 
 /** Wait until everything that can go on without a held answer has gone on. */
 export async function idle() {

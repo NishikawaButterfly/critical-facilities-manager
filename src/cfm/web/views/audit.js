@@ -6,7 +6,17 @@
  * all at once: the trail is the one table in this system that only ever grows.
  */
 
-import { badge, data, el, emptyState, formatInstant, phrase, replace, setText } from "../dom.js";
+import {
+  badge,
+  data,
+  el,
+  emptyState,
+  formatInstant,
+  identifier,
+  phrase,
+  replace,
+  setText,
+} from "../dom.js";
 import { tr, trLabel } from "../i18n.js";
 
 const PAGE_SIZE = 50;
@@ -28,10 +38,10 @@ function describeScopes(entry) {
   const lines = [
     entry.resource_scope === null
       ? tr("audit.scope.unrecorded")
-      : phrase("audit.scope.concerns", { scope: data(entry.resource_scope) }),
+      : phrase("audit.scope.concerns", { scope: identifier(entry.resource_scope) }),
   ];
   if (entry.scope !== null) {
-    lines.push(" ", phrase("audit.scope.authorized", { scope: data(entry.scope) }));
+    lines.push(" ", phrase("audit.scope.authorized", { scope: identifier(entry.scope) }));
   } else if (!withheld.includes("scope")) {
     lines.push(" ", tr("audit.scope.none"));
   }
@@ -45,13 +55,13 @@ function renderEntry(entry) {
   return el("li", { class: "entry" }, [
     el("p", { class: "entry__when" }, [data(formatInstant(entry.occurred_at))]),
     el("p", { class: "entry__headline" }, [
-      el("bdi", { class: "entry__actor", text: entry.actor }),
+      identifier(entry.actor, { name: "entry__actor" }),
       " ",
       badge("audit_action", entry.action),
       " ",
       trLabel("entity_type", entry.entity_type),
       " ",
-      el("bdi", { class: "raw", text: entry.entity_id }),
+      identifier(entry.entity_id, { name: "raw" }),
     ]),
     el("p", { class: "muted" }, describeScopes(entry)),
     renderPayload(tr("audit.before"), entry.before),

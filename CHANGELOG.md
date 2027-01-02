@@ -18,6 +18,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   could not be read again says that it may be out of date, and its button
   **Read again** reads it. An answer also no longer empties a form that is being
   filled in on another card.
+- A card of the order board stays inside its column, whatever it shows (#123).
+  Before, the code under a refusal, such as `maintenance_order.permit_required`,
+  could not break. It made the card wider, and the next column covered its edge.
+  Now a code that is longer than its line breaks after a point or an underscore,
+  and a copy of it is still the exact code. A long word in a title, a scope, a
+  note or a name breaks too, in every view. In a narrow window the page no longer
+  scrolls sideways for a long line in the JSON of an audit entry or for a long
+  badge. A user name such as `marco-eng`, a tag or a code of at most 24 characters
+  goes to the next line whole, and breaks at its hyphen only when it is longer
+  than a line. A longer one, such as the id of a record, wraps with its sentence
+  as before.
 
 ## [0.4.0] - 2027-01-02
 

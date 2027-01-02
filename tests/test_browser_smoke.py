@@ -38,14 +38,14 @@ import os
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import httpx
 import pytest
 
 from cfm.config import Settings
-from cfm.demo import SEED_ENGINEER, SEED_REVIEWER, SEED_VIEWER, seed_demo
+from cfm.demo import SEED_ADMIN, SEED_ENGINEER, SEED_REVIEWER, SEED_VIEWER, seed_demo
 from cfm.main import create_app
 from cfm.web import WEB_DIR
 
@@ -1773,6 +1773,1017 @@ def test_a_column_heading_names_its_status_once_and_then_the_value_of_the_api(
         assert_nothing_reported(screen)
 
 
+# --------------------------------------------------------------------------
+# Every box inside its parent
+# --------------------------------------------------------------------------
+
+WIDTHS = (320, 375, 768, 1024, 1280, 1920)
+"""The widths of the window that the layout is measured at, in pixels."""
+
+PERMIT_REQUIRED = "maintenance_order.permit_required"
+"""A code of the API that is longer than a line of a narrow message."""
+
+LONG_WORD = "abcdefghij" * 8
+"""A word of 80 letters, longer than a line of a card."""
+
+LONG_NAME = LONG_WORD[:64]
+"""The same for a user name, a tag and a code of a location, which end at 64 characters."""
+
+WHOLE_IDENTIFIER = 24
+"""The most characters of an identifier that goes to the next line whole, as ``dom.js`` has it."""
+
+LAYOUT_FAULTS = r"""(longestWhole) => {
+  const HOLDERS = [
+    ".board-root", ".column", ".card", ".message", ".tree-layout", ".asset-button",
+    ".asset-detail", ".timeline", ".entry", "#main",
+  ].join(", ");
+  const BOXES = ".column, .card, .permit, .message, .asset-button, .asset-detail, .entry, pre";
+  const faults = new Set();
+  const name = (node) => `${node.tagName.toLowerCase()}.${node.className || node.id}`;
+  const px = (number) => `${Math.round(number * 10) / 10}px`;
+
+  // The page has no horizontal scroll.
+  const { scrollWidth, clientWidth } = document.documentElement;
+  if (scrollWidth > clientWidth) {
+    faults.add(`the page scrolls sideways by ${px(scrollWidth - clientWidth)}`);
+  }
+
+  // Every element lies inside the box that holds it. What is in a <pre> scrolls there.
+  for (const node of document.querySelectorAll("#main *")) {
+    const holder = node.parentElement.closest(HOLDERS);
+    if (node.getClientRects().length === 0 || node.parentElement.closest("pre") !== null) {
+      continue;
+    }
+    const inner = node.getBoundingClientRect();
+    const outer = holder.getBoundingClientRect();
+    const sides = [outer.left - inner.left, inner.right - outer.right];
+    if (node.matches(BOXES)) {
+      sides.push(outer.top - inner.top, inner.bottom - outer.bottom);
+    }
+    if (Math.max(...sides) > 0.5) {
+      faults.add(`${name(node)} leaves ${name(holder)} by ${px(Math.max(...sides))}`);
+    }
+  }
+
+  // No column lies over another.
+  const columns = [...document.querySelectorAll(".column")].map((node) => [
+    node.getAttribute("aria-labelledby"),
+    node.getBoundingClientRect(),
+  ]);
+  columns.forEach(([one, a], place) => {
+    for (const [other, b] of columns.slice(place + 1)) {
+      const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (across > 0.5 && down > 0.5) {
+        faults.add(`${one} lies over ${other}`);
+      }
+    }
+  });
+
+  // The room that a box leaves for its lines.
+  const room = (node) => {
+    const style = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    const left = parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+    const right = parseFloat(style.borderRightWidth) + parseFloat(style.paddingRight);
+    return { left: rect.left + left, right: rect.right - right };
+  };
+  // The block that lays out the lines of a text, and the texts in it.
+  const blockOf = (node) => {
+    let block = node;
+    while (block.matches("bdi, span") && !block.matches(".badge")) {
+      block = block.parentElement;
+    }
+    return block;
+  };
+  const textsOf = (node) => {
+    const texts = [];
+    const reader = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let text = reader.nextNode(); text !== null; text = reader.nextNode()) {
+      texts.push(text);
+    }
+    return texts;
+  };
+  const widthOf = (rects) => rects.reduce((sum, rect) => sum + rect.width, 0);
+  const LETTER = "\\p{Script=Latin}\\p{Script=Cyrillic}\\p{Script=Arabic}\\p{Script=Devanagari}";
+  const WORD = new RegExp(`[${LETTER}\\p{M}\\p{N}_]+`, "gu");
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+    const parent = text.parentElement;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    if (range.getClientRects().length === 0 || parent.closest("pre, .visually-hidden") !== null) {
+      continue;
+    }
+
+    // A text stays in the room of the box that holds it.
+    const holder = parent.closest(HOLDERS);
+    if (holder !== null) {
+      const { left, right } = room(holder);
+      for (const rect of range.getClientRects()) {
+        if (left - rect.left > 1 || rect.right - right > 1) {
+          const beyond = px(Math.max(left - rect.left, rect.right - right));
+          faults.add(`the text "${text.data.slice(0, 40)}" leaves ${name(holder)} by ${beyond}`);
+        }
+      }
+    }
+
+    // A word breaks inside only when it is longer than a whole line. A short
+    // value without a space, such as a user name, is one word with its hyphens.
+    // A longer one may break after a hyphen, and each part of it is a word.
+    // The code of a message has a test of its own.
+    if (parent.closest(".message__code") !== null) {
+      continue;
+    }
+    // What touches a value goes with it, so the line has to hold both.
+    const line = room(blockOf(parent));
+    const value = parent.closest(".identifier") ?? parent.closest("bdi");
+    const whole =
+      value !== null &&
+      !/[ \n\t]/.test(value.textContent) &&
+      (value.matches(".identifier") || value.textContent.length <= longestWhole);
+    for (const word of whole ? [{ 0: text.data, index: 0 }] : text.data.matchAll(WORD)) {
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      const rects = [...range.getClientRects()];
+      const lines = new Set(rects.map((rect) => Math.round(rect.top)));
+      const width = whole
+        ? textsOf(value).reduce((sum, part) => {
+            range.selectNodeContents(part);
+            return sum + widthOf([...range.getClientRects()]);
+          }, 0)
+        : widthOf(rects);
+      if (lines.size > 1 && width < line.right - line.left - 1) {
+        faults.add(`"${word[0]}" breaks inside, and a whole line holds it`);
+      }
+    }
+  }
+
+  // The punctuation that touches a value stays on its line: the bracket before
+  // it, and the bracket, the comma or the stop after it, also with a no-break
+  // space between them. Only a part of a value that is longer than a line
+  // with its punctuation may lose it.
+  for (const value of document.body.querySelectorAll("bdi")) {
+    if (
+      value.getClientRects().length === 0 ||
+      value.closest("pre, .visually-hidden, .message__code") !== null
+    ) {
+      continue;
+    }
+    const block = blockOf(value);
+    const letters = textsOf(block).flatMap((text) =>
+      text.data.split("").map((letter, place) => ({ letter, text, place })),
+    );
+    const sentence = letters.map(({ letter }) => letter).join("");
+    const start = letters.findIndex(({ text }) => value.contains(text));
+    const end = start + value.textContent.length;
+    const boxes = (from, to) =>
+      letters.slice(from, to).map(({ text, place }) => {
+        const range = document.createRange();
+        range.setStart(text, place);
+        range.setEnd(text, place + 1);
+        return range.getBoundingClientRect();
+      });
+    const before = /[\p{Ps}\p{Pi}]+$/u.exec(sentence.slice(0, start))?.[0] ?? "";
+    const after = /^[\u00a0\u202f]*[\p{Pe}\p{Pf}\p{Po}]+/u.exec(sentence.slice(end))?.[0] ?? "";
+    const first = /^[^\s-]*-?/.exec(value.textContent)[0];
+    const last = /[^\s-]*$/.exec(value.textContent)[0];
+    const line = room(block);
+    const height = parseFloat(getComputedStyle(block).lineHeight);
+    for (const [mark, from, to] of [
+      [before, start - before.length, start + first.length],
+      [after, end - last.length, end + after.length],
+    ]) {
+      const rects = mark === "" ? [] : boxes(from, to);
+      const middles = rects.map((rect) => (rect.top + rect.bottom) / 2);
+      const apart = Math.max(...middles) - Math.min(...middles) > height / 2;
+      if (apart && widthOf(rects) < line.right - line.left - 1) {
+        faults.add(`"${mark}" stands on another line than "${value.textContent}"`);
+      }
+    }
+  }
+  return [...faults];
+}"""
+"""What is wrong with the layout of the view that is shown, as one sentence for each fault."""
+
+CODE_LINES = """(node) => {
+  const lines = [];
+  let top = null;
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+    for (let place = 0; place < text.data.length; place += 1) {
+      const range = document.createRange();
+      range.setStart(text, place);
+      range.setEnd(text, place + 1);
+      const rect = range.getBoundingClientRect();
+      if (top === null || Math.abs(rect.top - top) > 2) {
+        lines.push("");
+        top = rect.top;
+      }
+      lines[lines.length - 1] += text.data[place];
+    }
+  }
+  const selection = window.getSelection();
+  selection.selectAllChildren(node);
+  const copied = selection.toString();
+  selection.removeAllRanges();
+  const room = node.getBoundingClientRect().width;
+  node.style.width = "max-content";
+  const needed = node.getBoundingClientRect().width;
+  node.style.width = "";
+  return { lines, copied, text: node.textContent, fits: needed <= room };
+}"""
+"""The lines of a code as they are drawn, what a copy of it gives, and whether it fits in one."""
+
+
+OPEN_DETAILS = """() => {
+  for (const node of document.querySelectorAll("details")) {
+    node.open = true;
+  }
+}"""
+"""Show what every entry of the timeline holds."""
+
+
+def resize(page: Page, width: int) -> None:
+    """Give the window this width, and wait until the page has it."""
+    page.set_viewport_size({"width": width, "height": VIEWPORT["height"]})
+    page.wait_for_function("(width) => window.innerWidth === width", arg=width)
+
+
+def layout_faults(page: Page, shown: str) -> list[str]:
+    """The faults of the layout at every width, each with its width and what is shown."""
+    faults = []
+    for width in WIDTHS:
+        resize(page, width)
+        found = page.evaluate(LAYOUT_FAULTS, WHOLE_IDENTIFIER)
+        faults += [f"{shown}, {width} pixels wide: {fault}" for fault in found]
+    return faults
+
+
+def assert_no_faults(faults: list[str]) -> None:
+    """Show the first faults as lines and not as a list."""
+    assert faults == [], f"{len(faults)} faults of the layout\n" + "\n".join(faults[:60])
+
+
+def assert_the_code_breaks_at_a_separator(code: Locator, text: str) -> bool:
+    """A code is whole where it fits in its line, and else its lines end after a separator.
+
+    Returns whether it fits.
+    """
+    drawn = code.evaluate(CODE_LINES)
+    assert drawn["text"] == text
+    assert drawn["copied"] == text
+    assert "".join(drawn["lines"]) == text
+    if drawn["fits"]:
+        assert drawn["lines"] == [text]
+    else:
+        assert len(drawn["lines"]) > 1, drawn
+        assert all(line.endswith((".", "_")) for line in drawn["lines"][:-1]), drawn
+    return bool(drawn["fits"])
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_no_box_leaves_its_parent_at_any_width(chromium: Browser, demo: Demo, code: str) -> None:
+    """The three views, and a refusal in each, lie inside their boxes from 320 to 1920 pixels."""
+    messages = language_file(code)
+    refusal = answer(403, json.dumps({"status": 403, "error_code": PERMIT_REQUIRED}))
+    with open_in_language(
+        chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER], query=f"?lang={code}"
+    ) as screen:
+        page = screen.page
+        faults = layout_faults(page, "the board")
+        card = page.locator("article.card", has_text=SCHEDULED_ORDER)
+        card.get_by_role("button", name=messages["action.order.start"], exact=True).click()
+        card.locator(".message__code").wait_for()
+        faults += layout_faults(page, "the board with a refusal")
+
+        page.click("a[data-view='tree']")
+        wait_for_view(page, "tree")
+        page.locator("#tree-root .asset-button").first.click()
+        faults += layout_faults(page, "the asset tree")
+
+        page.click("a[data-view='audit']")
+        wait_for_view(page, "audit")
+        page.evaluate(OPEN_DETAILS)
+        faults += layout_faults(page, "the audit timeline")
+
+        page.route("**/api/v1/assets*", refusal)
+        page.click("a[data-view='tree']")
+        page.locator("#tree-root .message__code").wait_for()
+        faults += layout_faults(page, "the refused asset tree")
+
+        page.route("**/api/v1/audit-entries*", refusal)
+        page.click("a[data-view='audit']")
+        page.locator("#audit-root .message__code").wait_for()
+        faults += layout_faults(page, "the refused audit timeline")
+
+        assert_no_faults(faults)
+        assert screen.uncaught == [], screen.uncaught
+        assert page.evaluate("() => window.policyViolations") == []
+
+
+@pytest.mark.parametrize("code", ["en", "ar"])
+def test_a_code_under_a_refusal_breaks_only_where_it_does_not_fit(
+    chromium: Browser, demo: Demo, code: str
+) -> None:
+    """The code stands whole in a wide card and in two lines in a narrow one, and copies whole."""
+    messages = language_file(code)
+    with open_in_language(
+        chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER], query=f"?lang={code}"
+    ) as screen:
+        page = screen.page
+        card = page.locator("article.card", has_text=SCHEDULED_ORDER)
+        card.get_by_role("button", name=messages["action.order.start"], exact=True).click()
+        shown = card.locator(".message__code")
+        shown.wait_for()
+        fits = {}
+        for width in WIDTHS:
+            resize(page, width)
+            fits[width] = assert_the_code_breaks_at_a_separator(shown, PERMIT_REQUIRED)
+        assert not fits[1280], "the code fits in a card of 1280 pixels: this test measures nothing"
+        assert fits[1920], "the code fits in no card: this test measures half of it"
+
+
+def enter_long_words(demo: Demo, name: str = LONG_NAME, word: str = LONG_WORD) -> Demo:
+    """Enter one long word wherever the API takes a text, as a user with a long name.
+
+    Two orders hold it. One is done, with a closed permit and the notes of both.
+    The other is scheduled and has no permit, so its start is refused. ``name`` is
+    the user name, the tag and the code of the location, and ``word`` the other texts.
+    """
+    with api(demo, SEED_ADMIN) as admin:
+        account = {"username": name, "display_name": word, "role": "engineer"}
+        user = admin.post("/users", json=account).raise_for_status().json()["id"]
+        token = admin.post(f"/users/{user}/tokens", json={"label": "demo"}).raise_for_status()
+    named = replace(demo, tokens=demo.tokens | {name: token.json()["token"]})
+
+    with api(named, name) as engineer, api(named, SEED_REVIEWER) as reviewer:
+
+        def enter(client: httpx.Client, path: str, **body: str) -> str:
+            return str(client.post(path, json=body).raise_for_status().json()["id"])
+
+        site = enter(engineer, "/locations", kind="site", code=name, name=word)
+        asset = enter(
+            engineer,
+            "/assets",
+            tag=name,
+            name=word,
+            asset_type=word,
+            criticality="critical",
+            location_id=site,
+        )
+        orders = [
+            enter(
+                engineer,
+                "/maintenance-orders",
+                order_type="preventive",
+                asset_id=asset,
+                title=word,
+                description=word,
+                due_date="2027-01-31",
+            )
+            for _ in range(2)
+        ]
+        for order in orders:
+            enter(engineer, f"/maintenance-orders/{order}/schedule")
+        permit = enter(engineer, "/work-permits", order_id=orders[0], scope=word)
+        enter(reviewer, f"/work-permits/{permit}/issue")
+        enter(engineer, f"/maintenance-orders/{orders[0]}/start")
+        enter(engineer, f"/work-permits/{permit}/close", completion_note=word)
+        enter(engineer, f"/maintenance-orders/{orders[0]}/complete", completion_notes=word)
+    return named
+
+
+@pytest.mark.parametrize("code", ["en", "ar"])
+def test_a_long_word_breaks_inside_its_box(chromium: Browser, demo: Demo, code: str) -> None:
+    """A word of 80 letters in every text of an order, a permit, an asset and a user."""
+    messages = language_file(code)
+    demo = enter_long_words(demo)
+    with open_in_language(
+        chromium, demo, view="board", token=demo.tokens[LONG_NAME], query=f"?lang={code}"
+    ) as screen:
+        page = screen.page
+        done = column(page, "done").locator("article.card", has_text=LONG_WORD)
+        assert (done.text_content() or "").count(LONG_WORD) == 6
+        faults = layout_faults(page, "the board")
+        card = column(page, "scheduled").locator("article.card", has_text=LONG_WORD)
+        card.get_by_role("button", name=messages["action.order.start"], exact=True).click()
+        card.locator("form").wait_for()
+        faults += layout_faults(page, "the board with a refusal and a form")
+
+        page.click("a[data-view='tree']")
+        wait_for_view(page, "tree")
+        page.locator("#tree-root .asset-button", has_text=LONG_WORD).click()
+        faults += layout_faults(page, "the asset tree")
+
+        page.click("a[data-view='audit']")
+        wait_for_view(page, "audit")
+        page.evaluate(OPEN_DETAILS)
+        faults += layout_faults(page, "the audit timeline")
+
+        assert_no_faults(faults)
+        assert screen.uncaught == [], screen.uncaught
+
+
+def test_a_long_code_in_a_badge_breaks_inside_its_card(chromium: Browser, demo: Demo) -> None:
+    """A type of order that the page has no name for is shown as it came, in a badge."""
+    order_type = LONG_WORD[:60]
+
+    def with_a_long_type(route: Route) -> None:
+        body = route.fetch().json()
+        body["items"][0]["order_type"] = order_type
+        route.fulfill(json=body)
+
+    with open_in_language(
+        chromium,
+        demo,
+        view="board",
+        token=demo.tokens[SEED_ENGINEER],
+        answers={"**/api/v1/maintenance-orders*": with_a_long_type},
+    ) as screen:
+        page = screen.page
+        badge = page.locator("article.card .badge", has_text=order_type)
+        assert badge.count() == 1
+        assert_no_faults(layout_faults(page, "the board"))
+        assert_nothing_reported(screen)
+
+
+def test_a_long_name_in_a_badge_stays_inside_the_details_of_an_asset(
+    chromium: Browser, demo: Demo
+) -> None:
+    """One word, or several, longer than the column of the values in a narrow window."""
+    status = LONG_WORD[:60]
+    criticality = "waiting for a part that the supplier has on order"
+
+    def with_long_names(route: Route) -> None:
+        body = route.fetch().json()
+        body["items"][0] |= {"status": status, "criticality": criticality}
+        route.fulfill(json=body)
+
+    with open_in_language(
+        chromium,
+        demo,
+        token=demo.tokens[SEED_ENGINEER],
+        answers={"**/api/v1/assets*": with_long_names},
+    ) as screen:
+        page = screen.page
+        page.locator("#tree-root .asset-button", has_text=status).click()
+        for name in (status, criticality):
+            assert page.locator("#asset-detail .badge", has_text=name).count() == 1
+        assert_no_faults(layout_faults(page, "the asset tree"))
+        assert_nothing_reported(screen)
+
+
+PLACES = """(selector) => [...document.querySelectorAll(selector)]
+  .filter((node) => node.getClientRects().length > 0)
+  .map((node) => node.getBoundingClientRect())
+  .map((box) => [box.x, box.y, box.width, box.height].map((side) => Math.round(side * 10) / 10))"""
+"""The place and the size of each box that is shown, to a tenth of a pixel."""
+
+LONG_WORD_RULES_TAKEN_BACK = """
+  body { overflow-wrap: normal !important; }
+  .message__detail, .field-list dd, .entry__headline { overflow-wrap: anywhere !important; }
+  .column ul, .timeline { grid-template-columns: none !important; }
+  .identifier { display: inline !important; }
+  .badge {
+    white-space: nowrap !important;
+    max-width: none !important;
+    overflow-wrap: inherit !important;
+    border-radius: 999px !important;
+  }
+"""
+"""The styles that take back the rules for a word longer than its line.
+
+The page is then laid out as before those rules, when only a detail, a field and
+the headline of an entry broke such a word.
+"""
+
+ADD_STYLES = """(css) => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}"""
+"""Lay the page out with these styles after its own."""
+
+DROP_ADDED_STYLES = "() => { document.adoptedStyleSheets = []; }"
+"""Lay the page out with its own styles alone."""
+
+COLUMN_PLACES = [(16, 300), (332, 300), (648, 300), (964, 300), (16, 300)]
+"""The left side and the width of each column in a window of 1280 pixels.
+
+They follow from the styles and not from the fonts of the machine.
+"""
+
+CARD_INSET = 10.6
+"""From the side of a column to its cards: a border and the padding."""
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_the_rules_for_a_long_word_move_nothing_that_fits(
+    chromium: Browser, demo: Demo, code: str
+) -> None:
+    """With the demo data and no refusal, every box at 1280 pixels is where it was without them."""
+    with open_in_language(
+        chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER], query=f"?lang={code}"
+    ) as screen:
+        page = screen.page
+        expected = [
+            (1280 - left - width if code == "ar" else left, width) for left, width in COLUMN_PLACES
+        ]
+        assert [(x, width) for x, _, width, _ in page.evaluate(PLACES, ".column")] == expected
+        for place, (left, width) in enumerate(expected):
+            inner = (round(left + CARD_INSET, 1), round(width - 2 * CARD_INSET, 1))
+            cards = page.evaluate(PLACES, f".column:nth-child({place + 1}) .card")
+            assert cards != []
+            assert all((x, size) == inner for x, _, size, _ in cards), (inner, cards)
+
+        boxes = {
+            "board": ".column, .card, .permit",
+            "tree": "#tree-root li, #asset-detail, #asset-detail dd",
+            "audit": ".entry",
+        }
+        with_rules = {}
+        for view, selector in boxes.items():
+            page.click(f"a[data-view='{view}']")
+            wait_for_view(page, view)
+            if view == "tree":
+                page.locator("#tree-root .asset-button").first.click()
+            with_rules[view] = page.evaluate(PLACES, selector)
+            assert with_rules[view] != []
+            page.evaluate(ADD_STYLES, LONG_WORD_RULES_TAKEN_BACK)
+            assert page.evaluate(PLACES, selector) == with_rules[view], view
+            page.evaluate(DROP_ADDED_STYLES)
+        assert_nothing_reported(screen)
+
+
+NARROW_WIDTHS = (320, 375, 768)
+"""The widths at which the page is compared with itself without the rules for a long word."""
+
+GOT_WORSE = r"""({ takenBack, longestWhole }) => {
+  const textsOf = (node) => {
+    const texts = [];
+    const reader = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let text = reader.nextNode(); text !== null; text = reader.nextNode()) {
+      texts.push(text);
+    }
+    return texts;
+  };
+  const rangeOf = (text, start, end) => {
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, end);
+    return range;
+  };
+  const isShown = (node) =>
+    node.getClientRects().length > 0 && node.closest("pre, .visually-hidden") === null;
+
+  // The words. A short value without a space is one word with its hyphens, and
+  // each part of a longer one between two hyphens is a word. Thai sets
+  // no space between words, so a dictionary finds them. Chinese and Japanese
+  // may break after any letter and have no word to keep.
+  const LETTER =
+    "\\p{Script=Latin}\\p{Script=Cyrillic}\\p{Script=Arabic}\\p{Script=Devanagari}\\p{Script=Thai}";
+  const WORD = new RegExp(`[${LETTER}\\p{M}\\p{N}_]+`, "gu");
+  const thai = new Intl.Segmenter("th", { granularity: "word" });
+  const words = [];
+  for (const text of textsOf(document.body)) {
+    const parent = text.parentElement;
+    if (!isShown(parent) || text.data.trim() === "") {
+      continue;
+    }
+    const value = parent.closest(".identifier") ?? parent.closest("bdi");
+    const whole =
+      value !== null &&
+      !/[ \n\t]/.test(value.textContent) &&
+      (value.matches(".identifier") || value.textContent.length <= longestWhole);
+    for (const run of whole ? [{ 0: text.data, index: 0 }] : text.data.matchAll(WORD)) {
+      const parts = /\p{Script=Thai}/u.test(run[0])
+        ? [...thai.segment(run[0])]
+        : [{ segment: run[0], index: 0 }];
+      for (const { segment, index } of parts) {
+        const start = run.index + index;
+        const range = rangeOf(text, start, start + segment.length);
+        words.push({ parent, word: segment, text: text.data, ranges: [range] });
+      }
+    }
+  }
+
+  // The names: what a person reads at a glance or presses. One that holds a
+  // short identifier is left out here, and compared as a line of the page.
+  const NAMES = ".badge, button, .tabs a, label, h1, h2, h3, summary, dt, dd";
+  const names = [...document.querySelectorAll(NAMES)]
+    .filter((node) => isShown(node) && node.querySelector(".identifier") === null)
+    .map((node) => ({
+      node,
+      ranges: textsOf(node).map((text) => rangeOf(text, 0, text.data.length)),
+    }));
+
+  // The sentences and the lines: each block, with the texts that it lays out
+  // and the identifiers in them.
+  const blocks = new Map();
+  for (const text of textsOf(document.body)) {
+    if (!isShown(text.parentElement) || text.data.trim() === "") {
+      continue;
+    }
+    let node = text.parentElement;
+    while (getComputedStyle(node).display.startsWith("inline")) {
+      node = node.parentElement;
+    }
+    const block = blocks.get(node) ?? { node, ranges: [], short: new Set(), long: false };
+    blocks.set(node, block);
+    block.ranges.push(rangeOf(text, 0, text.data.length));
+    const short = text.parentElement.closest(".identifier");
+    const value = text.parentElement.closest("bdi");
+    if (short !== null) {
+      block.short.add(short);
+    } else if (value !== null && !/\s/.test(value.textContent)) {
+      block.long ||= value.textContent.length > longestWhole;
+    }
+  }
+  const sentences = [...blocks.values()];
+  const entries = [...document.querySelectorAll(".entry")];
+
+  const rectsOf = (ranges) =>
+    ranges.flatMap((range) => [...range.getClientRects()]).filter((rect) => rect.width > 0);
+  const linesOf = (node, ranges) => {
+    const apart = parseFloat(getComputedStyle(node).lineHeight) / 2;
+    const lines = [];
+    for (const { top, bottom } of rectsOf(ranges)) {
+      const middle = (top + bottom) / 2;
+      if (!lines.some((line) => Math.abs(line - middle) < apart)) {
+        lines.push(middle);
+      }
+    }
+    return lines.length;
+  };
+  // Whether it goes beyond the room for the lines of a box that holds it.
+  const leaves = (node, rects) => {
+    for (let box = node; box !== document.documentElement; box = box.parentElement) {
+      const style = getComputedStyle(box);
+      if (style.display === "inline") {
+        continue;
+      }
+      const side = (name) =>
+        parseFloat(style[`border${name}Width`]) + parseFloat(style[`padding${name}`]);
+      const { left, right } = box.getBoundingClientRect();
+      const [from, to] = [left + side("Left"), right - side("Right")];
+      if (rects.some((rect) => from - rect.left > 1 || rect.right - to > 1)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const linesNow = {
+    words: words.map(({ parent, ranges }) => linesOf(parent, ranges)),
+    names: names.map(({ node, ranges }) => linesOf(node, ranges)),
+    sentences: sentences.map(({ node, ranges }) => linesOf(node, ranges)),
+  };
+  const sizeOf = (node) => node.getBoundingClientRect();
+  const widthsNow = sentences.map(({ node }) => sizeOf(node).width);
+  const heightsNow = entries.map((entry) => sizeOf(entry).height);
+  // A copy: the list of the document changes with the page.
+  const own = [...document.adoptedStyleSheets];
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(takenBack);
+  document.adoptedStyleSheets = [...own, sheet];
+
+  const faults = [];
+  const compared = { words: 0, names: 0, sentences: 0, long: 0, entries: 0 };
+  words.forEach(({ parent, word, text, ranges }, place) => {
+    if (linesOf(parent, ranges) !== 1 || leaves(parent, rectsOf(ranges))) {
+      return;
+    }
+    compared.words += 1;
+    if (linesNow.words[place] > 1) {
+      faults.push(`"${word}" breaks inside in "${text.slice(0, 60)}", and stood whole before`);
+    }
+  });
+  const { scrollWidth, clientWidth } = document.documentElement;
+  names.forEach(({ node, ranges }, place) => {
+    if (
+      scrollWidth > clientWidth ||
+      leaves(node.parentElement, [...node.getClientRects()]) ||
+      leaves(node, rectsOf(ranges))
+    ) {
+      return;
+    }
+    compared.names += 1;
+    const before = linesOf(node, ranges);
+    const now = linesNow.names[place];
+    if (now > before) {
+      const name = `${node.tagName.toLowerCase()} "${node.textContent.slice(0, 60)}"`;
+      faults.push(`${name} has ${now} lines, and had ${before} before`);
+    }
+  });
+  const broke = (short) =>
+    linesOf(short, textsOf(short).map((text) => rangeOf(text, 0, text.data.length))) > 1;
+  sentences.forEach(({ node, ranges, short, long }, place) => {
+    const onlyLong = long && short.size === 0;
+    if (
+      Math.abs(sizeOf(node).width - widthsNow[place]) > 0.1 ||
+      [...short].some(broke) ||
+      (!onlyLong && leaves(node, rectsOf(ranges)))
+    ) {
+      return;
+    }
+    compared.sentences += 1;
+    compared.long += onlyLong ? 1 : 0;
+    const before = linesOf(node, ranges);
+    const now = linesNow.sentences[place];
+    if (now !== before) {
+      const text = node.textContent.slice(0, 60);
+      faults.push(`the sentence "${text}" has ${now} lines, and had ${before} before`);
+    }
+  });
+  entries.forEach((entry, place) => {
+    const parts = [...entry.querySelectorAll("*")].filter(isShown);
+    if (
+      [...entry.querySelectorAll(".identifier")].some(broke) ||
+      leaves(entry, parts.flatMap((part) => [...part.getClientRects()]))
+    ) {
+      return;
+    }
+    compared.entries += 1;
+    const before = sizeOf(entry).height;
+    const now = heightsNow[place];
+    if (now > before + 0.5) {
+      const text = entry.textContent.slice(0, 60);
+      faults.push(`the entry "${text}" is ${now} pixels high, and was ${before} before`);
+    }
+  });
+  document.adoptedStyleSheets = own;
+  return { faults, ...compared };
+}"""
+"""What these styles, which take rules back, show to be worse with the rules.
+
+Before is the page with the rules taken back. Four things are worse:
+
+- A word that stood whole before, and inside every box that holds it, breaks
+  inside now.
+- A badge, a button, a tab, a label, a heading, or a name or a value in a list of
+  fields has more lines now. It counts only where it was inside every box that
+  holds it and the page did not scroll sideways, and where it holds no short
+  identifier.
+- A sentence, or another block with a text of its own, has another number of lines.
+- An entry of the audit timeline is taller.
+
+Three kinds of sentence are left out, because the rules are there to change them:
+
+- One whose box had another width before. A text that could not break made it
+  wider, and the other boxes beside it too.
+- One with an identifier of at most 24 characters that broke inside before. It
+  goes to the next line whole now.
+- One that went beyond a box before, such as a long badge. It has more lines now.
+  A sentence whose identifiers are all longer than 24 characters is compared also
+  then.
+
+An entry is left out for the second and the third reason.
+"""
+
+KEEP_THE_TIMELINE_IN_THE_PAGE = """
+  .timeline { grid-template-columns: minmax(0, 1fr) !important; }
+"""
+"""Leave the timeline as wide as the page when the rules are taken back.
+
+Else one long badge makes every entry wider, and then no entry can be compared.
+"""
+
+
+def got_worse(
+    page: Page,
+    shown: str,
+    taken_back: str = LONG_WORD_RULES_TAKEN_BACK,
+    at_every_width: tuple[str, ...] = ("words", "sentences"),
+) -> list[str]:
+    """What got worse at each narrow width, each with its width and what is shown.
+
+    ``at_every_width`` names what has to be compared at each of them, so that
+    this does not measure nothing.
+    """
+    faults = []
+    names = 0
+    for width in NARROW_WIDTHS:
+        resize(page, width)
+        found = page.evaluate(
+            GOT_WORSE, {"takenBack": taken_back, "longestWhole": WHOLE_IDENTIFIER}
+        )
+        for kind in at_every_width:
+            assert found[kind] > 0, f"{shown}, {width} pixels wide: {kind}: none was compared"
+        names += found["names"]
+        faults += [f"{shown}, {width} pixels wide: {fault}" for fault in found["faults"]]
+    assert names > 0, f"{shown}: no badge, button, label or heading was compared"
+    return faults
+
+
+def timeline_got_worse(page: Page, shown: str) -> list[str]:
+    """The same for the audit timeline, and again with every entry as wide as it is now."""
+    return got_worse(page, shown) + got_worse(
+        page,
+        f"{shown} as wide as the page",
+        LONG_WORD_RULES_TAKEN_BACK + KEEP_THE_TIMELINE_IN_THE_PAGE,
+        ("words", "sentences", "long", "entries"),
+    )
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_the_rules_for_a_long_word_make_nothing_worse_in_a_narrow_window(
+    chromium: Browser, demo: Demo, code: str
+) -> None:
+    """With the demo data and no refusal, nothing breaks, wraps or grows that did not before.
+
+    The rules let a box be narrower than its longest word. A word that breaks
+    for that reason fills the lines of its box, so only the page without the
+    rules shows that the box had room for it. A sentence with a long identifier,
+    such as the id of a site, has the lines that it had. ``GOT_WORSE`` says what
+    is left out.
+    """
+    with open_in_language(
+        chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER], query=f"?lang={code}"
+    ) as screen:
+        page = screen.page
+        assert_language(page, code)
+        faults = got_worse(page, f"{code}, the board")
+
+        page.click("a[data-view='tree']")
+        wait_for_view(page, "tree")
+        assets = page.locator("#tree-root .asset-button")
+        assert assets.count() == demo.counts["assets"]
+        for asset in assets.all():
+            asset.click()
+            tag = asset.locator(".node-name").text_content()
+            assert tag in (page.locator("#asset-detail").text_content() or "")
+            faults += got_worse(page, f"{code}, the asset tree with {tag}")
+
+        page.click("a[data-view='audit']")
+        wait_for_view(page, "audit")
+        faults += timeline_got_worse(page, f"{code}, the audit timeline")
+
+        assert faults == [], f"{len(faults)} things got worse\n" + "\n".join(faults[:60])
+        assert_nothing_reported(screen)
+
+
+def test_the_comparison_sees_a_word_that_breaks_and_a_badge_that_wraps(
+    chromium: Browser, demo: Demo
+) -> None:
+    """Two rules that do harm are reported, and the page without them is the one before."""
+    harm = """
+      .card__actions button { width: 3.5rem; overflow-wrap: anywhere; }
+      .badge { width: min-content; white-space: normal; }
+    """
+    taken_back = """
+      .card__actions button { width: auto !important; }
+      .badge { width: auto !important; white-space: nowrap !important; }
+    """
+    with open_in_language(
+        chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER], query="?lang=de"
+    ) as screen:
+        page = screen.page
+        page.evaluate(ADD_STYLES, harm)
+        faults = got_worse(page, "the board", taken_back)
+        for width in NARROW_WIDTHS:
+            shown = f"the board, {width} pixels wide: "
+            word = '"Einplanen" breaks inside in "Einplanen", and stood whole before'
+            assert shown + word in faults, faults
+            badge = 'span "in Arbeit" has 2 lines, and had 1 before'
+            assert shown + badge in faults, faults
+        page.evaluate(DROP_ADDED_STYLES)
+        assert got_worse(page, "the board", taken_back) == []
+
+
+LONG_IDENTIFIERS_WHOLE = ".entry .raw, .entry .muted bdi { display: inline-block; }"
+"""A rule that does harm: an id longer than a line starts on a line of its own."""
+
+
+def test_the_comparison_sees_a_sentence_and_an_entry_that_grow(
+    chromium: Browser, demo: Demo
+) -> None:
+    """A long id that does not wrap with its sentence is reported at 320 and 375 pixels."""
+    taken_back = ".entry .raw, .entry .muted bdi { display: inline !important; }"
+    with open_in_language(
+        chromium, demo, view="audit", token=demo.tokens[SEED_ENGINEER], query="?lang=en"
+    ) as screen:
+        page = screen.page
+        page.evaluate(ADD_STYLES, LONG_IDENTIFIERS_WHOLE)
+        faults = got_worse(page, "the timeline", taken_back)
+        for width in (320, 375):
+            shown = f"the timeline, {width} pixels wide: "
+            for grown in ('the sentence "Concerns site:', 'the entry "'):
+                assert any(fault.startswith(shown + grown) for fault in faults), (grown, faults[:9])
+        page.evaluate(DROP_ADDED_STYLES)
+        assert got_worse(page, "the timeline", taken_back) == []
+
+
+LONGEST_WHOLE_NAME = "night-shift-north-crew-a"
+"""A user name, a tag and a code of 24 characters. One more makes a name that wraps."""
+
+LINES_OF = """([selector, value]) => {
+  const lines = [];
+  for (const node of document.querySelectorAll(selector)) {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+      const start = text.data.indexOf(value);
+      if (start >= 0 && text.parentElement.closest("pre") === null) {
+        const range = document.createRange();
+        range.setStart(text, start);
+        range.setEnd(text, start + value.length);
+        lines.push(new Set([...range.getClientRects()].map((rect) => rect.top)).size);
+      }
+    }
+  }
+  return lines;
+}"""
+"""The number of lines of a value, for each place in these elements that shows it."""
+
+
+@pytest.mark.parametrize("code", ["en", "ar"])
+def test_a_name_of_24_characters_stands_on_one_line_in_a_narrow_window(
+    chromium: Browser, demo: Demo, code: str
+) -> None:
+    """At 320 pixels a line of a card and of an entry holds the longest name that stays whole."""
+    name = LONGEST_WHOLE_NAME
+    assert len(name) == WHOLE_IDENTIFIER
+    demo = enter_long_words(demo, name, "Inspection")
+    with open_in_language(
+        chromium, demo, view="board", token=demo.tokens[name], query=f"?lang={code}"
+    ) as screen:
+        page = screen.page
+        resize(page, 320)
+        # The asset of two orders and who requested the permit of one.
+        assert page.evaluate(LINES_OF, [".card", name]) == [1, 1, 1]
+        faults = page.evaluate(LAYOUT_FAULTS, WHOLE_IDENTIFIER)
+
+        page.click("a[data-view='audit']")
+        wait_for_view(page, "audit")
+        entries = page.evaluate(LINES_OF, [".entry", name])
+        assert entries != []
+        assert set(entries) == {1}
+        page.evaluate(OPEN_DETAILS)
+        faults += page.evaluate(LAYOUT_FAULTS, WHOLE_IDENTIFIER)
+        assert_no_faults(faults)
+        assert_nothing_reported(screen)
+
+
+@pytest.mark.parametrize("code", ["en", "ar"])
+def test_a_name_of_25_characters_wraps_as_without_the_rules(
+    chromium: Browser, demo: Demo, code: str
+) -> None:
+    """As a user name, a tag and a code, it leaves every sentence of the three views as it was."""
+    name = LONGEST_WHOLE_NAME + "b"
+    assert len(name) == WHOLE_IDENTIFIER + 1
+    demo = enter_long_words(demo, name, "Inspection")
+    with open_in_language(
+        chromium, demo, view="board", token=demo.tokens[name], query=f"?lang={code}"
+    ) as screen:
+        page = screen.page
+        assert len(page.evaluate(LINES_OF, [".card", name])) == 3
+        faults = got_worse(page, "the board")
+        page.click("a[data-view='tree']")
+        wait_for_view(page, "tree")
+        page.locator("#tree-root .asset-button", has_text=name).click()
+        faults += got_worse(page, "the asset tree", at_every_width=("words", "sentences", "long"))
+        page.click("a[data-view='audit']")
+        wait_for_view(page, "audit")
+        faults += timeline_got_worse(page, "the audit timeline")
+        assert_no_faults(faults)
+        assert_nothing_reported(screen)
+
+
+ID_LINES = """() => [...document.querySelectorAll(".entry__headline .raw")].map((node) => {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const { right } = node.closest(".entry__headline").getBoundingClientRect();
+  const lines = new Map([...range.getClientRects()].map((rect) => [rect.top, right - rect.right]));
+  return [...lines.values()];
+})"""
+"""For each line of the id of each entry, how far it ends from the right side of the headline."""
+
+
+def test_an_id_of_two_lines_keeps_to_the_side_of_an_arabic_page(
+    chromium: Browser, demo: Demo
+) -> None:
+    """Each line of an id after its first one ends at the right, where the lines around it start.
+
+    The first may stand after other words on its line.
+    """
+    with open_in_language(
+        chromium, demo, view="audit", token=demo.tokens[SEED_ENGINEER], query="?lang=ar"
+    ) as screen:
+        page = screen.page
+        resize(page, 320)
+        drawn = page.evaluate(ID_LINES)
+        assert drawn != []
+        for lines in drawn:
+            assert len(lines) > 1, "the id fits in a line: this test measures nothing"
+            assert all(abs(away) < 1 for away in lines[1:]), lines
+
+        # An id that starts on a line of its own has its lines at the left.
+        page.evaluate(ADD_STYLES, LONG_IDENTIFIERS_WHOLE)
+        assert all(lines[-1] > 1 for lines in page.evaluate(ID_LINES))
+        page.evaluate(DROP_ADDED_STYLES)
+        assert_nothing_reported(screen)
+
+
 SCREENSHOT_DIR = os.environ.get("CFM_SCREENSHOT_DIR")
 """Where the pictures of the page go. CI keeps them as an artifact of the run."""
 
@@ -1797,6 +2808,48 @@ def test_each_language_is_photographed_for_a_reader_to_look_at(
             picture = folder / f"{code}-{view}.png"
             page.screenshot(path=str(picture), full_page=True)
             assert picture.stat().st_size > 0, picture.name
+        assert_nothing_reported(screen)
+
+
+PAIRS_DIR = os.environ.get("CFM_PAIRS_DIR")
+"""Where the pairs of narrow pictures go. CI keeps them as an artifact of their own."""
+
+IN_THE_FLOW = ".asset-detail { position: static !important; }"
+"""Keep the details of an asset in their place in a picture of the whole page.
+
+They follow the window as it scrolls, and a picture of the whole page may miss them.
+"""
+
+
+@pytest.mark.parametrize("code", ["en", "de", "ru", "pl", "fr", "ar"])
+def test_the_narrow_page_is_photographed_with_and_without_the_rules_for_a_long_word(
+    chromium: Browser, demo: Demo, tmp_path: Path, code: str
+) -> None:
+    """Every view at 320 and 375 pixels, the whole page, in pairs whose names sort together.
+
+    The first of a pair is the page with the rules taken back. A person compares the two.
+    """
+    folder = Path(PAIRS_DIR) if PAIRS_DIR else tmp_path / "pairs"
+    folder.mkdir(parents=True, exist_ok=True)
+    engineer = demo.tokens[SEED_ENGINEER]
+    with open_in_language(chromium, demo, token=engineer, query=f"?lang={code}") as screen:
+        page = screen.page
+        assert_language(page, code)
+        for view in VIEW_ROOTS:
+            page.click(f"a[data-view='{view}']")
+            wait_for_view(page, view)
+            if view == "tree":
+                page.locator("#tree-root .asset-button").first.click()
+            page.mouse.move(0, 0)
+            for width in (320, 375):
+                resize(page, width)
+                pair = folder / f"{view}-{width}-{code}"
+                page.evaluate(ADD_STYLES, LONG_WORD_RULES_TAKEN_BACK + IN_THE_FLOW)
+                page.screenshot(path=f"{pair}-1-rules-taken-back.png", full_page=True)
+                page.evaluate(DROP_ADDED_STYLES)
+                page.evaluate(ADD_STYLES, IN_THE_FLOW)
+                page.screenshot(path=f"{pair}-2-rules-in-use.png", full_page=True)
+                page.evaluate(DROP_ADDED_STYLES)
         assert_nothing_reported(screen)
 
 

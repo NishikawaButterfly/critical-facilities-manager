@@ -18,6 +18,7 @@ import {
   clear,
   data,
   el,
+  identifier,
   phrase,
   redraw,
   renderMessage,
@@ -99,7 +100,7 @@ function renderIdentity() {
     identity,
     phrase("identity.known", {
       name: data(displayName),
-      username: data(username),
+      username: identifier(username),
       role: trLabel("role", role),
       writes: tr(session.canWrite ? "identity.writes" : "identity.reads"),
     }),

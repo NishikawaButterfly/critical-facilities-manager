@@ -36,7 +36,17 @@
  */
 
 import { ApiError, NetworkError, NoTokenError, PageError, describeError } from "../api.js";
-import { append, badge, data, el, emptyState, phrase, renderMessage, replace } from "../dom.js";
+import {
+  append,
+  badge,
+  data,
+  el,
+  emptyState,
+  identifier,
+  phrase,
+  renderMessage,
+  replace,
+} from "../dom.js";
 import { tr, trLabel } from "../i18n.js";
 
 const ACTIONS_URL = new URL("../order-actions.json", import.meta.url);
@@ -70,7 +80,9 @@ async function loadActionTable(url) {
 
 function assetLabel(order, assetsById) {
   const asset = assetsById.get(order.asset_id);
-  return asset === undefined ? order.asset_id : `${asset.tag} - ${asset.name}`;
+  return asset === undefined
+    ? identifier(order.asset_id)
+    : el("bdi", {}, [identifier(asset.tag, { apart: false }), ` - ${asset.name}`]);
 }
 
 /** Whether an error advises something that a read which succeeds shows to be needless. */
@@ -538,10 +550,10 @@ export async function renderBoard({ session }) {
         el("div", { class: "card__meta" }, [badge("permit_status", permit.status)]),
         el("p", { class: "muted" }, [
           permit.issued_by === null
-            ? phrase("board.permit.requested_by", { requester: data(permit.requested_by) })
+            ? phrase("board.permit.requested_by", { requester: identifier(permit.requested_by) })
             : phrase("board.permit.issued_by", {
-                requester: data(permit.requested_by),
-                issuer: data(permit.issued_by),
+                requester: identifier(permit.requested_by),
+                issuer: identifier(permit.issued_by),
               }),
         ]),
         permit.completion_note
@@ -610,7 +622,7 @@ export async function renderBoard({ session }) {
           badge("order_status", order.status),
         ]),
         el("p", { class: "muted" }, [
-          phrase("board.card.asset", { asset: data(assetLabel(order, assetsById)) }),
+          phrase("board.card.asset", { asset: assetLabel(order, assetsById) }),
         ]),
         el("p", { class: "muted" }, [
           phrase("board.card.due", { date: data(order.due_date) }),

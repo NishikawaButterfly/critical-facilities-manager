@@ -11,6 +11,10 @@ import {
   PretendApi,
   aPermit,
   anOrder,
+  drawCode,
+  drawIdentifier,
+  drawSentence,
+  drawingScripts,
   idle,
   json,
   noAnswer,
@@ -19,6 +23,7 @@ import {
   problem,
   sentence,
   webPage,
+  wholeIn,
 } from "./page.mjs";
 
 const START = "Start";
@@ -767,4 +772,164 @@ test("the notice stays after a step of a permit, which does not read the order",
     [sentence("board.moved.permit", { status: "revoked" })],
     notice(),
   ]);
+});
+
+/* ---------- the code under a refusal ---------- */
+
+/** The pieces of a code between the places where it may break. */
+function piecesOf(node) {
+  const pieces = [""];
+  const read = (parent) => {
+    for (const child of parent.childNodes) {
+      if (child.tagName === "WBR") {
+        pieces.push("");
+      } else if (child.tagName === undefined) {
+        pieces[pieces.length - 1] += child.data;
+      } else {
+        read(child);
+      }
+    }
+  };
+  read(node);
+  return pieces;
+}
+
+for (const [code, pieces] of [
+  ["maintenance_order.permit_required", ["maintenance_", "order.", "permit_", "required"]],
+  ["auth.forbidden", ["auth.", "forbidden"]],
+  ["a..b__c", ["a.", ".", "b_", "_", "c"]],
+  ["forbidden", ["forbidden"]],
+  ["two-words and/or more", ["two-words and/or more"]],
+]) {
+  test(`the code ${code} may break after a point and an underscore, and nowhere else`, () => {
+    const node = drawCode(code);
+    assert.equal(node.textContent, code);
+    assert.deepEqual(piecesOf(node), pieces);
+  });
+}
+
+test("the code on a card is the one that the API gave, without an added character", async () => {
+  const { id, api, card } = await scheduledOrder();
+  const code = "maintenance_order.permit_required";
+  api.reply(`POST /maintenance-orders/${id}/start`, () => problem(409, code, "No."));
+  card.press(START);
+  await idle();
+  assert.equal(card.messages[0].at(-1), code);
+});
+
+/* ---------- the punctuation that touches an identifier ---------- */
+
+const SCOPE = "audit.scope.concerns";
+const PERMIT = "board.permit.issued_by";
+const IDENTITY = "identity.known";
+
+// Each group is one that the styles keep on one line.
+for (const [code, key, identifiers, groups] of [
+  ["en", SCOPE, { scope: "site:a-1" }, ["site:a-1."]],
+  ["fr", SCOPE, { scope: "site:a-1" }, ["site:a-1."]],
+  ["ar", SCOPE, { scope: "site:a-1" }, ["site:a-1."]],
+  ["ja", SCOPE, { scope: "site:a-1" }, ["site:a-1\u3002"]],
+  ["hi", SCOPE, { scope: "site:a-1" }, ["site:a-1\u0964"]],
+  ["th", SCOPE, { scope: "site:a-1" }, ["site:a-1"]],
+  ["en", PERMIT, { requester: "a-eng", issuer: "b-eng" }, ["a-eng,", "b-eng"]],
+  ["fr", PERMIT, { requester: "a-eng", issuer: "b-eng" }, ["a-eng\u00a0;", "b-eng"]],
+  ["ar", PERMIT, { requester: "a-eng", issuer: "b-eng" }, ["a-eng\u060c", "b-eng"]],
+  ["ja", PERMIT, { requester: "a-eng", issuer: "b-eng" }, ["a-eng\u3001", "b-eng"]],
+  ["en", IDENTITY, { username: "a-eng" }, ["(a-eng),"]],
+  ["fr", IDENTITY, { username: "a-eng" }, ["(a-eng),"]],
+  ["ar", IDENTITY, { username: "a-eng" }, ["(a-eng)\u060c"]],
+  ["ja", IDENTITY, { username: "a-eng" }, ["\uff08a-eng\uff09\u3001"]],
+]) {
+  test(`${key} in ${code} keeps the punctuation that touches an identifier with it`, async () => {
+    const values = key === IDENTITY ? { name: "A (B)", role: "engineer", writes: "yes" } : {};
+    const drawn = await drawSentence(code, key, identifiers, values);
+    assert.equal(drawn.text, drawn.expected);
+    assert.deepEqual(drawn.groups, groups);
+    // The direction of the data is its own, and that of the punctuation the one of the page.
+    for (const value of Object.values(identifiers)) {
+      assert.ok(drawn.data.includes(value), `${value} is not alone in its element`);
+    }
+  });
+}
+
+test("a change of language writes the punctuation beside an identifier again", async () => {
+  const drawn = await drawSentence("en", PERMIT, { requester: "a-eng", issuer: "b-eng" });
+  const other = await drawn.again("ja");
+  assert.equal(other.text, other.expected);
+  assert.deepEqual(other.groups, ["a-eng\u3001", "b-eng"]);
+  assert.deepEqual(other.data, ["a-eng", "b-eng"]);
+});
+
+/* ---------- an identifier that is short, and one that is not ---------- */
+
+const SHORT = "night-shift-north-crew-a";
+const LONG = `${SHORT}b`;
+
+test("the two identifiers have 24 and 25 characters", () => {
+  assert.deepEqual([SHORT.length, LONG.length], [24, 25]);
+});
+
+for (const [value, whole] of [
+  [SHORT, [SHORT]],
+  [LONG, []],
+  // A character that takes two places in a string is one character.
+  ["\u{1d11e}".repeat(24), ["\u{1d11e}".repeat(24)]],
+  ["\u{1d11e}".repeat(25), []],
+]) {
+  const size = [...value].length;
+  const wraps = whole.length === 0 ? "wraps as text" : "stays whole";
+  const unit = size === value.length ? "characters" : "characters of two units";
+
+  test(`an identifier of ${size} ${unit} ${wraps}, and reads as it came`, () => {
+    for (const options of [undefined, { name: "raw" }, { apart: false }]) {
+      const node = drawIdentifier(value, options);
+      assert.equal(node.textContent, value);
+      assert.deepEqual(wholeIn(node), whole);
+      const own = node.all((part) => part.getAttribute("class") === "raw");
+      assert.deepEqual(own.map((part) => part.textContent), options?.name ? [value] : []);
+      const alone = node.all((part) => part.tagName === "BDI").map((part) => part.textContent);
+      assert.deepEqual(alone, options?.apart === false ? [] : [value]);
+    }
+  });
+}
+
+for (const [code, key, name, short, before, after] of [
+  ["en", SCOPE, "scope", [`${SHORT}.`], "Concerns ", "."],
+  ["ar", IDENTITY, "username", [`(${SHORT})\u060c`], "(", ")\u060c"],
+  ["ja", IDENTITY, "username", [`\uff08${SHORT}\uff09\u3001`], "\uff08", "\uff09\u3001"],
+]) {
+  test(`${key} in ${code} holds the punctuation of 24 characters, and not that of 25`, async () => {
+    const values = key === IDENTITY ? { name: "A", role: "engineer", writes: "yes" } : {};
+    const held = await drawSentence(code, key, { [name]: SHORT }, values);
+    assert.equal(held.text, held.expected);
+    assert.deepEqual(held.groups, short);
+    assert.ok(held.data.includes(SHORT));
+
+    const free = await drawSentence(code, key, { [name]: LONG }, values);
+    assert.equal(free.text, free.expected);
+    assert.deepEqual(free.groups, []);
+    assert.ok(free.data.includes(LONG));
+    assert.ok(free.text.includes(`${before}${LONG}${after}`), free.text);
+  });
+}
+
+test("a card keeps a short user name whole, and wraps a long one and the id of an asset", async () => {
+  const id = newId();
+  const asset = "fb5cf83a-99a9-4e1b-a907-55024bf62c5b";
+  const api = new PretendApi({
+    orders: [anOrder(id, "scheduled", { asset_id: asset })],
+    permits: [aPermit(`permit-of-${id}`, id, "issued", { requested_by: SHORT, issued_by: LONG })],
+  });
+  const { node } = (await openBoard(api)).card(id);
+  assert.deepEqual(wholeIn(node), [`${SHORT},`]);
+  for (const value of [SHORT, LONG, asset]) {
+    assert.ok(node.textContent.includes(value), `${value} is not on the card`);
+  }
+});
+
+test("no view writes the class of an identifier itself", async () => {
+  for (const [name, script] of Object.entries(await drawingScripts())) {
+    assert.match(script, /\bidentifier\(/, `${name} shows no identifier`);
+    assert.doesNotMatch(script, /["'` ]identifier["'` ]/, name);
+  }
 });

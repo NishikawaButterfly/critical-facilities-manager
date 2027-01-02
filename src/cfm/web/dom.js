@@ -135,6 +135,63 @@ export function data(value) {
   return el("bdi", { text: String(value) });
 }
 
+/* The most characters of an identifier that no hyphen divides. A line of a card
+ * in a window of 320 pixels holds that many in every type that the page uses for
+ * an identifier, unless most of them are wide, such as capitals in bold.
+ */
+const WHOLE_IDENTIFIER = 24;
+
+/**
+ * A user name, a tag, a code, a scope or an id, in a sentence or a line.
+ *
+ * A short one goes to the next line whole. `phrase` puts the punctuation that
+ * touches it into the same element, beside the data, so that it has the
+ * direction of the sentence. A longer one is data like any other: it wraps with
+ * the sentence and may break after a hyphen.
+ *
+ * `name` is the class of the data. `apart` is false for an identifier that is a
+ * part of other data, which has its own direction already.
+ */
+export function identifier(value, { name = null, apart = true } = {}) {
+  const text = String(value);
+  const shown = el(apart ? "bdi" : "span", { class: name, text });
+  return [...text].length > WHOLE_IDENTIFIER
+    ? shown
+    : el("span", { class: "identifier" }, [shown]);
+}
+
+/* What may not stand on another line than the data beside it: an opening
+ * bracket or quote before it, and after it a closing one, a comma or a stop,
+ * also where the language sets a no-break space before them.
+ */
+const OPENING = /[\p{Ps}\p{Pi}]+$/u;
+const CLOSING = /^[\u00a0\u202f]*[\p{Pe}\p{Pf}\p{Po}]+/u;
+
+/* Move the punctuation that touches a short identifier into its element. A browser
+ * may break the line on both sides of that element, and not inside it while it
+ * fits in a line.
+ */
+function holdPunctuation(parts) {
+  const held = [...parts];
+  for (const [place, part] of held.entries()) {
+    if (!(part instanceof Node) || part.getAttribute("class") !== "identifier") {
+      continue;
+    }
+    const take = (beside, pattern) => {
+      const text = held[beside];
+      const [taken] = (typeof text === "string" && text.match(pattern)) || [null];
+      if (taken !== null) {
+        held[beside] = text.replace(pattern, "");
+      }
+      return taken;
+    };
+    // The element may hold the punctuation of the language of before.
+    const [value] = part.children;
+    replace(part, [take(place - 1, OPENING), value, take(place + 1, CLOSING)]);
+  }
+  return held;
+}
+
 /**
  * A sentence that holds elements.
  *
@@ -145,7 +202,7 @@ export function data(value) {
 export function phrase(key, values = {}) {
   const holder = el("span", {});
   keep(holder, "children", () => {
-    replace(holder, trPieces(key, values));
+    replace(holder, holdPunctuation(trPieces(key, values)));
   });
   return holder;
 }
@@ -190,6 +247,19 @@ function messageLine(value, server) {
   return el("p", { class: "message__detail", dir: "auto", lang: server ? "en" : null, text: value });
 }
 
+/* The code of an error. Where it is longer than its line it breaks after a point
+ * or an underscore. A `<wbr>` is a place to break and not a character, so the
+ * text that is read or copied is the exact code.
+ */
+function errorCode(code) {
+  const parts = String(code).match(/[^._]*[._]|[^._]+/g);
+  return el(
+    "bdi",
+    {},
+    parts.map((part) => (/[._]$/.test(part) ? [part, el("wbr")] : part)),
+  );
+}
+
 /**
  * Render a message block from the shape `describeError` returns.
  *
@@ -211,7 +281,7 @@ export function renderMessage({
     el("p", { class: "message__heading", text: heading }),
     messageLine(hint, server),
     messageLine(detail, server),
-    code ? el("code", { class: "message__code" }, [data(code)]) : null,
+    code ? el("code", { class: "message__code" }, [errorCode(code)]) : null,
   ]);
 }
 

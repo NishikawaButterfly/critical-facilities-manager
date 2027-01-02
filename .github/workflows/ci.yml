@@ -219,6 +219,7 @@ jobs:
         env:
           CFM_REQUIRE_BROWSER: "1"
           CFM_SCREENSHOT_DIR: ${{ runner.temp }}/pages
+          CFM_PAIRS_DIR: ${{ runner.temp }}/narrow-pages
         run: python -m pytest -m browser
 
       - name: Keep the pictures of the page in each language
@@ -229,6 +230,17 @@ jobs:
         with:
           name: pages-in-each-language
           path: ${{ runner.temp }}/pages
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Keep the pictures of the narrow page in pairs
+        # Every view at 320 and 375 pixels in six languages: first without the
+        # rules for a word longer than its line, then with them.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: narrow-pages-in-pairs
+          path: ${{ runner.temp }}/narrow-pages
           if-no-files-found: warn
           retention-days: 30
 
