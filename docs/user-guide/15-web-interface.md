@@ -57,7 +57,7 @@ cover answers 404, as if the record did not exist. Reload the page.
 
 ## The language of the page
 
-The page is written in seven languages. The **Language** selector in the header,
+The page is written in eleven languages. The **Language** selector in the header,
 next to a globe, lists each one under its own name:
 
 | Code | Language | In the selector |
@@ -69,6 +69,10 @@ next to a globe, lists each one under its own name:
 | `de` | German | Deutsch |
 | `hi` | Hindi | हिन्दी |
 | `th` | Thai | ไทย |
+| `pl` | Polish | Polski |
+| `fr` | French | Français |
+| `ru` | Russian | Русский |
+| `ja` | Japanese | 日本語 |
 
 A change takes effect at once, without a reload. The view, the token field, an
 open form with what you typed, and the selected asset stay as they were.
@@ -96,8 +100,9 @@ and the API is not told.
   the steps of an order and of a permit with their fields, and the kinds of audit
   event. English shows these as the API sends them, such as `in_progress`.
 - The heading and the hint of a refusal.
-- The separators of a count: `1,234` in English, `1.234` in German. The digits
-  are Latin in every language.
+- The separators of a count: `1,234` in English, `1.234` in German, and a space
+  that does not break in French, in Russian and, from five digits on, in Polish.
+  The digits are Latin in every language.
 
 **What stays as it is**
 

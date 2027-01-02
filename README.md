@@ -215,7 +215,7 @@ browser's `localStorage` (which the page says out loud, next to the button
 that forgets it).
 
 The page can be read in English, Spanish, simplified Chinese, Arabic, German,
-Hindi and Thai, chosen in its header
+Hindi, Thai, Polish, French, Russian and Japanese, chosen in its header
 ([The language of the page](docs/user-guide/15-web-interface.md#the-language-of-the-page)).
 The documents, the command line, the sentences of the server and the data stay
 as they are, in English or as they were entered. The translations were written without a review by native speakers of each language. If a sentence is wrong or awkward, open an issue with the language, the English text and a better wording.
