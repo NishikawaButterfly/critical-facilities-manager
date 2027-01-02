@@ -10,7 +10,17 @@
  * screen readers, which a partial `role="tree"` implementation would not be.
  */
 
-import { append, badge, data, el, emptyState, fieldList, formatInstant, replace } from "../dom.js";
+import {
+  append,
+  badge,
+  data,
+  el,
+  emptyState,
+  fieldList,
+  formatInstant,
+  identifier,
+  replace,
+} from "../dom.js";
 import { tr, trPlural } from "../i18n.js";
 
 const KIND_ORDER = ["site", "building", "floor", "room"];
@@ -74,7 +84,7 @@ function renderAssetItem(asset, locationsById, buttons) {
     },
   });
   append(button, [
-    el("bdi", { class: "node-name", text: asset.tag }),
+    identifier(asset.tag, { name: "node-name" }),
     " ",
     data(asset.name),
     " ",
@@ -96,7 +106,7 @@ function renderNode(location, context) {
   const summary = el("summary", {}, [
     badge("location_kind", location.kind),
     " ",
-    el("bdi", { class: "node-name", text: location.code }),
+    identifier(location.code, { name: "node-name" }),
     " ",
     data(location.name),
     " ",

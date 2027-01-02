@@ -68,6 +68,11 @@ body {
     "Noto Sans Arabic", "Geeza Pro", "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari",
     "Noto Sans Thai", "Leelawadee UI", Thonburi, "Noto Sans CJK SC", "PingFang SC",
     "Microsoft YaHei", sans-serif;
+  /* A word that is longer than its line breaks inside it, and no other word
+     does. The value is `anywhere` and not `break-word` because a box may then
+     also be narrower than its longest word: no name, title, detail or
+     identifier makes a card or the page wider. */
+  overflow-wrap: anywhere;
 }
 
 /* Japanese and Chinese share characters that each language draws in its own
@@ -109,6 +114,14 @@ pre {
 .muted {
   color: var(--text-muted);
   font-size: 0.9rem;
+}
+
+/* A short user name, tag or code, which a hyphen does not divide: it goes to the
+   next line whole, and breaks only when it is longer than a line. A line may
+   break on both sides of it, so `phrase` puts the punctuation that touches it
+   inside. `identifier` in dom.js says which one is short. */
+.identifier {
+  display: inline-block;
 }
 
 .visually-hidden {
@@ -322,9 +335,6 @@ label {
 
 .message__detail {
   margin: 0;
-  /* Problem details are full sentences and may be long; keep them readable
-     and let long identifiers wrap instead of widening the page. */
-  overflow-wrap: anywhere;
 }
 
 .message__code {
@@ -367,16 +377,22 @@ label {
 
 /* ---------- badges ---------- */
 
+/* A badge goes to the next line whole, and has lines of its own only when its
+   name is longer than a line. The radius rounds the ends of one line, and no
+   more than that of several. */
 .badge {
   display: inline-block;
   padding: 0.05rem 0.4rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 0.8rem;
+  /* A word that is longer than the line breaks, also in a row of badges. */
+  max-width: 100%;
   background: var(--surface-sunken);
   color: var(--text-muted);
   font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
   font-size: 0.75rem;
-  white-space: nowrap;
+  /* Never narrower than its longest word, which `anywhere` would allow. */
+  overflow-wrap: break-word;
 }
 
 .badge--critical,
@@ -460,6 +476,8 @@ label {
   padding: 0.75rem 1rem;
   position: sticky;
   top: 0.5rem;
+  /* The badges in its list measure their room by its width. */
+  container-type: inline-size;
 }
 
 .field-list {
@@ -476,7 +494,14 @@ label {
 
 .field-list dd {
   margin: 0;
-  overflow-wrap: anywhere;
+}
+
+/* The names give way to a badge, so that it has one line while the column of
+   the values has room for it. That column is at most as wide as the list
+   without the least width of the names and the gap. */
+.field-list .badge {
+  width: max-content;
+  max-width: calc(100cqi - 6.75rem);
 }
 
 /* ---------- order board ---------- */
@@ -522,6 +547,9 @@ label {
   margin: 0;
   padding: 0;
   display: grid;
+  /* As wide as the column, whatever a card holds. Without this rule the track
+     is at least as wide as what cannot break in it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 
@@ -574,6 +602,8 @@ label {
   padding-inline-start: 1rem;
   border-inline-start: 2px solid var(--border);
   display: grid;
+  /* As wide as the page: a long line of JSON scrolls in its entry. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
 }
 
@@ -604,7 +634,6 @@ label {
 
 .entry__headline {
   margin: 0.15rem 0;
-  overflow-wrap: anywhere;
 }
 
 .entry__actor {
