@@ -304,6 +304,17 @@ def refuse(route: Route) -> None:
     route.fulfill(status=503)
 
 
+PERMIT_READS = re.compile(r"/work-permits\?")
+"""The requests that read permits: a request for a new one has no query."""
+
+CARD_STATE = """(node) => ({
+  busy: node.getAttribute("aria-busy"),
+  on: [...node.querySelectorAll("button, textarea")].filter((control) => !control.disabled).length,
+  focus: node.contains(document.activeElement),
+})"""
+"""Whether a card is busy, how many of its controls are on, and whether it has the focus."""
+
+
 def watch_submissions(page: Page) -> None:
     """Have the page note, for each form it is asked to send, whether a script took it.
 
@@ -610,6 +621,150 @@ def test_a_refusal_shows_what_another_user_changed_meanwhile(chromium: Browser, 
         assert screen.uncaught == [], screen.uncaught
         assert len(screen.logged) == 2, screen.logged
         assert all("409 (Conflict)" in line for line in screen.logged)
+
+
+def test_a_card_is_off_while_its_action_is_in_progress(chromium: Browser, demo: Demo) -> None:
+    """The action is pressed twice with the keyboard and sent once.
+
+    Its answer is held back, and then the read that follows it. The controls of
+    the card are off all that time, and the focus is on the card: an element
+    that is switched off or taken out of the page would leave it at the top.
+    """
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        page = screen.page
+        page.route("**/maintenance-orders/*/schedule", hold)
+        page.route(PERMIT_READS, hold)
+        card = page.locator("article.card", has_text=DRAFT_ORDER)
+        card.get_by_role("button", name="Schedule", exact=True).focus()
+        page.keyboard.press("Enter")
+        page.keyboard.press("Enter")
+        card.locator(".message", has_text="Sending schedule...").wait_for()
+        off = {"busy": "true", "on": 0, "focus": True}
+        assert card.evaluate(CARD_STATE) == off
+
+        # The answer comes, and the card reads its permits.
+        with page.expect_request(PERMIT_READS):
+            held.pop(0).continue_()
+        assert card.evaluate(CARD_STATE) == off
+
+        held.pop(0).continue_()
+        moved = column(page, "scheduled").locator("article.card", has_text=DRAFT_ORDER)
+        moved.locator(".message", has_text="The API moved this order to scheduled.").wait_for()
+        assert moved.evaluate(CARD_STATE) == {"busy": None, "on": 3, "focus": True}
+        assert held == []
+        assert len([url for url in screen.requested if url.endswith("/schedule")]) == 1
+        screen.assert_browser_stayed_quiet()
+
+
+def test_an_answer_does_not_disturb_what_is_written_on_another_card(
+    chromium: Browser, demo: Demo
+) -> None:
+    """One card waits for its answer while the reader fills in the form of another."""
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        page = screen.page
+        page.route("**/maintenance-orders/*/schedule", hold)
+        page.locator("article.card", has_text=DRAFT_ORDER).get_by_role(
+            "button", name="Schedule", exact=True
+        ).click()
+        other = page.locator("article.card", has_text=IN_PROGRESS_ORDER)
+        other.get_by_role("button", name="Complete", exact=True).click()
+        field = other.get_by_label("Completion notes")
+        field.click()
+        page.keyboard.type("The fan module")
+        held.pop(0).continue_()
+        column(page, "scheduled").locator("article.card", has_text=DRAFT_ORDER).wait_for()
+        page.keyboard.type(" is replaced.")
+        assert field.input_value() == "The fan module is replaced."
+        screen.assert_browser_stayed_quiet()
+
+
+def test_a_refusal_advises_nothing_that_is_already_done(chromium: Browser, demo: Demo) -> None:
+    """A permit is issued between the refusal of a start and the read that follows it.
+
+    The card shows the permit as issued, so it does not ask for one: it says
+    that the action can be sent again, and then the order starts.
+    """
+    with api(demo, SEED_REVIEWER) as client:
+        permit = permit_id(client, SCHEDULED_ORDER)
+
+    def refuse_then_issue(route: Route) -> None:
+        response = route.fetch()
+        with api(demo, SEED_REVIEWER) as client:
+            client.post(f"/work-permits/{permit}/issue").raise_for_status()
+        route.fulfill(response=response)
+
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        page = screen.page
+        page.route("**/maintenance-orders/*/start", refuse_then_issue, times=1)
+        card = page.locator("article.card", has_text=SCHEDULED_ORDER)
+        card.get_by_role("button", name="Start", exact=True).click()
+        message = card.locator(".message", has_text="maintenance_order.permit_required")
+        message.wait_for()
+        assert card.locator(".permit .badge").text_content() == "issued"
+        assert card.locator("form").count() == 0
+        shown = message.inner_text()
+        assert "Request the permit in the form below." not in shown
+        assert "A permit of this order is issued now" in shown
+
+        card.get_by_role("button", name="Start", exact=True).click()
+        column(page, "in_progress").locator("article.card", has_text=SCHEDULED_ORDER).wait_for()
+        assert screen.uncaught == [], screen.uncaught
+        assert len(screen.logged) == 1, screen.logged
+        assert "409 (Conflict)" in screen.logged[0]
+
+
+def test_a_card_that_could_not_be_read_again_says_so_and_reads_again(
+    chromium: Browser, demo: Demo
+) -> None:
+    """The reads after a refusal fail, twice, and then succeed.
+
+    The refusal stays all the time. The notice stays until a read succeeds, and
+    the focus stays on the card.
+    """
+    with open_page(chromium, demo, view="board", token=demo.tokens[SEED_ENGINEER]) as screen:
+        page = screen.page
+        page.route(PERMIT_READS, refuse)
+        card = page.locator("article.card", has_text=SCHEDULED_ORDER)
+        refusal = card.locator(".message", has_text="maintenance_order.permit_required")
+        notice = card.locator(".message", has_text="This card may be out of date")
+        card.get_by_role("button", name="Start", exact=True).click()
+        notice.wait_for()
+        assert refusal.count() == 1
+        assert card.evaluate(CARD_STATE)["focus"] is True
+
+        again = card.get_by_role("button", name="Read again", exact=True)
+        again.focus()
+        with page.expect_response(PERMIT_READS):
+            page.keyboard.press("Enter")
+        again.wait_for()
+        assert notice.count() == 1
+        assert refusal.count() == 1
+        assert card.evaluate(CARD_STATE)["focus"] is True
+
+        page.unroute(PERMIT_READS)
+        with api(demo, SEED_REVIEWER) as client:
+            client.post(
+                f"/work-permits/{permit_id(client, SCHEDULED_ORDER)}/issue"
+            ).raise_for_status()
+        again.focus()
+        page.keyboard.press("Enter")
+        notice.wait_for(state="detached")
+        assert again.count() == 0
+        assert "A permit of this order is issued now" in refusal.inner_text()
+        assert card.locator(".permit .badge").text_content() == "issued"
+        assert card.evaluate(CARD_STATE) == {"busy": None, "on": 5, "focus": True}
+        assert screen.uncaught == [], screen.uncaught
+        assert len(screen.logged) == 3, screen.logged
 
 
 def test_a_rejected_token_raises_the_401_banner(chromium: Browser, demo: Demo) -> None:
@@ -1645,6 +1800,46 @@ def test_each_language_is_photographed_for_a_reader_to_look_at(
         assert_nothing_reported(screen)
 
 
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_each_language_says_that_a_card_is_out_of_date_and_then_reads_it(
+    chromium: Browser, demo: Demo, tmp_path: Path, code: str
+) -> None:
+    """A refusal, the notice under it and the advice after the next read, with their pictures.
+
+    The card is narrow, and the sentences of some languages are long.
+    """
+    folder = Path(SCREENSHOT_DIR) if SCREENSHOT_DIR else tmp_path / "pictures"
+    folder.mkdir(parents=True, exist_ok=True)
+    engineer = demo.tokens[SEED_ENGINEER]
+    with open_in_language(
+        chromium, demo, view="board", token=engineer, query=f"?lang={code}"
+    ) as screen:
+        page = screen.page
+        page.route(PERMIT_READS, refuse)
+        messages = language_file(code)
+        card = page.locator("article.card", has_text=SCHEDULED_ORDER)
+        card.get_by_role("button", name=messages["action.order.start"], exact=True).click()
+        notice = card.locator(".message.level-warning")
+        notice.wait_for()
+        assert messages["board.out_of_date"] in notice.inner_text()
+        assert english_left(page, code) == []
+        card.screenshot(path=str(folder / f"{code}-card-out-of-date.png"))
+
+        page.unroute(PERMIT_READS)
+        with api(demo, SEED_REVIEWER) as client:
+            client.post(
+                f"/work-permits/{permit_id(client, SCHEDULED_ORDER)}/issue"
+            ).raise_for_status()
+        card.get_by_role("button", name=messages["board.read_again"], exact=True).click()
+        notice.wait_for(state="detached")
+        assert messages["board.permit.issued"] in card.locator(".message").inner_text()
+        assert english_left(page, code) == []
+        card.screenshot(path=str(folder / f"{code}-card-permit-issued.png"))
+        assert card.evaluate("(node) => node.scrollWidth <= node.clientWidth"), "a text is cut off"
+        assert screen.uncaught == [], screen.uncaught
+        assert page.evaluate("() => window.policyViolations") == []
+
+
 def test_every_text_of_the_page_comes_from_the_language_file(chromium: Browser, demo: Demo) -> None:
     """The page is given a pseudo language, and nothing on it may be left outside.
 
@@ -1686,6 +1881,12 @@ def test_every_text_of_the_page_comes_from_the_language_file(chromium: Browser, 
         card.locator(".message.level-error").wait_for()
         assert "maintenance_order.permit_required" in card.inner_text()
         assert unmarked(page) == []
+        # The read that follows the next refusal fails, and the card says so.
+        page.route(PERMIT_READS, refuse)
+        card.get_by_role("button", name=pseudo["action.order.start"], exact=True).click()
+        card.locator(".message.level-warning").wait_for()
+        assert unmarked(page) == []
+        page.unroute(PERMIT_READS)
 
         page.click("a[data-view='audit']")
         wait_for_view(page, "audit")
