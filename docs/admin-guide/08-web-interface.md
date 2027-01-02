@@ -87,11 +87,13 @@ so the token stays out of the browser history and out of the access log.
 
 ## The languages of the page
 
-The page can be read in seven languages: English, Spanish, simplified Chinese,
-Arabic, German, Hindi and Thai. Each one is a file of the package,
+The page can be read in eleven languages: English, Spanish, simplified Chinese,
+Arabic, German, Hindi, Thai, Polish, French, Russian and Japanese. Each one is a
+file of the package,
 `web/locales/<code>.json`, served at `/ui/locales/<code>.json`. `en.json` holds
 every sentence of the page but one, the sentence that a script shows when
-`en.json` itself cannot be read, and the others hold the same keys.
+`en.json` itself cannot be read, and the others hold the same keys, with the
+plural forms of their own language.
 
 There is nothing to configure. The reader chooses in the header of the page, and
 the browser keeps the choice

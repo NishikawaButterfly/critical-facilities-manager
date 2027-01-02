@@ -70,6 +70,16 @@ body {
     "Microsoft YaHei", sans-serif;
 }
 
+/* Japanese and Chinese share characters that each language draws in its own
+   shape. A general family such as system-ui is answered with the font of the
+   system's own language, so the Japanese page names its fonts before any of
+   them, after fonts that hold no such character. */
+body:lang(ja) {
+  font-family: "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans CJK JP",
+    "Noto Sans JP", sans-serif;
+}
+
 h1 {
   font-size: 1.25rem;
   margin: 0;
@@ -640,12 +650,14 @@ label {
   line-height: 1.7;
 }
 
-/* A slanted Arabic, Devanagari, Thai or Chinese letter is a distortion, not an
-   emphasis. The page has no capitals and no letter spacing to undo. */
+/* A slanted Arabic, Devanagari, Thai, Chinese or Japanese letter is a
+   distortion, not an emphasis. The page has no capitals and no letter spacing
+   to undo. */
 :lang(ar) .empty,
 :lang(hi) .empty,
 :lang(th) .empty,
-:lang(zh-Hans) .empty {
+:lang(zh-Hans) .empty,
+:lang(ja) .empty {
   font-style: normal;
 }
 
@@ -654,6 +666,7 @@ label {
 :lang(ar) .badge,
 :lang(hi) .badge,
 :lang(th) .badge,
-:lang(zh-Hans) .badge {
+:lang(zh-Hans) .badge,
+:lang(ja) .badge {
   font-family: inherit;
 }

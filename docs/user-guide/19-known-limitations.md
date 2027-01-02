@@ -87,9 +87,9 @@ No CSV, no PDF, no printable permit, no handover pack, no signed audit report,
 no bulk download of evidence. Everything leaves the system one API response at a
 time. An auditor who wants the trail pages the API for it.
 
-## Seven languages on the page, English everywhere else
+## A choice of language on the page, English everywhere else
 
-The web interface can be read in seven languages
+The web interface can be read in eleven languages
 ([The language of the page](15-web-interface.md#the-language-of-the-page)).
 Nothing else can:
 

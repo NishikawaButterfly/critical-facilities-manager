@@ -8,8 +8,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The web interface can be read in seven languages (#107): English, Spanish,
-  simplified Chinese, Arabic, German, Hindi and Thai. A selector in the header
+- The web interface can be read in eleven languages (#107, #113): English,
+  Spanish, simplified Chinese, Arabic, German, Hindi, Thai, Polish, French,
+  Russian and Japanese. A selector in the header
   chooses, and the change shows at once, without a reload. The page takes the
   language from `?lang=` in the address, then from the choice kept in the
   browser, then from the language of the browser, and English is the last

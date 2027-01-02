@@ -784,10 +784,22 @@ def test_the_board_lays_its_columns_out_side_by_side(chromium: Browser, demo: De
 # The language of the page
 # --------------------------------------------------------------------------
 
-LANGUAGES = ("en", "es", "zh-Hans", "ar", "de", "hi", "th")
+LANGUAGES = ("en", "es", "zh-Hans", "ar", "de", "hi", "th", "pl", "fr", "ru", "ja")
 """The languages of the page, in the order of its selector."""
 
-LANGUAGE_NAMES = ("English", "Español", "简体中文", "العربية", "Deutsch", "हिन्दी", "ไทย")
+LANGUAGE_NAMES = (
+    "English",
+    "Español",
+    "简体中文",
+    "العربية",
+    "Deutsch",
+    "हिन्दी",
+    "ไทย",
+    "Polski",
+    "Français",
+    "Русский",
+    "日本語",
+)
 """What the selector shows for each language, in its own script."""
 
 LANGUAGE_KEY = "cfm.lang"
@@ -800,7 +812,11 @@ BROWSER_LANGUAGES = [
     ("de-CH", "de"),
     ("hi-IN", "hi"),
     ("th-TH", "th"),
-    ("fr-FR", "en"),
+    ("pl-PL", "pl"),
+    ("fr-CA", "fr"),
+    ("ru-RU", "ru"),
+    ("ja-JP", "ja"),
+    ("pt-BR", "en"),
 ]
 """A language that a browser asks for, and the language that the page then shows."""
 
@@ -1434,6 +1450,42 @@ def test_the_language_of_the_browser_is_the_default(
         assert_language(screen.page, code)
         assert stored_language(screen.page) is None
         assert_nothing_reported(screen)
+
+
+FONTS_OF = """() => {
+  const family = (node) => getComputedStyle(node).fontFamily;
+  const code = document.body.appendChild(document.createElement("code"));
+  const found = {
+    page: family(document.body),
+    control: family(document.querySelector("#language-select")),
+    code: family(code),
+  };
+  code.remove();
+  return found;
+}"""
+"""The font lists that the styles give the page, a control and a piece of code."""
+
+
+def test_the_japanese_page_alone_has_a_font_list_of_its_own(chromium: Browser, demo: Demo) -> None:
+    """Japanese fonts come first on the Japanese page, and code keeps its fixed-pitch face."""
+    with open_in_language(chromium, demo, query="?lang=ja") as screen:
+        assert_language(screen.page, "ja")
+        japanese = screen.page.evaluate(FONTS_OF)
+        assert_nothing_reported(screen)
+    with open_in_language(chromium, demo, query="?lang=zh-Hans") as screen:
+        chinese = screen.page.evaluate(FONTS_OF)
+
+    assert "Hiragino Sans" in japanese["page"], japanese
+    assert "Hiragino Sans" not in chinese["page"], chinese
+    for general in ("system-ui", "-apple-system"):
+        assert general in chinese["page"], chinese
+        assert general not in japanese["page"].split("Hiragino Sans")[0], japanese
+    assert "PingFang SC" not in japanese["page"], japanese
+    # A control takes the face of its page, and code does not.
+    assert japanese["control"] == japanese["page"]
+    assert chinese["control"] == chinese["page"]
+    assert "monospace" in japanese["code"], japanese
+    assert japanese["code"] == chinese["code"]
 
 
 @pytest.mark.parametrize("width", [1280, 375])

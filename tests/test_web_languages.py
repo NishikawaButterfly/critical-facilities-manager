@@ -39,7 +39,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = PROJECT_ROOT / "src" / "cfm"
 LOCALES_DIR = WEB_DIR / "locales"
 
-LANGUAGES = ("en", "es", "zh-Hans", "ar", "de", "hi", "th")
+LANGUAGES = ("en", "es", "zh-Hans", "ar", "de", "hi", "th", "pl", "fr", "ru", "ja")
 """The languages of the page, in the order of its selector. English is the source."""
 
 TRANSLATIONS = LANGUAGES[1:]
@@ -55,6 +55,10 @@ PLURAL_FORMS = {
     "de": {"one", "other"},
     "hi": {"one", "other"},
     "th": {"other"},
+    "pl": {"one", "few", "many", "other"},
+    "fr": {"one", "many", "other"},
+    "ru": {"one", "few", "many", "other"},
+    "ja": {"other"},
 }
 """The plural categories of each language, as ``Intl.PluralRules`` names them."""
 
@@ -64,6 +68,17 @@ SAME_AS_ENGLISH: dict[str, frozenset[str]] = {
     **{code: frozenset() for code in TRANSLATIONS},
     # "Status" is the German word too.
     "de": frozenset({"tree.detail.status"}),
+    # "Status" is the Polish word too.
+    "pl": frozenset({"tree.detail.status"}),
+    # "Type", "site" and "incident" are French words, written as the English ones.
+    "fr": frozenset(
+        {
+            "tree.detail.type",
+            "tree.detail.site",
+            "code.location_kind.site",
+            "code.entity_type.incident",
+        }
+    ),
 }
 """Keys whose sentence is the same in a language as in English.
 
@@ -144,6 +159,26 @@ def test_the_plural_forms_of_a_language_are_its_own(code: str) -> None:
     for base, forms in plural_groups(language_file(code)).items():
         assert "other" in forms, base
         assert forms <= PLURAL_FORMS[code], base
+
+
+@pytest.mark.parametrize("code", ["pl", "fr", "ru", "ja"])
+def test_a_counted_sentence_has_every_plural_form_of_the_language(code: str) -> None:
+    """Four forms in Polish and in Russian, three in French, one in Japanese.
+
+    A form that is missing is shown in the form ``other``, which is wrong for
+    a count such as 2 or 5 in Polish and in Russian.
+    """
+    groups = plural_groups(language_file(code))
+    assert groups, code
+    for base, forms in groups.items():
+        assert forms == PLURAL_FORMS[code], base
+
+
+def test_french_writes_a_count_of_millions_as_any_other_count() -> None:
+    """``many`` is the form of a whole number of millions, written here with digits."""
+    french = language_file("fr")
+    for base in plural_groups(french):
+        assert french[f"{base}.many"] == french[f"{base}.other"], base
 
 
 @pytest.mark.parametrize("code", TRANSLATIONS)
@@ -541,5 +576,100 @@ def test_the_styles_mirror_and_download_no_font() -> None:
         if re.search(r"font-family:\s*inherit", body)
         for selector in selectors.split(",")
     ]
-    for language in ("ar", "hi", "th", "zh-Hans"):
+    for language in ("ar", "hi", "th", "zh-Hans", "ja"):
         assert f":lang({language}) .badge" in own_face, language
+    # A slanted letter of these scripts is a distortion, not an emphasis.
+    upright = [
+        selector.strip()
+        for selectors, body in rules.items()
+        if re.search(r"font-style:\s*normal", body)
+        for selector in selectors.split(",")
+    ]
+    for language in ("ar", "hi", "th", "zh-Hans", "ja"):
+        assert f":lang({language}) .empty" in upright, language
+
+
+JAPANESE_FONTS = (
+    "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN",
+    "Yu Gothic UI",
+    "Yu Gothic",
+    "Meiryo",
+    "Noto Sans CJK JP",
+    "Noto Sans JP",
+)
+"""The Japanese fonts that the systems bring: macOS, Windows, Linux and Android."""
+
+GENERAL_FAMILIES = frozenset(
+    {
+        "system-ui",
+        "ui-sans-serif",
+        "ui-serif",
+        "ui-rounded",
+        "-apple-system",
+        "BlinkMacSystemFont",
+        "sans-serif",
+        "serif",
+    }
+)
+"""Names that a system answers with a font of its own language, whatever the page is in."""
+
+CHINESE_FONT = re.compile(
+    r"\b(?:SC|TC|HK|CN|TW)\b|PingFang|YaHei|JhengHei|SimSun|SimHei|DengXian|Heiti|Songti|WenQuanYi"
+)
+"""A font that draws a character shared by Chinese and Japanese in its Chinese shape."""
+
+
+def font_families(value: str) -> list[str]:
+    """The names of a font list, in their order and without their quotes."""
+    return [name.strip().strip("\"'") for name in value.split(",")]
+
+
+def before_the_japanese_fonts(families: list[str]) -> list[str]:
+    """The names that may draw Chinese shapes and stand before the first Japanese font."""
+    first = min(
+        (families.index(font) for font in JAPANESE_FONTS if font in families),
+        default=len(families),
+    )
+    return [
+        name for name in families[:first] if name in GENERAL_FAMILIES or CHINESE_FONT.search(name)
+    ]
+
+
+def test_a_japanese_page_names_japanese_fonts_before_any_that_may_draw_chinese_shapes() -> None:
+    """Japanese and Chinese share characters that each language draws in its own shape.
+
+    A general family name is answered by the system with the font of its own
+    language, and a Chinese font draws the Chinese shape. So the Japanese page
+    has a font list of its own, where the Japanese fonts stand before both. A
+    font that holds Latin letters only may stand first.
+    """
+    styles = re.sub(r"(?s)/\*.*?\*/", "", (WEB_DIR / "app.css").read_text(encoding="utf-8"))
+    rules = {
+        selector.strip(): body
+        for selectors, body in re.findall(r"(?s)([^{}]+)\{([^{}]*)\}", styles)
+        for selector in selectors.split(",")
+    }
+
+    # The list of every other language, with a Japanese font at its end, is what fails.
+    common = re.search(r"font:\s*16px/1\.5\s+([^;]+);", rules["body"])
+    assert common is not None, "the page no longer sets its font on body"
+    assert before_the_japanese_fonts([*font_families(common.group(1)), "Meiryo"]) == [
+        "system-ui",
+        "-apple-system",
+        "Noto Sans CJK SC",
+        "PingFang SC",
+        "Microsoft YaHei",
+        "sans-serif",
+    ]
+
+    assert "body:lang(ja)" in rules, "the Japanese page has no font list of its own"
+    # The family alone: the size and the line height stay those of the page.
+    own = re.fullmatch(r"\s*font-family:\s*([^;]+);\s*", rules["body:lang(ja)"])
+    assert own is not None, rules["body:lang(ja)"]
+    families = font_families(own.group(1))
+    for font in JAPANESE_FONTS:
+        assert font in families, font
+    assert before_the_japanese_fonts(families) == []
+    assert not any(CHINESE_FONT.search(name) for name in families), families
+    assert families[-1] == "sans-serif"
