@@ -20,6 +20,10 @@ export const LANGUAGES = [
   { code: "de", name: "Deutsch", dir: "ltr" },
   { code: "hi", name: "हिन्दी", dir: "ltr" },
   { code: "th", name: "ไทย", dir: "ltr" },
+  { code: "pl", name: "Polski", dir: "ltr" },
+  { code: "fr", name: "Français", dir: "ltr" },
+  { code: "ru", name: "Русский", dir: "ltr" },
+  { code: "ja", name: "日本語", dir: "ltr" },
 ];
 
 export const DEFAULT_LANGUAGE = "en";
