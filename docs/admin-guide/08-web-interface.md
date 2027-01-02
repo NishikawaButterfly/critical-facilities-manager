@@ -23,6 +23,11 @@ With the defaults, verified on a running instance:
 | `/docs`, `/redoc`, `/openapi.json` | `200` |
 | `/api/v1/health` | `200` |
 
+`HEAD` on any of these gets the same status and headers without the body, so
+`curl -I` and a link checker see what a browser gets. 0.4.0, with the packages
+of its release, answered `HEAD` with `404` at `/ui/config.json`, and with `405`
+at `/` and in the API.
+
 `/ui/config.json` is not a file on disk; it is a route, and it is how the page
 learns three things it cannot guess:
 

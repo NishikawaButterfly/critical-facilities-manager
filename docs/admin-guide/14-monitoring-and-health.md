@@ -22,6 +22,10 @@ It takes no token, and it keeps answering when everything else refuses.
 Verified from a source in the middle of an authentication lockout: every
 authenticated route returned `429`, and `/api/v1/health` returned `200`.
 
+A monitor may send `HEAD` instead of `GET`. It gets the same status after the
+same checks, without the body. 0.4.0, with the packages of its release, answered
+`HEAD` with `405`.
+
 ## What it proves
 
 The handler runs `SELECT 1` on a pooled connection, stores a few bytes in the
