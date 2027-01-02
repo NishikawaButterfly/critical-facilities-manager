@@ -8,6 +8,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The web interface can be read in seven languages (#107): English, Spanish,
+  simplified Chinese, Arabic, German, Hindi and Thai. A selector in the header
+  chooses, and the change shows at once, without a reload. The page takes the
+  language from `?lang=` in the address, then from the choice kept in the
+  browser, then from the language of the browser, and English is the last
+  resort. Arabic is laid out from right to left. Statuses, roles, steps and the
+  headings of refusals have a name in each language; in English they read as
+  before. Data, the sentences of the server, the documents and the command line
+  stay as they are, in English or as they were entered. Counts keep Latin digits
+  and take the separators of the language, so a count of a thousand or more now
+  reads `1,234` in English. Nothing changes in the API.
+  The translations were written without a review by native speakers of each language. If a sentence is wrong or awkward, open an issue with the language, the English text and a better wording.
 - The order board of the web interface lists the work permits of each order and
   offers their steps (#103). A user who may write requests a permit on a scheduled
   or in-progress order, and issues, declines, withdraws, closes or revokes one.

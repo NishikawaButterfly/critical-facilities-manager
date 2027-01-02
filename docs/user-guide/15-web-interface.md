@@ -17,8 +17,9 @@ moving that permit through its own states.
 The three screenshots are from release 0.2.0, whose number they show. In the one
 of the audit timeline, the entries lack the line that says what they concern. The
 one of the order board shows no permits and no **Request permit** button. The
-text describes release 0.3.2 and the permits on the board, which are not
-released yet.
+text describes release 0.3.2, and the permits on the board and the choice of
+language, which are not released yet. The screenshots show neither the
+**Language** selector nor a page in another language.
 
 ## The header
 
@@ -30,6 +31,7 @@ Present on every view.
 | **API token** field | Where you paste your token. Masked as a password field. |
 | **Use token** | Applies it: confirms the identity and reloads the current view |
 | **Forget token** | Removes it from the browser and clears the view |
+| **Language** selector | Chooses the language of the page — see [The language of the page](#the-language-of-the-page) |
 | Identity line | Who the token belongs to, and whether it may write |
 | Storage note | Where the token is being kept, and the risk |
 | Banner | Errors that concern the whole page rather than one view |
@@ -52,6 +54,73 @@ The page can see your **role** — it asks `/me` — but it cannot see your
 token writes where it reads, so what the page shows is within your reach. If your
 grants change after the page has loaded, an action on a record they no longer
 cover answers 404, as if the record did not exist. Reload the page.
+
+## The language of the page
+
+The page is written in seven languages. The **Language** selector in the header,
+next to a globe, lists each one under its own name:
+
+| Code | Language | In the selector |
+|------|----------|-----------------|
+| `en` | English | English |
+| `es` | Spanish | Español |
+| `zh-Hans` | Chinese, simplified script | 简体中文 |
+| `ar` | Arabic | العربية |
+| `de` | German | Deutsch |
+| `hi` | Hindi | हिन्दी |
+| `th` | Thai | ไทย |
+
+A change takes effect at once, without a reload. The view, the token field, an
+open form with what you typed, and the selected asset stay as they were.
+
+If the page cannot load a language, it stays in the language that it shows and
+says so next to the selector. Choose the language again to try once more.
+
+The page chooses the language of a visit in this order:
+
+1. `?lang=<code>` in the address, as in `/ui/?lang=de#/board`. It holds for that
+   visit and leaves your stored choice alone.
+2. The language you chose in the selector on an earlier visit. It is kept in this
+   browser, in `localStorage` under `cfm.lang`. A browser that refuses storage
+   keeps the choice until the page is reloaded.
+3. The language of the browser. Any Chinese gives the simplified script.
+4. English.
+
+The choice belongs to the browser. It is not part of your token or your account,
+and the API is not told.
+
+**What follows the language**
+
+- Every sentence, label and button of the page.
+- The names of statuses, roles, criticalities, kinds of location and of order,
+  the steps of an order and of a permit with their fields, and the kinds of audit
+  event. English shows these as the API sends them, such as `in_progress`.
+- The heading and the hint of a refusal.
+- The separators of a count: `1,234` in English, `1.234` in German. The digits
+  are Latin in every language.
+
+**What stays as it is**
+
+- Data: names, titles, descriptions, scopes, reasons, notes, user names and
+  identifiers are shown as they were entered.
+- The sentences of the server. Under the heading of a refusal, the detail is in
+  English and the error code is as the API sent it. Quote both when you ask for
+  help.
+- Dates and times. They read `2026-12-27 00:00:05 UTC` in every language: the
+  Gregorian calendar, year first, in UTC.
+- What you type, and the JSON of an audit entry.
+- This manual, the administrator guide, the API with its documentation, and the
+  command line `cfm`. They are in English.
+- One sentence of the page: "The text of the page could not be loaded. Reload the
+  page." The page shows it when it cannot load its English text, and then it has
+  no other language to say it in.
+
+Arabic is written from right to left, and the page mirrors with it. JSON,
+identifiers, error codes, dates and numbers keep their direction, left to right.
+
+A sentence that a language lacks is shown in English.
+
+The translations were written without a review by native speakers of each language. If a sentence is wrong or awkward, open an issue with the language, the English text and a better wording.
 
 ## Asset tree
 
@@ -271,8 +340,8 @@ The audit trail, newest first, fifty entries at a time. Each entry shows:
 At the top, the position:
 
 > Showing the 50 most recent of 133 entries. The trail is append-only: the API
-> never writes to it from these pages and the database refuses updates and
-> deletes on it outright, so every line above is permanent.
+> only adds entries to it and the database refuses updates and deletes on it
+> outright, so every line above is permanent.
 
 At the bottom, **Load older entries**, which appends the next fifty and becomes
 **All entries loaded** at the end. Alongside it, an honest caveat:
@@ -302,9 +371,10 @@ audit lines.
   Reload to see somebody else's changes.
 - **Each view has its own address.** `#/tree`, `#/board`, `#/audit` are
   bookmarkable and shareable — the recipient still needs their own token.
-- **Errors are the API's, not the page's.** When something is refused, the text
-  came from the server. Quote it, including the error code, when asking for
-  help.
+- **Errors are the API's, not the page's.** When something is refused, the
+  heading is the page's, in your language, and the sentence under it came from
+  the server, in English. Quote that sentence, including the error code, when
+  asking for help.
 
 ---
 

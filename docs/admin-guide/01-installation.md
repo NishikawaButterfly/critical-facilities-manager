@@ -71,10 +71,10 @@ Building and installing the wheel (`pip install .`) puts this into
   `0009_site_codes.py`, and the `migrations/support/` modules that
   `0006` and `0008` import.
 - **The web frontend**: `web/index.html`, `web/app.css`, `web/app.js`,
-  `web/api.js`, `web/dom.js`, `web/order-actions.json`,
-  `web/permit-actions.json`, and
-  `web/views/{tree,board,audit}.js`. There is no build step; the files in the
-  tree are the files served.
+  `web/api.js`, `web/dom.js`, `web/i18n.js`, `web/order-actions.json`,
+  `web/permit-actions.json`, `web/views/{tree,board,audit}.js`, and the
+  sentences of the page in each of its languages, `web/locales/<code>.json`.
+  There is no build step; the files in the tree are the files served.
 - `py.typed`, so type checkers see the annotations.
 
 Installing it also puts the command **`cfm`** next to the interpreter:

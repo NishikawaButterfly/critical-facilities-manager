@@ -87,6 +87,26 @@ No CSV, no PDF, no printable permit, no handover pack, no signed audit report,
 no bulk download of evidence. Everything leaves the system one API response at a
 time. An auditor who wants the trail pages the API for it.
 
+## Seven languages on the page, English everywhere else
+
+The web interface can be read in seven languages
+([The language of the page](15-web-interface.md#the-language-of-the-page)).
+Nothing else can:
+
+- This manual, the administrator guide, the API with its documentation, and the
+  command line are in English.
+- The sentences of the server are in English. A refusal has a heading in your
+  language, and the detail under it is the server's own.
+- Data is never translated. A title entered in English is shown in English on an
+  Arabic page.
+- Dates and times have one form in every language, `2026-12-27 00:00:05 UTC`.
+- On the Arabic page, JSON, identifiers, error codes, dates and numbers keep
+  left to right while the rest mirrors.
+- No language can be added without a new file in the package, and the page has
+  no setting for a default language other than the browser's own.
+- The translations were written without a review by native speakers of each
+  language.
+
 ## Where the enforcement stops
 
 The rules that exist are enforced firmly. These plausible-sounding ones do not
