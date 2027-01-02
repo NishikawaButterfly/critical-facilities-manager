@@ -10,7 +10,7 @@ wide enough to matter.
 
 ```
 $ curl -s http://localhost:8000/api/v1/health
-{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
+{"status":"ok","version":"0.4.0","database":"ok","evidence":"ok"}
 ```
 
 It lives **under the API prefix** — `/api/v1/health`, not `/health` — so a
@@ -76,12 +76,13 @@ space. Everything but the evidence goes on working.
 
 ## When the database is not reachable
 
-Verified by holding an exclusive lock on the SQLite file from another process:
+Verified by holding an exclusive lock on the SQLite file from another process, while
+four other requests waited for it:
 
 ```
 $ curl -s -w "\nHTTP %{http_code} in %{time_total}s\n" http://localhost:8000/api/v1/health
 Internal Server Error
-HTTP 500 in 7.713196s
+HTTP 500 in 7.817643s
 ```
 
 with this in the service log:
@@ -95,15 +96,15 @@ Two things to configure around that:
 - **The response is `500` with the plain body `Internal Server Error`**, not
   problem-details JSON. A monitor that parses the body will not find an
   `error_code`; check the status.
-- **It can take seconds to fail.** 7.7 s here. Set the monitor's timeout above
+- **It can take seconds to fail.** 7.8 s here. Set the monitor's timeout above
   that, or a slow database will look like a dead process.
 
-After the lock was released, the same request answered `200` in 4 ms.
+After the lock was released, the same request answered `200` in 15 ms.
 
-This process had not opened a connection yet. A process that already had one open
-answered `200` in 4 ms under the same lock, because `SELECT 1` reads nothing from
-the file, while its `/me` failed with a `500`. A locked SQLite database can
-therefore leave health green.
+The process opens a connection when it starts, and keeps it. With no other request
+waiting, `/health` used that one and answered `200` in 15 ms under the same lock,
+because `SELECT 1` reads nothing from the file, while `/me` failed with a `500`. A
+locked SQLite database can therefore leave health green.
 
 ## What to alert on
 

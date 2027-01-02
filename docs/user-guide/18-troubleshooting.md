@@ -14,7 +14,7 @@ system's:
 
 ```
 $ curl http://localhost:8000/api/v1/health
-{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
+{"status":"ok","version":"0.4.0","database":"ok","evidence":"ok"}
 
 $ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/v1/me
 {"username":"priya-eng","role":"engineer","is_active":true, …}
@@ -82,6 +82,16 @@ Almost always intended. Work through:
 Nothing refreshes on its own and nothing polls. Reload the page to see changes
 made elsewhere. After running an action, the board updates only the card that
 changed.
+
+### "This card may be out of date: it could not be read again"
+
+The board sent your action and then could not read the order or its permits.
+Press **Read again** on the card. If the notice stays, that read failed again: see
+[The API could not be reached](#the-api-could-not-be-reached).
+
+If the card also says that the API could not be reached, your action got no
+answer, and the API may have carried it out or not. Read the card again before you
+repeat the action.
 
 ### A warning about locations or assets that are not shown
 

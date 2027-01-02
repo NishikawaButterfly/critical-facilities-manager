@@ -90,7 +90,7 @@ way round: since `0006` it is refused on a database that holds work, since
 holds evidence
 ([Migrations](04-migrations.md#downgrades-and-why-they-are-not-a-rollback)).
 
-This one was executed on a copy of an SQLite database with 69 audit entries, 4
+This one was executed on a copy of an SQLite database with 72 audit entries, 4
 of them about tokens. It goes in `src/cfm/migrations/versions/`:
 
 ```python
