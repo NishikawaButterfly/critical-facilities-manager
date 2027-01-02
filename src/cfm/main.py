@@ -15,6 +15,7 @@ from .bodylimit import EvidenceBodyLimitMiddleware
 from .config import Settings, get_settings
 from .database import build_engine, build_session_factory
 from .evidence import EvidenceStore
+from .head import HeadAsGetMiddleware
 from .migrate import ensure_schema_current, upgrade_to_head
 from .models import EvidenceObject
 from .problems import register_problem_handlers
@@ -68,7 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lockout_seconds=runtime_settings.auth_lockout_seconds,
     )
     application.state.evidence_store = evidence_store
-    # Added before CORS so CORS stays outermost and even a 413 rejected
+    # Added before CORS so CORS stays around it and even a 413 rejected
     # here reaches browsers with the usual CORS headers.
     application.add_middleware(
         EvidenceBodyLimitMiddleware,
@@ -82,6 +83,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Added last, so it is the outermost: whatever else looks at the method of
+    # a HEAD request sees GET.
+    application.add_middleware(HeadAsGetMiddleware)
     register_problem_handlers(application)
     application.include_router(router, prefix=runtime_settings.api_prefix)
     if runtime_settings.web_enabled:
