@@ -22,7 +22,8 @@ mypy
 python -m pytest
 ```
 
-It also runs the tests against PostgreSQL, and the web pages in Chromium.
+It also runs the tests against PostgreSQL, the web pages in Chromium, and the
+language logic of the page in Node (`node --test "tests/js/*.test.mjs"`).
 
 ## Propose a change
 
@@ -31,6 +32,7 @@ It also runs the tests against PostgreSQL, and the web pages in Chromium.
 - A change of a table needs a migration that works on SQLite and on PostgreSQL. Never change a migration that has been released.
 - A check that leads to a write takes its lock first, in the order of [Locks](docs/architecture/locks.md).
 - The [user guide](docs/user-guide/README.md) and the [administrator guide](docs/admin-guide/README.md) show what the application answers.
+- A sentence of the web page goes into `src/cfm/web/locales/en.json`, under a key that says where it is used, and into the file of each other language. The markup and the scripts hold no sentence. The browser job keeps a picture of every view in every language, in the artifact `pages-in-each-language` of its run: look at them after a change of a sentence or of the styles.
 - After a change of the requirements run `uv lock`.
 - Add a line under *Unreleased* in the [changelog](CHANGELOG.md), for the people who use the program and do not read its code.
 - Keep one subject in each pull request. Say what was wrong, what changes, how you checked it, and what it does not cover.

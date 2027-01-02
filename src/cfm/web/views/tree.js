@@ -10,7 +10,8 @@
  * screen readers, which a partial `role="tree"` implementation would not be.
  */
 
-import { append, badge, el, emptyState, fieldList, formatInstant, replace } from "../dom.js";
+import { append, badge, data, el, emptyState, fieldList, formatInstant, replace } from "../dom.js";
+import { tr, trPlural } from "../i18n.js";
 
 const KIND_ORDER = ["site", "building", "floor", "room"];
 
@@ -30,24 +31,30 @@ function renderAssetDetail(asset, locationsById) {
   const panel = document.getElementById("asset-detail");
   if (asset === null) {
     replace(panel, [
-      el("h3", { text: "Asset detail" }),
-      el("p", { class: "empty", text: "Select an asset in the tree to see its record." }),
+      el("h3", { text: tr("tree.detail.heading") }),
+      el("p", { class: "empty", text: tr("tree.detail.empty") }),
     ]);
     return;
   }
   const location = locationsById.get(asset.location_id) ?? null;
   replace(panel, [
-    el("h3", { text: `${asset.tag} - ${asset.name}` }),
+    el("h3", { dir: "auto", text: `${asset.tag} - ${asset.name}` }),
     fieldList([
-      ["Status", badge(asset.status)],
-      ["Criticality", badge(asset.criticality)],
-      ["Type", asset.asset_type],
-      ["Site", asset.site_id],
-      ["Location", location === null ? asset.location_id : locationLabel(location)],
-      ["Location kind", location === null ? null : badge(location.kind)],
-      ["Asset id", asset.id],
-      ["Created", formatInstant(asset.created_at)],
-      ["Updated", formatInstant(asset.updated_at)],
+      [tr("tree.detail.status"), badge("asset_status", asset.status)],
+      [tr("tree.detail.criticality"), badge("asset_criticality", asset.criticality)],
+      [tr("tree.detail.type"), asset.asset_type],
+      [tr("tree.detail.site"), asset.site_id],
+      [
+        tr("tree.detail.location"),
+        location === null ? asset.location_id : locationLabel(location),
+      ],
+      [
+        tr("tree.detail.location_kind"),
+        location === null ? null : badge("location_kind", location.kind),
+      ],
+      [tr("tree.detail.id"), asset.id],
+      [tr("tree.detail.created"), formatInstant(asset.created_at)],
+      [tr("tree.detail.updated"), formatInstant(asset.updated_at)],
     ]),
   ]);
 }
@@ -67,11 +74,13 @@ function renderAssetItem(asset, locationsById, buttons) {
     },
   });
   append(button, [
-    el("span", { class: "node-name", text: asset.tag }),
-    ` ${asset.name} `,
-    badge(asset.status),
+    el("bdi", { class: "node-name", text: asset.tag }),
     " ",
-    badge(asset.criticality),
+    data(asset.name),
+    " ",
+    badge("asset_status", asset.status),
+    " ",
+    badge("asset_criticality", asset.criticality),
   ]);
   buttons.push(button);
   return el("li", {}, [button]);
@@ -85,14 +94,13 @@ function renderNode(location, context) {
   counter.assets += assets.length;
 
   const summary = el("summary", {}, [
-    badge(location.kind),
+    badge("location_kind", location.kind),
     " ",
-    el("span", { class: "node-name", text: location.code }),
-    ` ${location.name} `,
-    el("span", {
-      class: "muted",
-      text: assets.length === 1 ? "(1 asset)" : `(${assets.length} assets)`,
-    }),
+    el("bdi", { class: "node-name", text: location.code }),
+    " ",
+    data(location.name),
+    " ",
+    el("span", { class: "muted", text: trPlural("tree.node.assets", assets.length) }),
   ]);
 
   const body = el("ul", {});
@@ -103,7 +111,7 @@ function renderNode(location, context) {
     body.append(renderNode(child, context));
   }
   if (assets.length === 0 && children.length === 0) {
-    body.append(el("li", {}, [emptyState("Nothing recorded under this location.")]));
+    body.append(el("li", {}, [emptyState(tr("tree.node.empty"))]));
   }
 
   return el("li", {}, [el("details", { open: true }, [summary, body])]);
@@ -136,7 +144,7 @@ export async function renderTree({ session }) {
 
   if (locations.length === 0) {
     renderAssetDetail(null, locationsById);
-    return emptyState("The API returned no locations. Seed the demo dataset or create a site.");
+    return emptyState(tr("tree.empty"));
   }
 
   const roots = (childrenByParent.get(null) ?? [])
@@ -156,21 +164,16 @@ export async function renderTree({ session }) {
   const unreached = locations.length - counter.locations;
   const unplaced = assets.length - counter.assets;
   return [
-    el("p", { class: "muted" }, [
-      `${locationPage.total} locations and ${assetPage.total} assets, as counted by the API.`,
-    ]),
+    el("p", {
+      class: "muted",
+      text: tr("tree.summary", { locations: locationPage.total, assets: assetPage.total }),
+    }),
     list,
     unreached > 0
-      ? el("p", { class: "message level-warning" }, [
-          `${unreached} location(s) the API returned are not shown: their parent is not among the ` +
-            "loaded locations, so the page cannot place them without inventing a position.",
-        ])
+      ? el("p", { class: "message level-warning", text: trPlural("tree.unreached", unreached) })
       : null,
     unplaced > 0
-      ? el("p", { class: "message level-warning" }, [
-          `${unplaced} asset(s) the API returned are not shown: their location is not among the ` +
-            "loaded locations.",
-        ])
+      ? el("p", { class: "message level-warning", text: trPlural("tree.unplaced", unplaced) })
       : null,
   ];
 }

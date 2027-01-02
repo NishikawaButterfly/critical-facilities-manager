@@ -19,6 +19,7 @@ With the defaults, verified on a running instance:
 | `/ui/` | `200 text/html` |
 | `/ui/config.json` | `200 application/json` |
 | `/ui/app.js` | `200 text/javascript; charset=utf-8`, with `x-content-type-options: nosniff` |
+| `/ui/locales/en.json` | `200 application/json`, with `x-content-type-options: nosniff` |
 | `/docs`, `/redoc`, `/openapi.json` | `200` |
 | `/api/v1/health` | `200` |
 
@@ -83,6 +84,54 @@ case; the answer is per-person tokens and revocation
 ([Token lifecycle](06-token-lifecycle.md)), not a setting. The page sends the
 token in the `Authorization` header alone and never puts it into its address,
 so the token stays out of the browser history and out of the access log.
+
+## The languages of the page
+
+The page can be read in seven languages: English, Spanish, simplified Chinese,
+Arabic, German, Hindi and Thai. Each one is a file of the package,
+`web/locales/<code>.json`, served at `/ui/locales/<code>.json`. `en.json` holds
+every sentence of the page but one, the sentence that a script shows when
+`en.json` itself cannot be read, and the others hold the same keys.
+
+There is nothing to configure. The reader chooses in the header of the page, and
+the browser keeps the choice
+([User Manual, chapter 15](../user-guide/15-web-interface.md#the-language-of-the-page)).
+The application stores no language, reads no `Accept-Language` header, and its
+API answers in English whatever the page shows.
+
+What reaches the server is the request for the file of the chosen language, and
+`?lang=<code>` when an address carries it. Both appear in an access log like any
+other request.
+
+A proxy has to pass `/ui/locales/` as it passes the rest of `/ui/`. A language
+whose file cannot be read changes nothing: the page stays in the language that it
+shows, says next to the selector that the language could not be loaded, and does
+not keep the choice. As the page starts, that language is English. The file is
+asked for again at the next choice. A file counts as one that cannot be read
+also when the answer is not a language file, such as `{}` or the error object of
+a proxy. No control of the page can be used until `en.json` has arrived: the
+markup itself leaves the controls off, and a script switches them on. If
+`en.json` itself cannot be read, the page shows one English sentence that asks
+for a reload, with its controls switched off.
+
+**A content security policy.** The application sends no
+`Content-Security-Policy` header. The page has no inline script and no inline
+style, loads nothing from another origin and evaluates no string as code. If
+you add a policy at a proxy for `/ui/`, this one gives the page all it uses:
+
+```
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'
+```
+
+`form-action 'none'` fits because the browser never sends a form of the page: a
+script takes each one, and the policy also stops a form that is sent before the
+scripts have loaded.
+
+The browser tests of the project load every view under this policy, in
+report-only mode, and fail on a report. They add `'unsafe-eval'` for the test
+driver alone; the page needs none, and another test holds its scripts to that.
+The policy does not suit `/docs` and `/redoc`, which load their scripts from
+elsewhere.
 
 ## What it does not need
 

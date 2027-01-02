@@ -8,41 +8,61 @@
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <a class="skip-link" href="#main">Skip to main content</a>
+    <!-- No sentence is written here: each one comes from locales/<language>.json,
+         by the key in data-i18n, and app.js writes it. Until it has, nothing
+         here can be used: each control is disabled and each link is hidden,
+         and app.js switches them on. -->
+    <a class="skip-link" href="#main" data-i18n="page.skip" hidden></a>
 
     <header class="app-header">
       <div class="app-header__title">
-        <h1 id="app-name">Critical Facilities Manager</h1>
+        <h1 id="app-name" dir="auto">Critical Facilities Manager</h1>
         <p id="app-version" class="muted"></p>
       </div>
 
       <form id="token-form" class="token" novalidate>
         <div class="token__field">
-          <label for="token-input">API token</label>
+          <label for="token-input" data-i18n="token.label"></label>
           <input
             id="token-input"
             type="password"
+            dir="ltr"
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
             aria-describedby="token-help"
+            disabled
           />
         </div>
         <div class="token__buttons">
-          <button type="submit">Use token</button>
-          <button type="button" id="token-forget">Forget token</button>
+          <button type="submit" data-i18n="token.use" disabled></button>
+          <button type="button" id="token-forget" data-i18n="token.forget" disabled></button>
         </div>
         <p id="token-help" class="muted"></p>
       </form>
 
+      <div class="language">
+        <label for="language-select">
+          <svg class="language__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z" />
+          </svg>
+          <span data-i18n="language.label"></span>
+        </label>
+        <select id="language-select" name="language" autocomplete="off" disabled></select>
+        <!-- Always in the page, and empty until there is something to say: a
+             screen reader announces what comes into a region it already knows. -->
+        <p id="language-note" class="language__note" role="status"></p>
+      </div>
+
       <p id="identity" class="identity" role="status"></p>
     </header>
 
-    <nav class="tabs" aria-label="Views">
+    <nav class="tabs" data-i18n-aria-label="nav.label" hidden>
       <ul>
-        <li><a href="#/tree" data-view="tree">Asset tree</a></li>
-        <li><a href="#/board" data-view="board">Order board</a></li>
-        <li><a href="#/audit" data-view="audit">Audit timeline</a></li>
+        <li><a href="#/tree" data-view="tree" data-i18n="nav.tree"></a></li>
+        <li><a href="#/board" data-view="board" data-i18n="nav.board"></a></li>
+        <li><a href="#/audit" data-view="audit" data-i18n="nav.audit"></a></li>
       </ul>
     </nav>
 
@@ -50,11 +70,8 @@
 
     <main id="main" tabindex="-1">
       <section id="view-tree" class="view" aria-labelledby="view-tree-heading" hidden>
-        <h2 id="view-tree-heading">Asset tree</h2>
-        <p class="muted">
-          Locations as the API stores them &mdash; site, building, floor, room &mdash; with the
-          assets recorded against each one. Assets may hang from any level of the hierarchy.
-        </p>
+        <h2 id="view-tree-heading" data-i18n="tree.heading"></h2>
+        <p class="muted" data-i18n="tree.intro"></p>
         <div class="tree-layout">
           <div id="tree-root" class="tree-root" aria-busy="false"></div>
           <div
@@ -62,18 +79,14 @@
             class="asset-detail"
             role="region"
             aria-live="polite"
-            aria-label="Selected asset"
+            data-i18n-aria-label="tree.detail.region"
           ></div>
         </div>
       </section>
 
       <section id="view-board" class="view" aria-labelledby="view-board-heading" hidden>
-        <h2 id="view-board-heading">Order board</h2>
-        <p class="muted">
-          Maintenance orders grouped by the workflow status the API reports. Only the transitions
-          the order&rsquo;s current status allows are offered, and only when the token&rsquo;s role
-          may write; the server remains the authority and its refusals are shown verbatim.
-        </p>
+        <h2 id="view-board-heading" data-i18n="board.heading"></h2>
+        <p class="muted" data-i18n="board.intro"></p>
         <!-- Plain mount: the board view supplies its own .board-root grid
              below its header, and carrying the class here too would make
              this element a second grid that lays the two out side by side. -->
@@ -81,23 +94,14 @@
       </section>
 
       <section id="view-audit" class="view" aria-labelledby="view-audit-heading" hidden>
-        <h2 id="view-audit-heading">Audit timeline</h2>
-        <p class="muted">
-          The audit trail, newest first. It is append-only: the API only ever reads this table and
-          the database refuses to update or delete its rows, so nothing shown here can be edited or
-          removed after the fact.
-        </p>
+        <h2 id="view-audit-heading" data-i18n="audit.heading"></h2>
+        <p class="muted" data-i18n="audit.intro"></p>
         <div id="audit-root" class="audit-root" aria-busy="false"></div>
       </section>
     </main>
 
     <footer class="app-footer">
-      <p class="muted">
-        There is no login flow: the API authenticates bearer tokens only. The token entered above
-        is kept in this browser and sent as <code>Authorization: Bearer &lt;token&gt;</code>;
-        &ldquo;Forget token&rdquo; removes it. Every figure on these pages comes from the API as it
-        answered &mdash; nothing is filled in by the page itself.
-      </p>
+      <p id="footer-note" class="muted"></p>
     </footer>
 
     <script type="module" src="./app.js"></script>

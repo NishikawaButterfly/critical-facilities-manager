@@ -26,3 +26,7 @@ get() { curl --fail --show-error --silent "$@"; }
 get --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/api/v1/health | tee health.json
 grep --fixed-strings --quiet "\"version\":\"${version}\"" health.json
 get http://127.0.0.1:8000/ui/ | grep --fixed-strings '<title>'
+# The page in each of its languages: the files are in the package and are served.
+for language in en es zh-Hans ar de hi th; do
+  get "http://127.0.0.1:8000/ui/locales/${language}.json" | grep --fixed-strings --count '"nav.tree"'
+done

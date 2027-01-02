@@ -16,9 +16,8 @@ import shutil
 import subprocess
 import tomllib
 from collections.abc import Iterator
-from fnmatch import fnmatch
 from html.parser import HTMLParser
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
@@ -81,9 +80,16 @@ async def test_page_is_served_at_its_own_prefix(anon_client: AsyncClient) -> Non
     body = response.text
     assert "Critical Facilities Manager" in body
     # The three views the issue asks for, and nothing pretending to be a login.
-    assert "Asset tree" in body
-    assert "Order board" in body
-    assert "Audit timeline" in body
+    # The markup names each one by the key of its sentence: the words are in
+    # the language files.
+    english = json.loads((WEB_DIR / "locales" / "en.json").read_text(encoding="utf-8"))
+    for view, name in (
+        ("tree", "Asset tree"),
+        ("board", "Order board"),
+        ("audit", "Audit timeline"),
+    ):
+        assert f'data-view="{view}" data-i18n="nav.{view}"' in body
+        assert english[f"nav.{view}"] == name
 
 
 async def test_root_redirects_to_the_page(anon_client: AsyncClient) -> None:
@@ -106,6 +112,8 @@ async def test_page_needs_no_token_but_the_api_still_does(anon_client: AsyncClie
     [
         ("/ui/app.js", "javascript"),
         ("/ui/api.js", "javascript"),
+        ("/ui/i18n.js", "javascript"),
+        ("/ui/locales/en.json", "application/json"),
         ("/ui/views/board.js", "javascript"),
         ("/ui/app.css", "text/css"),
         ("/ui/order-actions.json", "application/json"),
@@ -170,8 +178,9 @@ def test_every_shipped_file_is_declared_as_package_data() -> None:
     pyproject = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     patterns = pyproject["tool"]["setuptools"]["package-data"]["cfm"]
     for path in SHIPPED_FILES:
-        route = path.relative_to(WEB_DIR).as_posix()
-        assert any(fnmatch(f"web/{route}", pattern) for pattern in patterns), route
+        # As setuptools reads a pattern: ``*`` stays inside one directory.
+        route = PurePosixPath("web") / path.relative_to(WEB_DIR).as_posix()
+        assert any(route.match(pattern) for pattern in patterns), route
 
 
 async def test_config_reports_the_settings_the_page_cannot_guess(anon_client: AsyncClient) -> None:
@@ -231,7 +240,6 @@ def test_order_actions_mirror_the_domain_state_machine() -> None:
     """
     statuses = {status.value for status in MaintenanceOrderStatus}
     assert set(ORDER_ACTIONS["statuses"]) == statuses
-    assert set(ORDER_ACTIONS["labels"]) == statuses
     assert set(ORDER_ACTIONS["actions"]) == statuses
 
     for status, allowed in ORDER_TRANSITIONS.items():

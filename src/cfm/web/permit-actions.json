@@ -1,39 +1,34 @@
 {
   "request": {
-    "label": "Request permit",
     "orderStatuses": ["scheduled", "in_progress"],
-    "field": { "name": "scope", "label": "Scope", "required": true }
+    "field": { "name": "scope", "required": true }
   },
   "actions": {
     "requested": [
-      { "to": "issued", "path": "issue", "label": "Issue permit", "by": "other" },
+      { "to": "issued", "path": "issue", "by": "other" },
       {
         "to": "declined",
         "path": "decline",
-        "label": "Decline permit",
         "by": "other",
-        "field": { "name": "reason", "label": "Reason", "required": true }
+        "field": { "name": "reason", "required": true }
       },
       {
         "to": "withdrawn",
         "path": "withdraw",
-        "label": "Withdraw permit",
         "by": "requester",
-        "field": { "name": "reason", "label": "Reason", "required": true }
+        "field": { "name": "reason", "required": true }
       }
     ],
     "issued": [
       {
         "to": "closed",
         "path": "close",
-        "label": "Close permit",
-        "field": { "name": "completion_note", "label": "Completion note", "required": true }
+        "field": { "name": "completion_note", "required": true }
       },
       {
         "to": "revoked",
         "path": "revoke",
-        "label": "Revoke permit",
-        "field": { "name": "reason", "label": "Reason", "required": false }
+        "field": { "name": "reason", "required": false }
       }
     ],
     "closed": [],
