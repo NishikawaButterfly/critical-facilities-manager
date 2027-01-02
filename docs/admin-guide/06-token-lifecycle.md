@@ -31,9 +31,9 @@ $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/j
 ```
 
 ```
-{"id":"573e3140-d041-486a-b5c0-61d132896afa","label":"priya-laptop",
+{"id":"f88c584d-a9d5-46ff-937a-f1ef5e7f16dc","label":"priya-laptop",
  "expires_at":"2027-01-31T00:00:00Z","revoked":false,
- "created_at":"2026-12-27T00:04:00.648063Z","token":"<the secret, this once>"}
+ "created_at":"2027-01-02T01:59:01.767183Z","token":"<the secret, this once>"}
 ```
 
 `token` appears in this response and never again. `expires_at` is optional;
@@ -60,10 +60,10 @@ identify one by its secret, because you do not have its secret.
 ```
 $ curl -H "Authorization: Bearer $TOKEN" $API/users/<user-id>/tokens
 {"items":[
-  {"id":"cf91aa48-…","label":"bootstrap","expires_at":null,
-   "revoked":false,"created_at":"2026-12-27T00:03:46.011849Z"},
-  {"id":"703e1345-…","label":"short-lived","expires_at":"2026-12-27T00:04:03.714500Z",
-   "revoked":false,"created_at":"2026-12-27T00:04:00.758122Z"}],
+  {"id":"e63769b8-…","label":"bootstrap","expires_at":null,
+   "revoked":false,"created_at":"2027-01-02T01:58:34.515581Z"},
+  {"id":"01e6e206-…","label":"short-lived","expires_at":"2027-01-02T01:59:04.832575Z",
+   "revoked":false,"created_at":"2027-01-02T01:59:01.861482Z"}],
  "total":2,"limit":50,"offset":0}
 ```
 
@@ -112,7 +112,7 @@ grace period. Revoking twice is a conflict, not an error you need to handle:
 
 ```
 {"status":409,"error_code":"api_token.already_revoked",
- "detail":"API token 573e3140-… is already revoked."}
+ "detail":"API token f88c584d-… is already revoked."}
 ```
 
 Revocation is one-way. A revoked token cannot be un-revoked; mint a new one.
@@ -160,14 +160,14 @@ admin who made the call:
 
 ```
 {"actor":"rowan-admin","entity_type":"api_token","action":"created","scope":null,
- "after":{"id":"72a5a17e-…","user_id":"6be0328e-…","label":"second-token",
+ "after":{"id":"e740abfd-…","user_id":"c9489480-…","label":"second-token",
           "expires_at":null,"revoked":false}, …}
 
 {"actor":"rowan-admin","entity_type":"api_token","action":"revoked","scope":null,
  "after":{"revoked":true}, …}
 
 {"actor":"rowan-admin","entity_type":"user","action":"created","scope":null,
- "after":{"id":"6be0328e-…","username":"priya-eng","display_name":"Priya",
+ "after":{"id":"c9489480-…","username":"priya-eng","display_name":"Priya",
           "role":"engineer","is_active":true,"site_scopes":["installation"]}, …}
 
 {"actor":"rowan-admin","entity_type":"user","action":"deactivated","scope":null,

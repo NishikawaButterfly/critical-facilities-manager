@@ -213,14 +213,14 @@ reason in a line that starts with `The evidence directory`.
 
 ```
 {"status":500,"error_code":"evidence.corrupted",
- "detail":"Evidence object 60dc4a0d-… cannot be served: Evidence object 866ebd9a… failed
+ "detail":"Evidence object 13e63262-… cannot be served: Evidence object 866ebd9a… failed
  verification: its content hashes to f41f3fa6…. The object is corrupted and will not be served."}
 ```
 
 or
 
 ```
-"detail":"Evidence object 6a94f684-… cannot be served: Evidence object 6a8235ea… is missing from the store."
+"detail":"Evidence object d226d4b6-… cannot be served: Evidence object 6a8235ea… is missing from the store."
 ```
 
 **Cause,** in the order worth checking: `CFM_EVIDENCE_DIR` points somewhere
@@ -260,7 +260,7 @@ least `CFM_EVIDENCE_MAX_MB` plus framing
 ```
 $ curl -s -w "\nHTTP %{http_code} in %{time_total}s\n" http://localhost:8000/api/v1/health
 Internal Server Error
-HTTP 500 in 7.713196s
+HTTP 500 in 7.817643s
 ```
 
 ```
@@ -270,7 +270,7 @@ sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) database is locked
 **Cause.** Another process holds an SQLite lock: a `sqlite3` session left
 open in a transaction, a maintenance script, a backup tool that locks. Health
 [can stay green](14-monitoring-and-health.md#when-the-database-is-not-reachable)
-meanwhile, if the process already had a connection open.
+meanwhile, if no other request is using the connection that the process keeps open.
 
 **Fix.** Find and close it. Then keep it from happening: copy the database file
 with the service stopped ([Backups](11-backups.md)), and do not run a second
@@ -334,7 +334,7 @@ FAILED: Refusing to upgrade to 0006: the data names no site for some records (3)
 FAILED: Refusing to upgrade to 0008: the audit trail contradicts some evidence attachments (1), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
 FAILED: Refusing to upgrade to 0009: some sites share a code (1), and nothing has been changed. See 'Upgrading from 0.3.1' in docs/admin-guide/13-upgrades.md.
 FAILED: Refusing to downgrade 0006: the site of every record (14) would be lost. Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
-FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (72). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 FAILED: Refusing to downgrade 0007: dropping a column needs SQLite 3.35 or later, and this is 3.34.1. Rebuilding the table instead would lose its append-only triggers.
 FAILED: Refusing to downgrade 0008: what was declared with each evidence attachment would be lost (2). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```

@@ -78,15 +78,15 @@ time — which is what the asset tree view does in the browser.
 A single location:
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" $API/locations/0b351799-bb91-4116-8c40-4d97718e5eb5
+$ curl -H "Authorization: Bearer $TOKEN" $API/locations/37ca2eb2-2a37-4b17-bebd-43cae517c801
 {
-  "id": "0b351799-bb91-4116-8c40-4d97718e5eb5",
+  "id": "37ca2eb2-2a37-4b17-bebd-43cae517c801",
   "kind": "floor",
   "code": "L1",
   "name": "Level 1",
-  "parent_id": "4f5cbf56-90a8-4c9a-9813-12fd8e4f263f",
-  "created_at": "2026-12-27T00:00:04.956267Z",
-  "updated_at": "2026-12-27T00:00:04.956271Z"
+  "parent_id": "bd79a323-2940-4c62-b452-c6ab39185fa2",
+  "created_at": "2027-01-02T01:50:20.413793Z",
+  "updated_at": "2027-01-02T01:50:20.413799Z"
 }
 ```
 
@@ -101,16 +101,16 @@ $ curl -H "Authorization: Bearer $TOKEN" $API/locations/0b351799-bb91-4116-8c40-
 ```
 $ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
     -d '{"kind":"room","code":"L1-BATT","name":"Battery Room 1B",
-         "parent_id":"0b351799-bb91-4116-8c40-4d97718e5eb5"}' \
+         "parent_id":"37ca2eb2-2a37-4b17-bebd-43cae517c801"}' \
     $API/locations
 {
-  "id": "970a123f-485a-4927-9e88-eef2c50c8342",
+  "id": "7b6c92f8-c51c-4093-a851-1bfed3d030e5",
   "kind": "room",
   "code": "L1-BATT",
   "name": "Battery Room 1B",
-  "parent_id": "0b351799-bb91-4116-8c40-4d97718e5eb5",
-  "created_at": "2026-12-27T00:00:16.553293Z",
-  "updated_at": "2026-12-27T00:00:16.553298Z"
+  "parent_id": "37ca2eb2-2a37-4b17-bebd-43cae517c801",
+  "created_at": "2027-01-02T01:50:39.706846Z",
+  "updated_at": "2027-01-02T01:50:39.706850Z"
 }
 ```
 
@@ -151,7 +151,7 @@ A code already used by a sibling:
 
 ```
 $ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"name":"Battery Room 1B (UPS 1)"}' $API/locations/970a123f-...
+    -d '{"name":"Battery Room 1B (UPS 1)"}' $API/locations/7b6c92f8-...
 ```
 
 **A location cannot be moved.** There is no way to change `parent_id`, so a
@@ -169,7 +169,7 @@ Anything below a site requires a grant covering that site.
 ## Deleting a location
 
 ```
-$ curl -X DELETE -H "Authorization: Bearer $TOKEN" $API/locations/970a123f-...
+$ curl -X DELETE -H "Authorization: Bearer $TOKEN" $API/locations/7b6c92f8-...
 (204 No Content)
 ```
 

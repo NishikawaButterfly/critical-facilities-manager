@@ -233,14 +233,14 @@ jobs:
           retention-days: 30
 
       - name: Set up Node
-        # The language logic of the page is one module without a document,
-        # so Node runs the file that the browser loads. It has no dependency.
+        # Node runs the files that the browser loads, without a dependency: the
+        # language logic, and the order board on a page that the tests hold in memory.
         if: ${{ !cancelled() }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 
-      - name: Test the language logic
+      - name: Test the scripts of the page
         if: ${{ !cancelled() }}
         # A pattern and not the directory: Node 22 takes a directory for a module.
         run: node --test "tests/js/*.test.mjs"

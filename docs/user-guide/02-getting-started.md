@@ -17,7 +17,7 @@ database.
 
 ```
 $ curl http://localhost:8000/api/v1/health
-{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
+{"status":"ok","version":"0.4.0","database":"ok","evidence":"ok"}
 ```
 
 The `version` field is the version this manual documents. If it reads something
@@ -103,7 +103,7 @@ Point a browser at the service root. It redirects to the interface:
 ```
 $ curl -i http://localhost:8000/
 HTTP/1.1 307 Temporary Redirect
-date: Sun, 27 Dec 2026 00:00:11 GMT
+date: Sat, 02 Jan 2027 01:50:35 GMT
 server: uvicorn
 content-length: 0
 location: /ui/
@@ -166,13 +166,13 @@ $ export TOKEN=<your token>
 $ export API=http://localhost:8000/api/v1
 $ curl -H "Authorization: Bearer $TOKEN" $API/me
 {
-  "id": "8d971cfb-9d9b-4122-b97d-c3eee0dac650",
+  "id": "eab55535-f0d7-48bb-9f0d-a5e7a9ba898a",
   "username": "priya-eng",
   "display_name": "Priya Sharma",
   "role": "engineer",
   "is_active": true,
-  "created_at": "2026-12-27T00:00:04.804307Z",
-  "updated_at": "2026-12-27T00:00:04.804311Z"
+  "created_at": "2027-01-02T01:50:20.277816Z",
+  "updated_at": "2027-01-02T01:50:20.277821Z"
 }
 ```
 

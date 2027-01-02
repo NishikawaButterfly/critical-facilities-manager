@@ -6,21 +6,38 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The order board sends an action once, and what a card advises is current
+  (#114). Before, the buttons of a card stayed on while an action had no answer,
+  and two presses sent two requests. After a refused start the card could ask for
+  a permit that had been issued meanwhile, and nothing said when a card could not
+  be read again. Now the controls of a card are off from the press until the card
+  has been read again, and the keyboard focus stays on the card. The advice under
+  a refusal follows the order and the permits that this read found. A card that
+  could not be read again says that it may be out of date, and its button
+  **Read again** reads it. An answer also no longer empties a form that is being
+  filled in on another card.
+
+## [0.4.0] - 2027-01-02
+
 ### Added
 
 - The web interface can be read in eleven languages (#107, #113): English,
   Spanish, simplified Chinese, Arabic, German, Hindi, Thai, Polish, French,
-  Russian and Japanese. A selector in the header
-  chooses, and the change shows at once, without a reload. The page takes the
-  language from `?lang=` in the address, then from the choice kept in the
-  browser, then from the language of the browser, and English is the last
-  resort. Arabic is laid out from right to left. Statuses, roles, steps and the
-  headings of refusals have a name in each language; in English they read as
-  before. Data, the sentences of the server, the documents and the command line
-  stay as they are, in English or as they were entered. Counts keep Latin digits
-  and take the separators of the language, so a count of a thousand or more now
-  reads `1,234` in English. Nothing changes in the API.
-  The translations were written without a review by native speakers of each language. If a sentence is wrong or awkward, open an issue with the language, the English text and a better wording.
+  Russian and Japanese. A selector in the header chooses, and the change shows
+  at once, without a reload. The page takes the language from `?lang=` in the
+  address, then from the choice kept in the browser, then from the language of
+  the browser, and English is the last resort. Arabic is laid out from right to
+  left. Statuses, roles, steps and the headings of refusals have a name in each
+  language; in English they read as before. Data, the sentences of the server,
+  the documents and the command line stay as they are, in English or as they
+  were entered. Counts keep Latin digits and take the separators of the
+  language, so a count of a thousand or more now reads `1,234` in English.
+  Nothing changes in the API.
+  The translations were written without a review by native speakers of each
+  language. If a sentence is wrong or awkward, open an issue with the language,
+  the English text and a better wording.
 - The order board of the web interface lists the work permits of each order and
   offers their steps (#103). A user who may write requests a permit on a scheduled
   or in-progress order, and issues, declines, withdraws, closes or revokes one.
@@ -62,10 +79,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   answers 409 with `asset.blocking_punch_items`. With the change above, the
   criticality of an asset has an effect too, and the manual says what each one
   does.
-
 - The version that the application reports is always the one of the code that is
   running (#41). `CFM_APP_VERSION` could change it, and is no longer a setting.
-
 - The application does not start with an evidence directory that it cannot use, nor
   with an empty one when the database records stored files (#40). Before, it
   started, `/health` was fine, and the uploads failed or went to the wrong disk.
@@ -94,12 +109,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
-- The web interface no longer puts the API token into the address of the page.
-  Until the page had read its configuration, and for good when it could not,
-  the browser sent the token form itself. **Use token** or Enter then loaded
-  the page again with `?token=` and the token in the address, so the token
-  stood in the address bar, in the browser history and in the access log of the
-  server. The page now takes the form as soon as its script runs, and the
+- The web interface no longer puts the API token into the address of the page
+  (#108). Until the page had read its configuration, and for good when it could
+  not, the browser sent the token form itself. **Use token** or Enter then
+  loaded the page again with `?token=` and the token in the address, so the
+  token stood in the address bar, in the browser history and in the access log
+  of the server. The page now takes the form as soon as its script runs, and the
   token field has no name, so a form that the browser sends itself carries no
   token. Every release from 0.2.0 to 0.3.2 is affected.
   [Upgrading from 0.3.2](docs/admin-guide/13-upgrades.md#a-token-in-an-access-log)
@@ -506,7 +521,8 @@ arrived with a failing test written first and stated limitations.
   data synthetic. Rate limiting, per-site role scoping and database
   migrations were documented as future work.
 
-[Unreleased]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/NishikawaButterfly/critical-facilities-manager/compare/v0.2.0...v0.3.0

@@ -210,7 +210,7 @@ closed, revoked, withdrawn or declined does not count. See
 
 ```
 {"error_code":"maintenance_order.mutual_exclusion_conflict",
- "detail":"Constraint 'UPS redundancy pair' (ca6f1431-…) allows only one of its member assets under maintenance at a time; order 02284d4a-… ('UPS 1 battery string replacement') is already in progress on asset 5b0ecd1a-…."}
+ "detail":"Constraint 'UPS redundancy pair' (1c9830f9-…) allows only one of its member assets under maintenance at a time; order b9451976-… ('UPS 1 battery string replacement') is already in progress on asset 1cbe74a4-…."}
 ```
 
 **Do not work around this.** It exists to stop both halves of a redundant pair
@@ -222,7 +222,7 @@ comes back with a message that names the constraint and nothing else:
 
 ```
 {"error_code":"maintenance_order.mutual_exclusion_conflict",
- "detail":"Constraint 'UPS redundancy pair' (ca6f1431-…) allows only one of its member assets under maintenance at a time; another member asset, on a site your grants do not cover, already has an order in progress. That order is not named here because you may not read it: wait for it to finish, or ask somebody whose grants reach that site."}
+ "detail":"Constraint 'UPS redundancy pair' (1c9830f9-…) allows only one of its member assets under maintenance at a time; another member asset, on a site your grants do not cover, already has an order in progress. That order is not named here because you may not read it: wait for it to finish, or ask somebody whose grants reach that site."}
 ```
 
 Reading the constraint tells you which rule fired, and no more: its membership
@@ -416,7 +416,7 @@ any site.
 
 ```
 HTTP/1.1 429 Too Many Requests
-date: Sun, 27 Dec 2026 00:00:27 GMT
+date: Sat, 02 Jan 2027 01:50:59 GMT
 server: uvicorn
 retry-after: 300
 content-length: 326
