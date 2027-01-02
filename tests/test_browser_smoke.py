@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -777,3 +778,885 @@ def test_the_board_lays_its_columns_out_side_by_side(chromium: Browser, demo: De
         )
         assert len(set(offsets)) > 1, f"every column starts at the same offset: {offsets}"
         screen.assert_browser_stayed_quiet()
+
+
+# --------------------------------------------------------------------------
+# The language of the page
+# --------------------------------------------------------------------------
+
+LANGUAGES = ("en", "es", "zh-Hans", "ar", "de", "hi", "th")
+"""The languages of the page, in the order of its selector."""
+
+LANGUAGE_NAMES = ("English", "Español", "简体中文", "العربية", "Deutsch", "हिन्दी", "ไทย")
+"""What the selector shows for each language, in its own script."""
+
+LANGUAGE_KEY = "cfm.lang"
+"""Where ``i18n.js`` keeps the choice of the reader; the coupling is asserted below."""
+
+BROWSER_LANGUAGES = [
+    ("es-MX", "es"),
+    ("zh-TW", "zh-Hans"),
+    ("ar-EG", "ar"),
+    ("de-CH", "de"),
+    ("hi-IN", "hi"),
+    ("th-TH", "th"),
+    ("fr-FR", "en"),
+]
+"""A language that a browser asks for, and the language that the page then shows."""
+
+POLICY = (
+    "default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self'; "
+    "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+)
+"""A strict content security policy. The page must give it nothing to report.
+
+The application sets no policy of its own, so the tests add this one to the
+document in report-only mode: nothing is blocked, and whatever a host with such
+a policy would refuse is reported to the page. ``'unsafe-eval'`` is there for
+the test driver alone, which evaluates its own waits as strings inside the
+page. The page has no ``eval``, and :mod:`tests.test_web` holds it to that.
+
+``form-action 'none'``: the browser may send no form of the page. A script
+takes each one, and a form that a script takes is not checked against it.
+"""
+
+WATCH_POLICY = """
+window.policyViolations = [];
+document.addEventListener("securitypolicyviolation", (event) => {
+  window.policyViolations.push(`${event.violatedDirective} ${event.blockedURI}`);
+});
+"""
+
+MARKS = ("\u27e6", "\u27e7")
+"""The two marks that wrap each sentence of the pseudo language."""
+
+OWN_TEXT = """() => {
+  const data = "bdi, [dir='auto'], [dir='ltr']:not(html), #language-select";
+  const parts = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentElement.closest(data) === null) {
+      parts.push(node.data);
+    }
+  }
+  for (const name of ["title", "aria-label", "alt", "placeholder"]) {
+    for (const node of document.querySelectorAll(`[${name}]`)) {
+      parts.push(node.getAttribute(name));
+    }
+  }
+  return parts.join("\\n");
+}"""
+"""What the page itself wrote: its text outside the elements that hold data."""
+
+UNMARKED = """([open, close]) => {
+  const data = "bdi, [dir='auto'], [dir='ltr']:not(html), #language-select";
+  const letter = /\\p{L}/u;
+  const problems = [];
+  let depth = 0;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentElement.closest(data) !== null) {
+      continue;
+    }
+    for (const character of node.data) {
+      if (character === open) {
+        depth += 1;
+      } else if (character === close) {
+        depth -= 1;
+      } else if (depth <= 0 && letter.test(character)) {
+        problems.push(`text: ${node.data.trim()}`);
+        break;
+      }
+    }
+  }
+  if (depth !== 0) {
+    problems.push(`marks left open: ${depth}`);
+  }
+  for (const name of ["title", "aria-label", "alt", "placeholder"]) {
+    for (const node of document.querySelectorAll(`[${name}]`)) {
+      const value = node.getAttribute(name);
+      if (!value.startsWith(open) || !value.endsWith(close)) {
+        problems.push(`${name}: ${value}`);
+      }
+    }
+  }
+  return problems;
+}"""
+"""Every word on the page that is neither data nor inside the marks."""
+
+
+def language_file(code: str) -> dict[str, str]:
+    """The sentences of one language, as the page loads them."""
+    path = WEB_DIR / "locales" / f"{code}.json"
+    assert path.is_file(), f"the page has no file for the language {code}"
+    loaded: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
+    return loaded
+
+
+@contextmanager
+def open_in_language(
+    browser: Browser,
+    demo: Demo,
+    *,
+    view: str = "tree",
+    token: str | None = None,
+    query: str = "",
+    stored: str | None = None,
+    locale: str = "en-US",
+    viewport: dict[str, int] | None = None,
+    answers: dict[str, dict[str, str] | Callable[[Route], None]] | None = None,
+    drawn: bool = True,
+) -> Iterator[Screen]:
+    """Load one view as a reader of one language, under the strict policy.
+
+    ``query`` goes into the address, ``stored`` is the choice of an earlier
+    visit and ``locale`` is the language of the browser. ``answers`` replaces
+    the files that the page asks for, by the pattern of their address, with
+    the sentences to give or with what answers the request. ``drawn`` says
+    whether to wait for the view.
+    """
+    context = browser.new_context(viewport=viewport or VIEWPORT, locale=locale)
+    context.set_default_timeout(RENDER_TIMEOUT_MS)
+    try:
+        script = WATCH_POLICY
+        for key, value in ((TOKEN_KEY, token), (LANGUAGE_KEY, stored)):
+            if value is not None:
+                script += f"window.localStorage.setItem({json.dumps(key)}, {json.dumps(value)});"
+        context.add_init_script(script)
+        page = context.new_page()
+        screen = Screen(page=page)
+
+        def record_uncaught(error: Error) -> None:
+            screen.uncaught.append(f"{error.name}: {error.message}")
+
+        def record_console(message: ConsoleMessage) -> None:
+            if message.type == "error":
+                screen.logged.append(message.text)
+
+        def is_the_document(address: str) -> bool:
+            return address.split("#", maxsplit=1)[0].split("?", maxsplit=1)[0].endswith("/ui/")
+
+        def with_policy(route: Route) -> None:
+            response = route.fetch()
+            headers = {**response.headers, "content-security-policy-report-only": POLICY}
+            route.fulfill(response=response, headers=headers)
+
+        def answer_with(body: dict[str, str]) -> Callable[[Route], None]:
+            return lambda route: route.fulfill(json=body)
+
+        page.on("pageerror", record_uncaught)
+        page.on("console", record_console)
+        page.route(is_the_document, with_policy)
+        for pattern, body in (answers or {}).items():
+            page.route(pattern, body if callable(body) else answer_with(body))
+        page.goto(f"{demo.base_url}/ui/{query}#/{view}", wait_until="load")
+        if drawn:
+            wait_for_view(page, view)
+        yield screen
+    finally:
+        context.close()
+
+
+def stored_language(page: Page) -> str | None:
+    """The choice that the page keeps for the next visit, if it keeps one."""
+    stored: str | None = page.evaluate("(key) => window.localStorage.getItem(key)", LANGUAGE_KEY)
+    return stored
+
+
+def assert_language(page: Page, code: str) -> None:
+    """The document, the selector and one sentence say which language is shown."""
+    messages = language_file(code)
+    html = page.locator("html")
+    assert html.get_attribute("lang") == code
+    assert html.get_attribute("dir") == ("rtl" if code == "ar" else "ltr")
+
+    select = page.locator("#language-select")
+    assert select.evaluate("(node) => node.tagName") == "SELECT"
+    assert select.input_value() == code
+    options = select.locator("option")
+    assert options.evaluate_all("(nodes) => nodes.map((node) => node.value)") == list(LANGUAGES)
+    assert options.evaluate_all("(nodes) => nodes.map((node) => node.lang)") == list(LANGUAGES)
+    assert options.evaluate_all("(nodes) => nodes.map((node) => node.textContent)") == list(
+        LANGUAGE_NAMES
+    )
+
+    # A visible label, with an icon that a screen reader passes over.
+    label = page.locator("label[for='language-select']")
+    assert label.is_visible()
+    assert label.inner_text().strip() == messages["language.label"]
+    assert label.locator("svg[aria-hidden='true']").count() == 1
+    assert select.evaluate("(node) => node.labels.length") == 1
+
+    assert page.locator("a[data-view='tree']").inner_text() == messages["nav.tree"]
+
+
+def address_of(page: Page) -> str:
+    """The address of the page, as the page itself has it at this moment."""
+    return str(page.evaluate("() => window.location.href"))
+
+
+NOTE = """(node) => ({
+  hidden: node.hidden,
+  drawn: window.getComputedStyle(node).display !== "none",
+  text: node.textContent,
+  height: node.getBoundingClientRect().height,
+})"""
+"""What the note next to the selector is, for a reader and for a screen reader."""
+
+
+def assert_the_note_says(page: Page, sentence: str) -> None:
+    """The note next to the selector holds one sentence, or nothing at all.
+
+    It is a live region, and a screen reader announces what comes into a
+    region that it already knows. So the note is in the page from the start
+    and is never hidden. With nothing to say it is empty and takes no room.
+    """
+    note = page.locator("#language-note")
+    assert note.count() == 1
+    assert note.get_attribute("role") == "status"
+    state = note.evaluate(NOTE)
+    assert state["hidden"] is False
+    assert state["drawn"] is True
+    assert state["text"].strip() == sentence
+    if sentence:
+        assert note.is_visible()
+        assert state["height"] > 0
+    else:
+        assert state["text"] == ""
+        assert state["height"] == 0
+
+
+def assert_nothing_reported(screen: Screen) -> None:
+    """Nothing thrown, nothing logged, and nothing that the policy would refuse."""
+    screen.assert_browser_stayed_quiet()
+    assert screen.page.evaluate("() => window.policyViolations") == []
+
+
+def english_left(page: Page, code: str) -> list[str]:
+    """The English sentences that the page still shows in another language.
+
+    A sentence is looked for by its parts between the placeholders. A part is
+    passed over when it is short, or when the language keeps it as it is.
+    """
+    english = language_file("en")
+    messages = language_file(code)
+    shown = str(page.evaluate(OWN_TEXT))
+    left = []
+    for key, sentence in english.items():
+        translated = messages.get(key, sentence)
+        if translated == sentence:
+            continue
+        for part in re.split(r"\{[a-z_]+\}", sentence):
+            text = part.strip()
+            if len(text) >= 12 and text not in translated and text in shown:
+                left.append(f"{key}: {text}")
+    return left
+
+
+def test_the_language_key_stored_here_is_the_one_the_page_reads() -> None:
+    """This module writes the choice straight into storage; keep that honest."""
+    source = (WEB_DIR / "i18n.js").read_text(encoding="utf-8")
+    assert f'export const STORAGE_KEY = "{LANGUAGE_KEY}"' in source
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_the_address_chooses_the_language_of_every_view(
+    chromium: Browser, demo: Demo, code: str
+) -> None:
+    """``?lang=`` gives the page in that language, and no view keeps an English sentence."""
+    address = f"?lang={code}"
+    engineer = demo.tokens[SEED_ENGINEER]
+    with open_in_language(chromium, demo, token=engineer, query=address) as screen:
+        page = screen.page
+        assert_language(page, code)
+        for view in VIEW_ROOTS:
+            page.click(f"a[data-view='{view}']")
+            wait_for_view(page, view)
+            assert page.locator(VIEW_LANDMARKS[view]).count() > 0, view
+            left = english_left(page, code)
+            assert left == [], f"{view} still shows English: {left}"
+        assert_nothing_reported(screen)
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_a_choice_redraws_the_page_in_place_and_survives_a_reload(
+    chromium: Browser, demo: Demo, code: str
+) -> None:
+    """The selector changes every text without a reload and keeps what the reader had."""
+    # A language without its file cannot be chosen: say so at once, not after a wait.
+    language_file(code)
+    with open_in_language(chromium, demo, token=demo.tokens[SEED_ENGINEER]) as screen:
+        page = screen.page
+        page.evaluate("() => { window.neverReloaded = true; }")
+        asset = page.locator("#tree-root .asset-button").first
+        asset.click()
+        chosen = asset.locator(".node-name").inner_text()
+        page.fill("#token-input", "typed and not sent")
+
+        page.select_option("#language-select", code)
+        page.wait_for_function("(code) => document.documentElement.lang === code", arg=code)
+        assert_language(page, code)
+        assert page.evaluate("() => window.neverReloaded") is True
+        assert page.input_value("#token-input") == "typed and not sent"
+        assert asset.get_attribute("aria-pressed") == "true"
+        assert chosen in page.locator("#asset-detail h3").inner_text()
+        assert english_left(page, code) == []
+        if code != "en":
+            assert stored_language(page) == code
+
+        page.reload(wait_until="load")
+        wait_for_view(page, "tree")
+        assert_language(page, code)
+        assert_nothing_reported(screen)
+
+
+def answer(status: int, body: str) -> Callable[[Route], None]:
+    """Give a request this status and this body, declared as JSON."""
+    return lambda route: route.fulfill(status=status, content_type="application/json", body=body)
+
+
+UNREADABLE: dict[str, Callable[[Route], None]] = {
+    "missing": answer(404, '{"detail": "Not Found"}'),
+    "refused": answer(503, "Service Unavailable"),
+    "not JSON": answer(200, "<html>a page of the proxy</html>"),
+    "not sentences": answer(200, "null"),
+    "an error object": answer(200, '{"error": "not found"}'),
+    "an empty object": answer(200, "{}"),
+    "a failed request": lambda route: route.abort(),
+}
+"""The ways in which a language file cannot be read, each by what answers the request."""
+
+SELECTOR_SHOWS = "(code) => document.getElementById('language-select').value === code"
+"""Whether the selector shows one language."""
+
+DOCUMENT_IS_IN = "(code) => document.documentElement.lang === code"
+"""Whether the document is in one language."""
+
+
+@pytest.mark.parametrize("unreadable", list(UNREADABLE.values()), ids=list(UNREADABLE))
+def test_a_language_whose_file_cannot_be_read_leaves_the_language_in_use_and_says_so(
+    chromium: Browser, demo: Demo, unreadable: Callable[[Route], None]
+) -> None:
+    """The address names Spanish, the reader chooses German, and its file cannot be read.
+
+    The page stays in Spanish, says so in Spanish next to the selector, puts
+    the selector back, keeps nothing and asks for the file again at the next
+    choice. The address still names Spanish, so a reload gives Spanish. Once
+    the file can be read the page is in German, the sentence is gone, the
+    choice is kept and the address names no language.
+    """
+    asked: list[str] = []
+    readable: list[bool] = []
+
+    def german(route: Route) -> None:
+        asked.append(route.request.url)
+        if readable:
+            route.continue_()
+        else:
+            unreadable(route)
+
+    answers: dict[str, dict[str, str] | Callable[[Route], None]] = {"**/ui/locales/de.json": german}
+    with open_in_language(chromium, demo, query="?lang=es", answers=answers) as screen:
+        page = screen.page
+        spanish = language_file("es")
+        assert_language(page, "es")
+        assert_the_note_says(page, "")
+
+        for times in (1, 2):
+            page.select_option("#language-select", "de")
+            # The selector goes back to Spanish once the file has failed to load.
+            page.wait_for_function(SELECTOR_SHOWS, arg="es")
+            assert len(asked) == times, asked
+            assert_language(page, "es")
+            assert page.locator("label[for='token-input']").inner_text() == spanish["token.label"]
+            assert_the_note_says(page, spanish["language.unavailable"])
+            assert stored_language(page) is None
+            assert "lang=es" in address_of(page)
+
+        # The choice did not work, so the address chooses as it did before.
+        page.reload(wait_until="load")
+        wait_for_view(page, "tree")
+        assert len(asked) == 2, asked
+        assert_language(page, "es")
+        assert_the_note_says(page, "")
+        assert stored_language(page) is None
+
+        readable.append(True)
+        page.select_option("#language-select", "de")
+        page.wait_for_function(DOCUMENT_IS_IN, arg="de")
+        assert len(asked) == 3, asked
+        assert_language(page, "de")
+        assert_the_note_says(page, "")
+        assert stored_language(page) == "de"
+        assert "lang=" not in address_of(page)
+        assert screen.uncaught == [], screen.uncaught
+        assert page.evaluate("() => window.policyViolations") == []
+
+
+@pytest.mark.parametrize(
+    ("query", "stored"), [("?lang=de", None), ("", "de")], ids=["the address", "the stored choice"]
+)
+def test_a_language_that_cannot_be_read_as_the_page_starts_gives_english_and_says_so(
+    chromium: Browser, demo: Demo, query: str, stored: str | None
+) -> None:
+    """The address or an earlier visit names German, and the German file cannot be read.
+
+    The page starts in English with the sentence in English, and keeps nothing
+    new. A language that loads takes the sentence away.
+    """
+    answers: dict[str, dict[str, str] | Callable[[Route], None]] = {
+        "**/ui/locales/de.json": UNREADABLE["missing"]
+    }
+    with open_in_language(chromium, demo, query=query, stored=stored, answers=answers) as screen:
+        page = screen.page
+        assert_language(page, "en")
+        assert_the_note_says(page, language_file("en")["language.unavailable"])
+        assert stored_language(page) == stored
+
+        page.select_option("#language-select", "es")
+        page.wait_for_function(DOCUMENT_IS_IN, arg="es")
+        assert "lang=" not in address_of(page)
+        assert_language(page, "es")
+        assert_the_note_says(page, "")
+        assert stored_language(page) == "es"
+        assert screen.uncaught == [], screen.uncaught
+        assert page.evaluate("() => window.policyViolations") == []
+
+
+TEXT_NOT_LOADED = "The text of the page could not be loaded. Reload the page."
+"""What the page says when it cannot read its English sentences."""
+
+CONTROLS_SWITCHED_ON = """() => {
+  const controls = document.querySelectorAll("a[href], button, input, select, textarea");
+  return Array.from(controls)
+    .filter((node) => node.checkVisibility() && node.disabled !== true)
+    .map((node) => node.id || node.getAttribute("data-view") || node.className || node.tagName);
+}"""
+"""The controls that a reader can see and use."""
+
+
+@pytest.mark.parametrize("unreadable", list(UNREADABLE.values()), ids=list(UNREADABLE))
+def test_english_that_cannot_be_read_asks_for_a_reload_and_switches_the_page_off(
+    chromium: Browser, demo: Demo, unreadable: Callable[[Route], None]
+) -> None:
+    """One sentence, no name of an entry, no control to use; a reload brings the page back.
+
+    The address names Arabic, and the page keeps to what its markup says:
+    English, left to right, and a selector with no language to choose.
+    """
+    answers: dict[str, dict[str, str] | Callable[[Route], None]] = {
+        "**/ui/locales/en.json": unreadable
+    }
+    with open_in_language(chromium, demo, query="?lang=ar", answers=answers, drawn=False) as screen:
+        page = screen.page
+        banner = page.locator("#banner")
+        banner.wait_for(state="visible")
+        assert banner.inner_text().strip() == TEXT_NOT_LOADED
+
+        shown = page.locator("body").inner_text()
+        assert [key for key in language_file("en") if key in shown] == []
+        assert page.evaluate(CONTROLS_SWITCHED_ON) == []
+        assert page.locator("#language-select").is_disabled()
+        assert page.locator("#language-select option").count() == 0
+        assert page.locator("#token-input").is_disabled()
+        assert page.locator("section.view:visible").count() == 0
+        assert page.locator("html").get_attribute("lang") == "en"
+        assert page.locator("html").get_attribute("dir") in (None, "ltr")
+        assert stored_language(page) is None
+        assert screen.uncaught == [], screen.uncaught
+
+        # Nothing is kept, so a reload asks for the file again.
+        page.unroute("**/ui/locales/en.json")
+        page.reload(wait_until="load")
+        wait_for_view(page, "tree")
+        assert_language(page, "ar")
+        assert page.locator("#banner").is_hidden()
+        assert page.locator("#language-select").is_enabled()
+        assert page.locator("#token-input").is_enabled()
+        switched_on = page.evaluate(CONTROLS_SWITCHED_ON)
+        assert {"language-select", "token-input", "token-forget", "tree", "board", "audit"} <= set(
+            switched_on
+        )
+        assert screen.uncaught == []
+
+
+def test_nothing_can_be_used_until_the_english_text_has_arrived(
+    chromium: Browser, demo: Demo
+) -> None:
+    """The answer with the English sentences is held back, and the page waits for it.
+
+    Until it comes no control is on, the selector has no language to choose,
+    no view is drawn and the browser has nothing to report. Then the page is
+    drawn in English, with its controls on.
+    """
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    answers: dict[str, dict[str, str] | Callable[[Route], None]] = {"**/ui/locales/en.json": hold}
+    with open_in_language(chromium, demo, answers=answers, drawn=False) as screen:
+        page = screen.page
+        for _ in range(RENDER_TIMEOUT_MS // 50):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        (route,) = held
+
+        assert page.evaluate(CONTROLS_SWITCHED_ON) == []
+        assert page.locator("#language-select").is_disabled()
+        assert page.locator("#language-select option").count() == 0
+        assert page.locator("#token-input").is_disabled()
+        assert page.locator("section.view:visible").count() == 0
+        assert page.locator("#banner").is_hidden()
+        assert stored_language(page) is None
+        assert_nothing_reported(screen)
+
+        route.continue_()
+        wait_for_view(page, "tree")
+        assert_language(page, "en")
+        assert page.locator("#banner").is_hidden()
+        assert_the_note_says(page, "")
+        assert page.locator("#language-select").is_enabled()
+        assert page.locator("#token-input").is_enabled()
+        switched_on = page.evaluate(CONTROLS_SWITCHED_ON)
+        assert {"language-select", "token-input", "token-forget", "tree", "board", "audit"} <= set(
+            switched_on
+        )
+        assert stored_language(page) is None
+        assert_nothing_reported(screen)
+
+
+def test_a_page_whose_scripts_do_not_run_offers_nothing_to_use(
+    chromium: Browser, demo: Demo
+) -> None:
+    """The markup is the safe state, and a script switches the page on.
+
+    The browser runs no script here, as for a page whose scripts never load.
+    No control is on, no tab and no view is drawn, and nothing is stored.
+    """
+    context = chromium.new_context(viewport=VIEWPORT, java_script_enabled=False)
+    context.set_default_timeout(RENDER_TIMEOUT_MS)
+    try:
+        page = context.new_page()
+        page.goto(f"{demo.base_url}/ui/?lang=es#/board", wait_until="load")
+
+        controls = page.locator("button, input, select, textarea")
+        assert controls.count() >= 4
+        assert (
+            controls.evaluate_all("(nodes) => nodes.filter((node) => !node.disabled).length") == 0
+        )
+        assert page.evaluate(CONTROLS_SWITCHED_ON) == []
+        assert page.locator("#language-select option").count() == 0
+        assert page.locator("a.skip-link").is_hidden()
+        assert page.locator("nav.tabs").is_hidden()
+        assert page.locator("a:visible").count() == 0
+        assert page.locator("section.view").count() == len(VIEW_ROOTS)
+        assert page.locator("section.view:visible").count() == 0
+        assert page.locator("#banner").is_hidden()
+        assert page.locator("html").get_attribute("lang") == "en"
+        assert page.evaluate("() => window.localStorage.length") == 0
+    finally:
+        context.close()
+
+
+def test_a_file_that_arrives_late_does_not_replace_a_later_choice(
+    chromium: Browser, demo: Demo
+) -> None:
+    """The reader chooses German and, while its file is on its way, Spanish.
+
+    The German file is held back and arrives once the page is in Spanish. The
+    page is and stays in Spanish: the document, a label and the selector. It
+    keeps Spanish for the next visit, says nothing next to the selector, and
+    the browser has nothing to report.
+    """
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    answers: dict[str, dict[str, str] | Callable[[Route], None]] = {"**/ui/locales/de.json": hold}
+    with open_in_language(chromium, demo, answers=answers) as screen:
+        page = screen.page
+        spanish = language_file("es")
+        assert_language(page, "en")
+
+        page.select_option("#language-select", "de")
+        for _ in range(RENDER_TIMEOUT_MS // 50):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        (route,) = held
+        page.select_option("#language-select", "es")
+        page.wait_for_function(DOCUMENT_IS_IN, arg="es")
+        assert_language(page, "es")
+
+        with page.expect_response("**/ui/locales/de.json") as late:
+            route.continue_()
+        late.value.finished()
+        # The answer is there. Give the page the time to take it, were it to.
+        page.wait_for_timeout(500)
+
+        assert_language(page, "es")
+        assert page.locator("label[for='token-input']").inner_text() == spanish["token.label"]
+        assert stored_language(page) == "es"
+        assert_the_note_says(page, "")
+        assert_nothing_reported(screen)
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_the_address_wins_over_the_stored_choice(chromium: Browser, demo: Demo, code: str) -> None:
+    """The address chooses for this visit, and leaves the stored choice as it was."""
+    stored = "de" if code == "en" else "en"
+    address = f"?lang={code}"
+    with open_in_language(chromium, demo, query=address, stored=stored, locale="th-TH") as screen:
+        assert_language(screen.page, code)
+        assert stored_language(screen.page) == stored
+        assert_nothing_reported(screen)
+
+
+def test_the_stored_choice_wins_over_the_language_of_the_browser(
+    chromium: Browser, demo: Demo
+) -> None:
+    with open_in_language(chromium, demo, stored="en", locale="de-CH") as screen:
+        assert_language(screen.page, "en")
+        assert_nothing_reported(screen)
+
+
+@pytest.mark.parametrize(("locale", "code"), BROWSER_LANGUAGES)
+def test_the_language_of_the_browser_is_the_default(
+    chromium: Browser, demo: Demo, locale: str, code: str
+) -> None:
+    """Without an address and without a stored choice, the browser says which language."""
+    with open_in_language(chromium, demo, locale=locale) as screen:
+        assert_language(screen.page, code)
+        assert stored_language(screen.page) is None
+        assert_nothing_reported(screen)
+
+
+@pytest.mark.parametrize("width", [1280, 375])
+def test_arabic_mirrors_the_page_without_a_sideways_scroll(
+    chromium: Browser, demo: Demo, width: int
+) -> None:
+    """Right to left, on a desk and on a phone, no view is wider than its window."""
+    viewport = {"width": width, "height": 900}
+    engineer = demo.tokens[SEED_ENGINEER]
+    with open_in_language(
+        chromium, demo, token=engineer, query="?lang=ar", viewport=viewport
+    ) as screen:
+        page = screen.page
+        assert_language(page, "ar")
+        for view in VIEW_ROOTS:
+            page.click(f"a[data-view='{view}']")
+            wait_for_view(page, view)
+            overflow = page.evaluate(
+                "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
+            )
+            assert overflow <= 0, f"{view} is {overflow}px wider than a window of {width}px"
+        assert_nothing_reported(screen)
+
+
+VALUES_AND_WHAT_FOLLOWS = """(root) => {
+    const letter = /\\p{L}/u;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const found = [];
+    for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+        const data = text.data;
+        const box = (start, end) => {
+            const range = document.createRange();
+            range.setStart(text, start);
+            range.setEnd(text, end);
+            const rect = range.getBoundingClientRect();
+            return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+        };
+        let from = data.indexOf("\\u2068");
+        while (from !== -1) {
+            const to = data.indexOf("\\u2069", from);
+            if (to === -1) {
+                break;
+            }
+            let next = to + 1;
+            while (next < data.length && !letter.test(data[next])) {
+                next += 1;
+            }
+            let last = next;
+            while (last < data.length && letter.test(data[last])) {
+                last += 1;
+            }
+            if (to > from + 1 && last > next) {
+                found.push({
+                    value: data.slice(from + 1, to),
+                    after: data.slice(next, last),
+                    valueBox: box(from + 1, to),
+                    endBox: box(to - 1, to),
+                    afterBox: box(next, next + 1),
+                });
+            }
+            from = data.indexOf("\\u2068", to);
+        }
+    }
+    return found;
+}"""
+"""Each value that a sentence holds apart, the word after it, and where they are drawn.
+
+``valueBox`` is the whole value, ``endBox`` its last character and ``afterBox``
+the first character of the word after it: a value of two words can break
+over two lines, and its last character says on which line it ends.
+"""
+
+
+def test_arabic_draws_a_value_before_the_text_that_follows_it(
+    chromium: Browser, demo: Demo
+) -> None:
+    """A count in Latin digits keeps its place in a sentence that runs from right to left.
+
+    The value stands between U+2068 and U+2069, and the word after it is drawn
+    to the left of the whole value on the line where the value ends, or below
+    that line when the line breaks there.
+    """
+    engineer = demo.tokens[SEED_ENGINEER]
+    with open_in_language(chromium, demo, token=engineer, query="?lang=ar") as screen:
+        page = screen.page
+        assert_language(page, "ar")
+        measured = 0
+        for view in VIEW_ROOTS:
+            page.click(f"a[data-view='{view}']")
+            wait_for_view(page, view)
+            for found in page.locator("body").evaluate(VALUES_AND_WHAT_FOLLOWS):
+                value, end, after = found["valueBox"], found["endBox"], found["afterBox"]
+                if end["right"] - end["left"] <= 0 or after["right"] - after["left"] <= 0:
+                    continue  # not on screen
+                measured += 1
+                where = f"{view}: {found['value']!r} then {found['after']!r}"
+                if abs(after["top"] - end["top"]) >= 4:
+                    assert after["top"] >= end["bottom"] - 4, where
+                elif abs(value["top"] - end["top"]) < 4 and value["bottom"] - end["bottom"] < 4:
+                    assert after["right"] <= value["left"] + 1, where
+                else:
+                    assert after["right"] <= end["right"] + 1, where
+        assert measured > 0, "no sentence of the page held a value apart"
+        assert_nothing_reported(screen)
+
+
+@pytest.mark.parametrize("code", ["en", "ar"])
+def test_a_column_heading_names_its_status_once_and_then_the_value_of_the_api(
+    chromium: Browser, demo: Demo, code: str
+) -> None:
+    """The heading of a board column ends with the value that the API uses, as code.
+
+    A badge there would show the name of the status a second time in a
+    translated page, so the heading holds no badge in any language.
+    """
+    engineer = demo.tokens[SEED_ENGINEER]
+    with open_in_language(
+        chromium, demo, view="board", token=engineer, query=f"?lang={code}"
+    ) as screen:
+        page = screen.page
+        assert_language(page, code)
+        heading = page.locator("#column-in_progress")
+        heading.wait_for()
+        value = heading.locator("code")
+        assert value.text_content() == "in_progress"
+        assert value.get_attribute("dir") == "ltr"
+        assert heading.locator(".badge").count() == 0
+        name = language_file(code)["board.column.in_progress"]
+        assert (heading.text_content() or "").count(name) == 1
+        assert_nothing_reported(screen)
+
+
+SCREENSHOT_DIR = os.environ.get("CFM_SCREENSHOT_DIR")
+"""Where the pictures of the page go. CI keeps them as an artifact of the run."""
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_each_language_is_photographed_for_a_reader_to_look_at(
+    chromium: Browser, demo: Demo, tmp_path: Path, code: str
+) -> None:
+    """A picture of every view in every language, the whole page, 1280 pixels wide.
+
+    No test can say whether a page reads well, so a person looks at these.
+    """
+    folder = Path(SCREENSHOT_DIR) if SCREENSHOT_DIR else tmp_path / "pictures"
+    folder.mkdir(parents=True, exist_ok=True)
+    engineer = demo.tokens[SEED_ENGINEER]
+    with open_in_language(chromium, demo, token=engineer, query=f"?lang={code}") as screen:
+        page = screen.page
+        assert_language(page, code)
+        for view in VIEW_ROOTS:
+            page.click(f"a[data-view='{view}']")
+            wait_for_view(page, view)
+            picture = folder / f"{code}-{view}.png"
+            page.screenshot(path=str(picture), full_page=True)
+            assert picture.stat().st_size > 0, picture.name
+        assert_nothing_reported(screen)
+
+
+def test_every_text_of_the_page_comes_from_the_language_file(chromium: Browser, demo: Demo) -> None:
+    """The page is given a pseudo language, and nothing on it may be left outside.
+
+    The request for the language file is answered with the English sentences,
+    each one between two marks. Every word that the page then shows is inside
+    the marks or is data: a title, a name, a scope, an identifier, a number or
+    a sentence of the server, each in an element that says so. A sentence that
+    the markup or a script still held as a literal has no marks and fails here.
+    """
+    opened, closed = MARKS
+    english = language_file("en")
+    pseudo = {key: f"{opened}{sentence}{closed}" for key, sentence in english.items()}
+    answers = {"**/ui/locales/en.json": pseudo}
+
+    def unmarked(page: Page) -> list[str]:
+        return list(page.evaluate(UNMARKED, list(MARKS)))
+
+    with open_in_language(
+        chromium, demo, token=demo.tokens[SEED_ENGINEER], answers=answers
+    ) as screen:
+        page = screen.page
+        # The title is the name that the server gives the installation.
+        named = httpx.get(f"{demo.base_url}/ui/config.json").json()["app_name"]
+        assert page.title() == named
+        assert opened in page.locator("a[data-view='tree']").inner_text()
+        page.locator("#tree-root .asset-button").first.click()
+        page.locator("#asset-detail dl").wait_for()
+        assert unmarked(page) == []
+
+        page.click("a[data-view='board']")
+        wait_for_view(page, "board")
+        card = page.locator("article.card", has_text=SCHEDULED_ORDER)
+        request = pseudo["action.permit.request"]
+        card.get_by_role("button", name=request, exact=True).click()
+        card.locator("form").wait_for()
+        assert unmarked(page) == []
+        # The API refuses this start, so the card shows a refusal with its code.
+        card.get_by_role("button", name=pseudo["action.order.start"], exact=True).click()
+        card.locator(".message.level-error").wait_for()
+        assert "maintenance_order.permit_required" in card.inner_text()
+        assert unmarked(page) == []
+
+        page.click("a[data-view='audit']")
+        wait_for_view(page, "audit")
+        assert page.locator(VIEW_LANDMARKS["audit"]).count() > 0
+        assert unmarked(page) == []
+        assert screen.uncaught == [], screen.uncaught
+        assert page.evaluate("() => window.policyViolations") == []
+
+    with open_in_language(
+        chromium, demo, view="board", token=demo.tokens[SEED_VIEWER], answers=answers
+    ) as screen:
+        assert screen.page.locator("#board-root article.card").count() > 0
+        assert unmarked(screen.page) == []
+        assert_nothing_reported(screen)
+
+    with open_in_language(chromium, demo, answers=answers) as screen:
+        page = screen.page
+        assert unmarked(page) == []
+        page.fill("#token-input", "not-a-real-token")
+        page.click("#token-form button[type='submit']")
+        page.locator("#banner").wait_for(state="visible")
+        assert "auth.invalid_token" in page.locator("#banner").inner_text()
+        assert unmarked(page) == []
+        assert screen.uncaught == [], screen.uncaught
+        # The form was sent and a script took it: `form-action 'none'` has nothing to report.
+        assert page.evaluate("() => window.policyViolations") == []

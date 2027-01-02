@@ -218,4 +218,29 @@ jobs:
         # having run anything.
         env:
           CFM_REQUIRE_BROWSER: "1"
+          CFM_SCREENSHOT_DIR: ${{ runner.temp }}/pages
         run: python -m pytest -m browser
+
+      - name: Keep the pictures of the page in each language
+        # The whole page of every view, 1280 pixels wide. No test can say
+        # whether a translated page reads well, so a person looks at these.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-in-each-language
+          path: ${{ runner.temp }}/pages
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Set up Node
+        # The language logic of the page is one module without a document,
+        # so Node runs the file that the browser loads. It has no dependency.
+        if: ${{ !cancelled() }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Test the language logic
+        if: ${{ !cancelled() }}
+        # A pattern and not the directory: Node 22 takes a directory for a module.
+        run: node --test "tests/js/*.test.mjs"
