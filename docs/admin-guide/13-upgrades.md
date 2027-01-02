@@ -24,6 +24,9 @@ Database and evidence directory, together, with the service stopped
   0004 (head)
   ```
 
+  Releases before 0.4.0 have no `cfm` command. In the checkout of one, run
+  `alembic current`.
+
 ### 2. Install the new code
 
 ```
@@ -73,7 +76,7 @@ trail writable.
 
 ```
 $ curl -s $API/health
-{"status":"ok","version":"0.3.2","database":"ok","evidence":"ok"}
+{"status":"ok","version":"0.4.0","database":"ok","evidence":"ok"}
 ```
 
 Then four checks that between them touch every subsystem:
@@ -137,7 +140,7 @@ Sites that would read more or fewer records than now:
   CAMP-B: 0 more, 4 fewer
 
 spans_transfer (1):
-  maintenance_orders ac82c118-98be-4608-9b69-1b2f051c8ee6: CAMP-B (open_work)
+  maintenance_orders 590681ae-0eb0-42a9-8aad-ea7f34d677b6: CAMP-B (open_work)
 
 Evidence attachments, by where their declaration comes from:
   none
@@ -206,9 +209,9 @@ changes anything:
 ```
 $ cfm db upgrade head
 FAILED: Refusing to upgrade to 0006: the data names no site for some records (3), and nothing has been changed. See 'Upgrading to 0.3.1' in docs/admin-guide/13-upgrades.md.
-maintenance_orders c1d56e76-bac4-423d-b74e-ec1061329e82: asset ce6c7463-c796-44ca-bd5c-d434841bfb2d is not there, or not on a site
-maintenance_orders 0b6d4b45-b247-4702-85e1-faf3597b3984: asset ce6c7463-c796-44ca-bd5c-d434841bfb2d is not there, or not on a site
-incidents 0d3d0ef5-3373-4f59-bdde-49be9592a3a4: asset ce6c7463-c796-44ca-bd5c-d434841bfb2d is not there, or not on a site
+maintenance_orders 547c60ae-9b1c-462f-a9eb-8a44d6521109: asset 890183ca-e9df-47f7-a3a8-01ed6bea32ee is not there, or not on a site
+maintenance_orders 8132d54d-2288-46a6-835a-0c0b11889e8b: asset 890183ca-e9df-47f7-a3a8-01ed6bea32ee is not there, or not on a site
+incidents 8e079314-d67c-49bd-84d6-2bf89ca6c64d: asset 890183ca-e9df-47f7-a3a8-01ed6bea32ee is not there, or not on a site
 ```
 
 The application never deletes an asset, so somebody removed the row by hand. Put
@@ -264,7 +267,7 @@ If two sites share a code already, the upgrade stops before it changes anything:
 ```
 $ cfm db upgrade head
 FAILED: Refusing to upgrade to 0009: some sites share a code (1), and nothing has been changed. See 'Upgrading from 0.3.1' in docs/admin-guide/13-upgrades.md.
-CAMP-A: 95419bc3-c426-4937-bc88-bf7b9fd63743, d47606b8-83b8-4cd4-82ec-627f749fe0a5
+CAMP-A: 264100a6-33b5-49aa-b5e1-0a61e9f1e404, 4d58bc0b-e7e1-447e-90ed-54ee706cf572
 ```
 
 This query finds them before you stop the service, on SQLite as on PostgreSQL:
@@ -317,6 +320,9 @@ may also have been issued before the cancellation, which releases until 0.3.2
 allowed.
 
 ## Upgrading from 0.3.2
+
+0.4.0 has no migration: the database stays at `0009`. What changes is in the sections
+below.
 
 ### Names that are no setting
 
@@ -426,7 +432,7 @@ or a punch item, because what they added would be lost:
 
 ```
 $ cfm db downgrade 0006
-FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (69). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
+FAILED: Refusing to downgrade 0007: the site that audit entries concern would be lost (72). Restore the backup taken before the upgrade instead (docs/admin-guide/13-upgrades.md).
 ```
 
 On a database without any, `cfm db downgrade base` runs, and leaves
@@ -467,7 +473,7 @@ same four checks.
 ## A checklist you can copy
 
 ```
-[ ] Note the current version and `cfm db current`
+[ ] Note the current version and `cfm db current` (before 0.4.0: `alembic current`)
 [ ] From 0.3.1 or earlier: look for sites that share a code
 [ ] Stop the service
 [ ] Back up the database AND the evidence directory

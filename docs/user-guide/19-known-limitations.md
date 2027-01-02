@@ -99,7 +99,7 @@ Nothing else can:
   language, and the detail under it is the server's own.
 - Data is never translated. A title entered in English is shown in English on an
   Arabic page.
-- Dates and times have one form in every language, `2026-12-27 00:00:05 UTC`.
+- Dates and times have one form in every language, `2027-01-02 01:50:20 UTC`.
 - On the Arabic page, JSON, identifiers, error codes, dates and numbers keep
   left to right while the rest mirrors.
 - No language can be added without a new file in the package, and the page has

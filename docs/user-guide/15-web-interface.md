@@ -17,9 +17,8 @@ moving that permit through its own states.
 The three screenshots are from release 0.2.0, whose number they show. In the one
 of the audit timeline, the entries lack the line that says what they concern. The
 one of the order board shows no permits and no **Request permit** button. The
-text describes release 0.3.2, and the permits on the board and the choice of
-language, which are not released yet. The screenshots show neither the
-**Language** selector nor a page in another language.
+text describes release 0.4.0. The screenshots show neither the **Language** selector
+nor a page in another language.
 
 ## The header
 
@@ -27,7 +26,7 @@ Present on every view.
 
 | Element | What it does |
 |---------|--------------|
-| Title and version | Read from the running service — `version 0.3.2 - API at /api/v1` |
+| Title and version | Read from the running service — `version 0.4.0 - API at /api/v1` |
 | **API token** field | Where you paste your token. Masked as a password field. |
 | **Use token** | Applies it: confirms the identity and reloads the current view |
 | **Forget token** | Removes it from the browser and clears the view |
@@ -111,7 +110,7 @@ and the API is not told.
 - The sentences of the server. Under the heading of a refusal, the detail is in
   English and the error code is as the API sent it. Quote both when you ask for
   help.
-- Dates and times. They read `2026-12-27 00:00:05 UTC` in every language: the
+- Dates and times. They read `2027-01-02 01:50:20 UTC` in every language: the
   Gregorian calendar, year first, in UTC.
 - What you type, and the JSON of an audit entry.
 - This manual, the administrator guide, the API with its documentation, and the
@@ -154,12 +153,12 @@ UPS-C-01 - UPS System 1
 Status          operational
 Criticality     critical
 Type            ups
-Site            c93a3f77-9529-476e-8c2d-74250e9daf0c
+Site            4e8736b8-1dd7-4852-8fa7-98890c008028
 Location        L1-ELEC - Electrical Room 1A
 Location kind   room
-Asset id        5b0ecd1a-d74a-477e-8866-95f35a49b81c
-Created         2026-12-27 00:00:05 UTC
-Updated         2026-12-27 00:00:14 UTC
+Asset id        1cbe74a4-fbc4-4954-a114-efaa90f22e4d
+Created         2027-01-02 01:50:20 UTC
+Updated         2027-01-02 01:50:37 UTC
 ```
 
 This is the fastest way to get an asset's id for an API call: click it and copy.
@@ -216,7 +215,7 @@ small form first, because they carry a note:
   with or without a note."*
 
 Confirm or discard. While the request is in flight the card says *"Sending
-complete…"*; on success it repaints with the new status and the API's own words:
+complete…"*; on success it repaints with the new status and says:
 
 > The API moved this order to in_progress.
 
@@ -225,7 +224,32 @@ card that changed is updated, from the order or the permit the API returned.
 After each action, completed or refused, the board also reads the permits of
 that order again, and after a refusal the order itself. The card then shows
 what another user changed in the meantime. The other cards keep what they
-showed.
+showed, and an open form on one of them keeps what you typed.
+
+**An action is sent once.** From the press until the card has been read again,
+every button and field of that card is off, those of its permits included. A
+second press, or Enter in a form, sends nothing. The controls come back whatever
+the answer was, and also when none came. The other cards stay usable meanwhile.
+
+With the keyboard, the focus goes from the button to the card when you press it,
+and stays on the card when the answer comes, also when the card moves to another
+column. A refused start that opens the request form puts the focus in its field.
+If you have moved on to another card, the answer leaves the focus there. A screen
+reader is told that the card is busy until its controls come back.
+
+### When a card cannot be read again
+
+If that read fails, the card keeps the result of the action and adds:
+
+> **This card may be out of date: it could not be read again.**
+
+Press **Read again** under it. The card then reads the order and its permits once
+more. The notice goes when that read succeeds and stays when it fails again.
+What you are writing in a form of the card stays, as long as the card still offers
+that action.
+
+After a permit action the board reads the permits and not the order, so such an
+action alone does not take the notice away.
 
 ### Permits on a card
 
@@ -263,10 +287,10 @@ The refusal is shown on the card, verbatim, with its error code. Pressing
 
 > **Refused (409): conflicts with the current state**
 >
-> Constraint 'UPS redundancy pair' (ca6f1431-9468-40fb-a5d4-56cd1d576172) allows
+> Constraint 'UPS redundancy pair' (1c9830f9-3217-43a2-a3d2-2ca043e67ede) allows
 > only one of its member assets under maintenance at a time; order
-> 3aec3779-7272-481d-8efc-012c9a762a15 ('Quarterly UPS inspection') is already in
-> progress on asset 5b0ecd1a-d74a-477e-8866-95f35a49b81c.
+> 3b0e2d63-7d6f-42d4-8156-89efa5b65161 ('Quarterly UPS inspection') is already in
+> progress on asset 1cbe74a4-fbc4-4954-a114-efaa90f22e4d.
 >
 > `maintenance_order.mutual_exclusion_conflict`
 
@@ -275,14 +299,20 @@ the blocking order is on, what the API sent names the constraint and stops
 there, and that is what the card shows — the board adds nothing and hides
 nothing of its own.
 
-The order stays where it was and the button stays available, unless another
-user moved the order in the meantime. Fix the cause and press it again.
+The order stays where it was and the button comes back, unless another user
+moved the order in the meantime. Fix the cause and press it again.
 [Error messages explained](17-error-messages.md) covers what each status
 means.
 
+What the page itself advises under a refusal depends on what the card read after
+it. When that read succeeds, the advice to check your token, your grants or the
+connection is left out, because the read has shown that they work. The heading
+and the sentence of the API stay.
+
 **Start** is also refused while no permit of the order is issued
-([Work permits](08-work-permits.md#what-a-permit-blocks)). The card then
-says so and opens the request form, with the cursor in its field:
+([Work permits](08-work-permits.md#what-a-permit-blocks)). If the order has no
+permit that is requested or issued, the card opens the request form, with the
+cursor in its field:
 
 > **Refused (409): this order needs an issued work permit**
 >
@@ -302,6 +332,16 @@ form:
 Somebody else issues the permit from their own page. Nothing on your page
 changes at that moment. Press **Start** again: the card then shows the permit
 as the API has it, issued or still requested.
+
+If a permit was issued between the refusal and the read that follows it, the card
+opens no form either:
+
+> **Refused (409): this order needs an issued work permit**
+>
+> A permit of this order is issued now, so the action can be sent again.
+
+If another user moved the order on in the meantime, or the card could not be read
+again, the card shows the refusal without advice about a permit.
 
 ### With a viewer token
 
@@ -344,7 +384,7 @@ The audit trail, newest first, fifty entries at a time. Each entry shows:
 
 At the top, the position:
 
-> Showing the 50 most recent of 133 entries. The trail is append-only: the API
+> Showing the 50 most recent of 157 entries. The trail is append-only: the API
 > only adds entries to it and the database refuses updates and deletes on it
 > outright, so every line above is permanent.
 

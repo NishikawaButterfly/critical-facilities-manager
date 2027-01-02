@@ -42,31 +42,31 @@ being attached to something. The request is a multipart form:
 $ curl -X POST -H "Authorization: Bearer $TOKEN" \
     -F "file=@battery-cell-voltages.txt;type=text/plain" \
     -F "note=Cell voltages recorded after the string was replaced." \
-    $API/maintenance-orders/02284d4a-6d00-4062-820c-1db13c24cab0/evidence-files
+    $API/maintenance-orders/b9451976-031b-449b-b49e-3f801c0b8772/evidence-files
 ```
 
 ```
 {
   "id": 1,
   "evidence_object": {
-    "id": "fc4415db-b545-4352-9e4d-49af42d409e1",
+    "id": "33fb266d-c8af-4dd4-89fb-794134a5ff0f",
     "sha256": "c8d9ebc9ba76c75016b96078b2df22acde619cae1df891d238123541884d8c99",
     "size_bytes": 122,
     "filename": "battery-cell-voltages.txt",
     "content_type": "text/plain",
     "uploaded_by": "priya-eng",
-    "created_at": "2026-12-27T00:00:13.978526Z"
+    "created_at": "2027-01-02T01:50:36.921051Z"
   },
   "filename": "battery-cell-voltages.txt",
   "content_type": "text/plain",
   "declaration_origin": "attach",
   "commissioning_test_id": null,
   "punch_item_id": null,
-  "order_id": "02284d4a-6d00-4062-820c-1db13c24cab0",
+  "order_id": "b9451976-031b-449b-b49e-3f801c0b8772",
   "permit_id": null,
   "note": "Cell voltages recorded after the string was replaced.",
   "attached_by": "priya-eng",
-  "attached_at": "2026-12-27T00:00:13.978526Z"
+  "attached_at": "2027-01-02T01:50:36.921051Z"
 }
 ```
 
@@ -98,8 +98,8 @@ else](#attachments-older-than-release-031).
 
 The `evidence_object` repeats `filename` and `content_type`, and has
 `uploaded_by` and `created_at` with the values of `attached_by` and
-`attached_at`. Those four are deprecated there since release 0.3.1 and stay at
-least until 0.4.0. Read them from the attachment.
+`attached_at`. Those four are deprecated there since release 0.3.1. This release
+still has them, and a later one can take them out. Read them from the attachment.
 
 ### Deduplication
 
@@ -113,7 +113,7 @@ Attaching the same content to the *same* record twice is refused:
 
 ```
 {"status":409,"error_code":"evidence.already_attached",
- "detail":"Evidence object fc4415db-… (sha256 c8d9ebc9…) is already attached to this maintenance order."}
+ "detail":"Evidence object 33fb266d-… (sha256 c8d9ebc9…) is already attached to this maintenance order."}
 ```
 
 One file can legitimately evidence several records — the same test certificate
@@ -160,7 +160,7 @@ trail records.
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" \
-    $API/maintenance-orders/02284d4a-…/evidence-files
+    $API/maintenance-orders/b9451976-…/evidence-files
 ```
 
 Returns a plain list — not a paged envelope — of attachments in the order they
@@ -211,7 +211,7 @@ The response headers:
 
 ```
 HTTP/1.1 200 OK
-date: Sun, 27 Dec 2026 00:00:20 GMT
+date: Sat, 02 Jan 2027 01:50:46 GMT
 server: uvicorn
 content-disposition: attachment; filename="battery-cell-voltages.txt"; filename*=UTF-8''battery-cell-voltages.txt
 x-content-type-options: nosniff
@@ -226,15 +226,15 @@ the content type is a client declaration and cannot be trusted.
 An object has an address of its own too:
 
 ```
-$ curl -H "Authorization: Bearer $TOKEN" $API/evidence-objects/fc4415db-…
+$ curl -H "Authorization: Bearer $TOKEN" $API/evidence-objects/33fb266d-…
 {
-  "id": "fc4415db-b545-4352-9e4d-49af42d409e1",
+  "id": "33fb266d-c8af-4dd4-89fb-794134a5ff0f",
   "sha256": "c8d9ebc9ba76c75016b96078b2df22acde619cae1df891d238123541884d8c99",
   "size_bytes": 122,
   "filename": "battery-cell-voltages.txt",
   "content_type": "text/plain",
   "uploaded_by": "priya-eng",
-  "created_at": "2026-12-27T00:00:13.978526Z"
+  "created_at": "2027-01-02T01:50:36.921051Z"
 }
 ```
 
@@ -275,18 +275,18 @@ Every attachment writes an audit entry against the record it evidences:
 
 ```
 {
-  "id": 80,
-  "occurred_at": "2026-12-27T00:00:13.979354Z",
+  "id": 85,
+  "occurred_at": "2027-01-02T01:50:36.922424Z",
   "actor": "priya-eng",
   "entity_type": "maintenance_order",
-  "entity_id": "02284d4a-6d00-4062-820c-1db13c24cab0",
+  "entity_id": "b9451976-031b-449b-b49e-3f801c0b8772",
   "action": "evidence_attached",
   "scope": "installation",
-  "resource_scope": "site:c93a3f77-9529-476e-8c2d-74250e9daf0c",
+  "resource_scope": "site:4e8736b8-1dd7-4852-8fa7-98890c008028",
   "before": null,
   "after": {
     "attachment_id": 1,
-    "evidence_object_id": "fc4415db-b545-4352-9e4d-49af42d409e1",
+    "evidence_object_id": "33fb266d-c8af-4dd4-89fb-794134a5ff0f",
     "sha256": "c8d9ebc9ba76c75016b96078b2df22acde619cae1df891d238123541884d8c99",
     "size_bytes": 122,
     "filename": "battery-cell-voltages.txt",
