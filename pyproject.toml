@@ -71,6 +71,7 @@ cfm = [
   "web/*.html",
   "web/*.js",
   "web/*.json",
+  "web/locales/*.json",
   "web/views/*.js",
 ]
 

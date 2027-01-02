@@ -7,7 +7,9 @@
  *      That table lives in `order-actions.json` next to this file, and a
  *      backend test pins it against `cfm.domain.ORDER_TRANSITIONS` and against
  *      the routes the API actually publishes, so it cannot drift from the
- *      server without the suite failing.
+ *      server without the suite failing. The table holds the structure only.
+ *      The name of a status, of a step and of a field is in the language
+ *      files, under the code that the table gives.
  *   2. The token's role decides whether writes are possible at all
  *      (`viewer` reads and changes nothing). Site grants need no prediction:
  *      a token writes where it reads, and an order on the board is one the
@@ -27,8 +29,9 @@
  * cards are painted from memory and the page never reloads.
  */
 
-import { ApiError, describeError } from "../api.js";
-import { append, badge, el, emptyState, renderMessage, replace } from "../dom.js";
+import { ApiError, PageError, describeError } from "../api.js";
+import { append, badge, data, el, emptyState, phrase, renderMessage, replace } from "../dom.js";
+import { tr, trLabel } from "../i18n.js";
 
 const ACTIONS_URL = new URL("../order-actions.json", import.meta.url);
 const PERMIT_ACTIONS_URL = new URL("../permit-actions.json", import.meta.url);
@@ -42,7 +45,7 @@ const PERMIT_REQUIRED = "maintenance_order.permit_required";
 async function loadActionTable(url) {
   const response = await fetch(url, { headers: { Accept: "application/json" } });
   if (!response.ok) {
-    throw new Error(`The board could not load its action table (${response.status}).`);
+    throw new PageError(tr("board.table_failed", { status: response.status }));
   }
   return response.json();
 }
@@ -50,6 +53,11 @@ async function loadActionTable(url) {
 function assetLabel(order, assetsById) {
   const asset = assetsById.get(order.asset_id);
   return asset === undefined ? order.asset_id : `${asset.tag} - ${asset.name}`;
+}
+
+/** A field of a form, with its name in the language of the reader. */
+function named(field) {
+  return field === undefined ? undefined : { ...field, label: tr(`field.${field.name}`) };
 }
 
 export async function renderBoard({ session }) {
@@ -108,42 +116,35 @@ export async function renderBoard({ session }) {
   function orderOperation(order, action) {
     return {
       key: `order:${action.path}`,
-      label: action.label,
-      field: action.field,
-      subject: `"${order.title}"`,
+      label: tr(`action.order.${action.path}`),
+      sending: tr(`sending.order.${action.path}`),
+      field: named(action.field),
+      fieldLabel: (field) =>
+        phrase("board.form.label.order", { field: field.label, title: data(order.title) }),
       url: `/maintenance-orders/${order.id}/${action.path}`,
       body: (value) => fieldBody(action.field, value),
       done: (updated) => {
         orders.set(updated.id, updated);
-        return { level: "ok", heading: `The API moved this order to ${updated.status}.` };
+        return {
+          level: "ok",
+          heading: tr("board.moved.order", { status: trLabel("order_status", updated.status) }),
+        };
       },
       refused: (error) => {
+        // The heading of this refusal is in the language files, under its code.
         const message = describeError(error);
         const wantsPermit = error instanceof ApiError && error.errorCode === PERMIT_REQUIRED;
         if (!wantsPermit || !mayRequest(order)) {
           return message;
         }
-        const heading = "Refused (409): this order needs an issued work permit";
         const waiting = [...permits.values()].some(
           (permit) => permit.order_id === order.id && permit.status === "requested",
         );
         if (waiting) {
-          return {
-            ...message,
-            heading,
-            hint:
-              "A permit of this order is requested and not issued yet. A user other than its " +
-              "requester issues it, and then the order can start.",
-          };
+          return { ...message, hint: tr("board.permit.waiting") };
         }
         openForm = { orderId: order.id, key: REQUEST_KEY, led: true };
-        return {
-          ...message,
-          heading,
-          hint:
-            "Request the permit in the form below. Another user issues it, and then the " +
-            "order can start.",
-        };
+        return { ...message, hint: tr("board.permit.request_below") };
       },
     };
   }
@@ -152,18 +153,20 @@ export async function renderBoard({ session }) {
     const request = permitTable.request;
     return {
       key: REQUEST_KEY,
-      label: request.label,
-      field: request.field,
-      hint: "The API requires the scope and rejects the request without it.",
-      subject: `a permit on "${order.title}"`,
+      label: tr("action.permit.request"),
+      sending: tr("sending.permit.request"),
+      field: named(request.field),
+      hint: tr("board.request.hint"),
+      fieldLabel: (field) =>
+        phrase("board.form.label.request", { field: field.label, title: data(order.title) }),
       url: "/work-permits",
       body: (value) => ({ order_id: order.id, [request.field.name]: value }),
       done: (permit) => {
         permits.set(permit.id, permit);
         return {
           level: "ok",
-          heading: "The API recorded the request for a permit.",
-          hint: "Another user issues it or declines it.",
+          heading: tr("board.request.recorded"),
+          hint: tr("board.request.next"),
         };
       },
       refused: describeError,
@@ -173,14 +176,19 @@ export async function renderBoard({ session }) {
   function permitOperation(permit, action) {
     return {
       key: `permit:${permit.id}:${action.path}`,
-      label: action.label,
-      field: action.field,
-      subject: `the permit "${permit.scope}"`,
+      label: tr(`action.permit.${action.path}`),
+      sending: tr(`sending.permit.${action.path}`),
+      field: named(action.field),
+      fieldLabel: (field) =>
+        phrase("board.form.label.permit", { field: field.label, scope: data(permit.scope) }),
       url: `/work-permits/${permit.id}/${action.path}`,
       body: (value) => fieldBody(action.field, value),
       done: (updated) => {
         permits.set(updated.id, updated);
-        return { level: "ok", heading: `The API moved this permit to ${updated.status}.` };
+        return {
+          level: "ok",
+          heading: tr("board.moved.permit", { status: trLabel("permit_status", updated.status) }),
+        };
       },
       refused: describeError,
     };
@@ -208,10 +216,7 @@ export async function renderBoard({ session }) {
   }
 
   function send(order, operation, value) {
-    flash.set(order.id, {
-      level: "info",
-      heading: `Sending ${operation.label.toLowerCase()}...`,
-    });
+    flash.set(order.id, { level: "info", heading: operation.sending });
     openForm = null;
     focusAfterPaint = order.id;
     paint();
@@ -241,6 +246,7 @@ export async function renderBoard({ session }) {
     const input = el("textarea", {
       id: inputId,
       rows: "3",
+      dir: "auto",
       required: operation.field.required || null,
       "aria-describedby": led ? `${inputId}-hint message-${order.id}` : `${inputId}-hint`,
     });
@@ -255,22 +261,24 @@ export async function renderBoard({ session }) {
       },
     });
     append(form, [
-      el("label", { for: inputId, text: `${operation.field.label} for ${operation.subject}` }),
+      el("label", { for: inputId }, [operation.fieldLabel(operation.field)]),
       input,
       el("p", {
         id: `${inputId}-hint`,
         class: "muted",
         text:
           operation.hint ??
-          (operation.field.required
-            ? "The API requires this note and rejects the action without it."
-            : "Optional; the API accepts this action with or without a note."),
+          tr(operation.field.required ? "board.form.required" : "board.form.optional"),
       }),
       el("div", { class: "action-form__buttons" }, [
-        el("button", { type: "submit", class: "primary", text: `Confirm ${operation.label}` }),
+        el("button", {
+          type: "submit",
+          class: "primary",
+          text: tr("board.form.confirm", { action: operation.label }),
+        }),
         el("button", {
           type: "button",
-          text: "Discard",
+          text: tr("board.form.discard"),
           on: {
             click: () => {
               openForm = null;
@@ -326,7 +334,7 @@ export async function renderBoard({ session }) {
     if (available.length === 0) {
       return el("p", {
         class: "muted",
-        text: `The API allows no further transitions from ${order.status}.`,
+        text: tr("board.final", { status: trLabel("order_status", order.status) }),
       });
     }
     if (!session.canWrite) {
@@ -349,18 +357,21 @@ export async function renderBoard({ session }) {
         )
       : [];
     return el("li", { class: "permit" }, [
-      el("div", { role: "group", "aria-label": `Permit: ${permit.scope}` }, [
-        el("p", { text: permit.scope }),
-        el("div", { class: "card__meta" }, [badge(permit.status)]),
-        el("p", {
-          class: "muted",
-          text:
-            permit.issued_by === null
-              ? `Requested by ${permit.requested_by}`
-              : `Requested by ${permit.requested_by}, issued by ${permit.issued_by}`,
-        }),
+      el("div", { role: "group", "aria-label": tr("board.permit.label", { scope: permit.scope }) }, [
+        el("p", { dir: "auto", text: permit.scope }),
+        el("div", { class: "card__meta" }, [badge("permit_status", permit.status)]),
+        el("p", { class: "muted" }, [
+          permit.issued_by === null
+            ? phrase("board.permit.requested_by", { requester: data(permit.requested_by) })
+            : phrase("board.permit.issued_by", {
+                requester: data(permit.requested_by),
+                issuer: data(permit.issued_by),
+              }),
+        ]),
         permit.completion_note
-          ? el("p", { class: "muted", text: `Note: ${permit.completion_note}` })
+          ? el("p", { class: "muted" }, [
+              phrase("board.permit.note", { note: data(permit.completion_note) }),
+            ])
           : null,
         renderOperations(
           order,
@@ -376,7 +387,7 @@ export async function renderBoard({ session }) {
       return null;
     }
     return [
-      el("p", { class: "muted", text: "Work permits" }),
+      el("p", { class: "muted", text: tr("board.permits") }),
       el(
         "ul",
         { class: "permits" },
@@ -392,20 +403,26 @@ export async function renderBoard({ session }) {
       {
         class: "card",
         tabindex: "-1",
-        "aria-label": `Order ${order.title}`,
+        "aria-label": tr("board.card.label", { title: order.title }),
       },
       [
-          el("p", { class: "card__title", text: order.title }),
-          el("div", { class: "card__meta" }, [
-            badge(order.order_type),
-            badge(order.status),
-          ]),
-          el("p", { class: "muted", text: `Asset: ${assetLabel(order, assetsById)}` }),
-          el("p", { class: "muted", text: `Due ${order.due_date}` }),
-          order.description ? el("p", { text: order.description }) : null,
-          order.completion_notes
-            ? el("p", { class: "muted", text: `Completion notes: ${order.completion_notes}` })
-            : null,
+        el("p", { class: "card__title", dir: "auto", text: order.title }),
+        el("div", { class: "card__meta" }, [
+          badge("order_type", order.order_type),
+          badge("order_status", order.status),
+        ]),
+        el("p", { class: "muted" }, [
+          phrase("board.card.asset", { asset: data(assetLabel(order, assetsById)) }),
+        ]),
+        el("p", { class: "muted" }, [
+          phrase("board.card.due", { date: data(order.due_date) }),
+        ]),
+        order.description ? el("p", { dir: "auto", text: order.description }) : null,
+        order.completion_notes
+          ? el("p", { class: "muted" }, [
+              phrase("board.card.notes", { notes: data(order.completion_notes) }),
+            ])
+          : null,
         renderPermits(order),
         message ? Object.assign(renderMessage(message), { id: `message-${order.id}` }) : null,
         renderActions(order),
@@ -438,16 +455,16 @@ export async function renderBoard({ session }) {
     replace(
       container,
       [...grouped.entries()].map(([status, columnOrders]) => {
-        const label = table.labels[status] ?? status;
+        const label = trLabel("order_status", status);
         columnOrders.sort((left, right) => left.created_at.localeCompare(right.created_at));
         return el("section", { class: "column", "aria-labelledby": `column-${status}` }, [
           el("h3", { class: "column__heading", id: `column-${status}` }, [
-            label,
-            el("span", { class: "column__count", text: `${columnOrders.length}` }),
-            badge(status),
+            table.statuses.includes(status) ? tr(`board.column.${status}`) : label,
+            el("span", { class: "column__count" }, [data(columnOrders.length)]),
+            el("code", { class: "column__code", dir: "ltr", text: status }),
           ]),
           columnOrders.length === 0
-            ? emptyState("No orders in this state.")
+            ? emptyState(tr("board.empty_column"))
             : el("ul", {}, columnOrders.map(renderCard)),
         ]);
       }),
@@ -464,29 +481,25 @@ export async function renderBoard({ session }) {
   }
 
   replace(header, [
-    el("p", { class: "muted", text: `${orderPage.total} maintenance orders, as counted by the API.` }),
+    el("p", { class: "muted", text: tr("board.summary", { total: orderPage.total }) }),
     session.canWrite
       ? null
       : renderMessage({
           level: "info",
-          heading: "This token may read but not write",
-          hint:
-            "Its role is not engineer or admin, so the API would refuse every workflow action with " +
-            "403. No actions are offered rather than offering ones that cannot succeed.",
+          heading: tr("board.read_only.heading"),
+          hint: tr("board.read_only.hint"),
         }),
     session.me === null
       ? renderMessage({
           level: "warning",
-          heading: "The token's identity is unknown",
-          hint:
-            "/me did not answer, so the page cannot tell whether this token may write. No actions " +
-            "are offered.",
+          heading: tr("board.unknown.heading"),
+          hint: phrase("board.unknown.hint", { path: data("/me") }),
         })
       : null,
   ]);
 
   if (orders.size === 0) {
-    return [header, emptyState("The API returned no maintenance orders.")];
+    return [header, emptyState(tr("board.empty"))];
   }
   paint();
   return [header, container];

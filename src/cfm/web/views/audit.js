@@ -6,7 +6,8 @@
  * all at once: the trail is the one table in this system that only ever grows.
  */
 
-import { badge, el, emptyState, formatInstant, replace } from "../dom.js";
+import { badge, data, el, emptyState, formatInstant, phrase, replace, setText } from "../dom.js";
+import { tr, trLabel } from "../i18n.js";
 
 const PAGE_SIZE = 50;
 
@@ -16,7 +17,7 @@ function renderPayload(label, value) {
   }
   return el("details", {}, [
     el("summary", { text: label }),
-    el("pre", { text: JSON.stringify(value, null, 2) }),
+    el("pre", { dir: "ltr", text: JSON.stringify(value, null, 2) }),
   ]);
 }
 
@@ -26,33 +27,35 @@ function describeScopes(entry) {
   const withheld = entry.withheld;
   const lines = [
     entry.resource_scope === null
-      ? "Recorded before entries named the site they concern."
-      : `Concerns ${entry.resource_scope}.`,
+      ? tr("audit.scope.unrecorded")
+      : phrase("audit.scope.concerns", { scope: data(entry.resource_scope) }),
   ];
   if (entry.scope !== null) {
-    lines.push(`Authorized by scope ${entry.scope}.`);
+    lines.push(" ", phrase("audit.scope.authorized", { scope: data(entry.scope) }));
   } else if (!withheld.includes("scope")) {
-    lines.push("No site scope recorded for this action.");
+    lines.push(" ", tr("audit.scope.none"));
   }
   if (withheld.length > 0) {
-    lines.push(`Withheld, as it may tell of a site you cannot read: ${withheld.join(", ")}.`);
+    lines.push(" ", phrase("audit.scope.withheld", { fields: data(withheld.join(", ")) }));
   }
-  return lines.join(" ");
+  return lines;
 }
 
 function renderEntry(entry) {
   return el("li", { class: "entry" }, [
-    el("p", { class: "entry__when", text: formatInstant(entry.occurred_at) }),
+    el("p", { class: "entry__when" }, [data(formatInstant(entry.occurred_at))]),
     el("p", { class: "entry__headline" }, [
-      el("span", { class: "entry__actor", text: entry.actor }),
+      el("bdi", { class: "entry__actor", text: entry.actor }),
       " ",
-      badge(entry.action),
-      ` ${entry.entity_type} `,
-      el("span", { class: "raw", text: entry.entity_id }),
+      badge("audit_action", entry.action),
+      " ",
+      trLabel("entity_type", entry.entity_type),
+      " ",
+      el("bdi", { class: "raw", text: entry.entity_id }),
     ]),
-    el("p", { class: "muted", text: describeScopes(entry) }),
-    renderPayload("Before", entry.before),
-    renderPayload("After", entry.after),
+    el("p", { class: "muted" }, describeScopes(entry)),
+    renderPayload(tr("audit.before"), entry.before),
+    renderPayload(tr("audit.after"), entry.after),
   ]);
 }
 
@@ -62,7 +65,7 @@ export async function renderAudit({ session }) {
   });
 
   if (first.total === 0) {
-    return emptyState("The API returned no audit entries yet.");
+    return emptyState(tr("audit.empty"));
   }
 
   const container = el("div", {});
@@ -78,19 +81,16 @@ export async function renderAudit({ session }) {
       list.append(renderEntry(entry));
     }
     loaded += page.items.length;
-    counter.textContent =
-      `Showing the ${loaded} most recent of ${total} entries. The trail is append-only: ` +
-      "the API never writes to it from these pages and the database refuses updates and " +
-      "deletes on it outright, so every line above is permanent.";
+    setText(counter, tr("audit.showing", { loaded, total }));
   }
 
   const more = el("button", {
     type: "button",
-    text: "Load older entries",
+    text: tr("audit.more"),
     on: {
       click: async () => {
         more.disabled = true;
-        more.textContent = "Loading...";
+        setText(more, tr("audit.loading"));
         try {
           const page = await session.client.request("/audit-entries", {
             params: { limit: PAGE_SIZE, offset: loaded },
@@ -98,7 +98,7 @@ export async function renderAudit({ session }) {
           appendPage(page);
         } finally {
           more.disabled = loaded >= total;
-          more.textContent = loaded >= total ? "All entries loaded" : "Load older entries";
+          setText(more, tr(loaded >= total ? "audit.all" : "audit.more"));
         }
       },
     },
@@ -107,15 +107,11 @@ export async function renderAudit({ session }) {
   appendPage(first);
   more.disabled = loaded >= total;
   if (more.disabled) {
-    more.textContent = "All entries loaded";
+    setText(more, tr("audit.all"));
   }
   replace(footer, [
     more,
-    el("span", {
-      class: "muted",
-      text:
-        "Paging is by offset, so an entry written while you page can shift the window by a line.",
-    }),
+    el("span", { class: "muted", text: tr("audit.paging") }),
   ]);
 
   return replace(container, [counter, list, footer]);

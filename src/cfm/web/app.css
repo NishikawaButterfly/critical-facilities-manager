@@ -4,6 +4,11 @@
  * so it degrades to a single readable column at 375px without media-query
  * gymnastics; the two multi-column areas (the tree and the board) collapse
  * with `auto-fit` rather than at hand-picked breakpoints.
+ *
+ * The page is shown in several languages, one of them written right to left.
+ * Every rule that names a side names it by the direction of the text
+ * (`inline-start`, `inline-end`, `text-align: start`), so the layout mirrors
+ * with `dir="rtl"` and needs no second set of rules.
  */
 
 :root {
@@ -58,7 +63,11 @@ body {
   padding: 0 1rem 3rem;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* System fonts only, and one for each script that the page is written in. */
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans",
+    "Noto Sans Arabic", "Geeza Pro", "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari",
+    "Noto Sans Thai", "Leelawadee UI", Thonburi, "Noto Sans CJK SC", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
 }
 
 h1 {
@@ -111,7 +120,7 @@ pre {
 
 .skip-link {
   position: absolute;
-  left: -9999px;
+  inset-inline-start: -9999px;
   top: 0;
   background: var(--accent);
   color: var(--accent-contrast);
@@ -120,7 +129,7 @@ pre {
 }
 
 .skip-link:focus {
-  left: 0;
+  inset-inline-start: 0;
 }
 
 button {
@@ -151,6 +160,7 @@ button.primary {
 }
 
 input,
+select,
 textarea {
   font: inherit;
   padding: 0.4rem 0.5rem;
@@ -202,6 +212,47 @@ label {
   gap: 0.5rem;
 }
 
+.language {
+  display: grid;
+  align-content: start;
+}
+
+.language label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.language__icon {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.language select {
+  /* As wide as the longest name, never a fixed width. */
+  width: auto;
+  min-height: 2.25rem;
+  margin-block-start: 0.2rem;
+}
+
+/* The note is in the page from the start, so that a screen reader announces
+   the sentence that comes into it. It is never hidden. */
+.language__note {
+  margin: 0;
+  margin-block-start: 0.2rem;
+  font-size: 0.9rem;
+  color: var(--danger);
+}
+
+/* With nothing to say it takes no room. */
+.language__note:empty {
+  margin: 0;
+}
+
 .identity {
   flex-basis: 100%;
   margin: 0;
@@ -243,7 +294,7 @@ label {
 .banner,
 .message {
   border: 1px solid var(--border);
-  border-left-width: 4px;
+  border-inline-start-width: 4px;
   border-radius: var(--radius);
   padding: 0.6rem 0.75rem;
   margin: 0.75rem 0;
@@ -273,25 +324,25 @@ label {
 }
 
 .level-error {
-  border-left-color: var(--danger);
+  border-inline-start-color: var(--danger);
   background: var(--danger-bg);
   color: var(--danger);
 }
 
 .level-warning {
-  border-left-color: var(--warning);
+  border-inline-start-color: var(--warning);
   background: var(--warning-bg);
   color: var(--warning);
 }
 
 .level-ok {
-  border-left-color: var(--ok);
+  border-inline-start-color: var(--ok);
   background: var(--ok-bg);
   color: var(--ok);
 }
 
 .level-info {
-  border-left-color: var(--accent);
+  border-inline-start-color: var(--accent);
 }
 
 .empty {
@@ -341,13 +392,14 @@ label {
 .tree-root ul {
   list-style: none;
   margin: 0;
-  padding-left: 1rem;
-  border-left: 1px solid var(--border);
+  padding: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid var(--border);
 }
 
 .tree-root > ul {
-  padding-left: 0;
-  border-left: 0;
+  padding-inline-start: 0;
+  border-inline-start: 0;
 }
 
 .tree-root li {
@@ -371,7 +423,7 @@ label {
 .asset-button {
   display: block;
   width: 100%;
-  text-align: left;
+  text-align: start;
   background: transparent;
   border-color: transparent;
   padding: 0.25rem 0.4rem;
@@ -445,6 +497,12 @@ label {
   font-size: 0.85rem;
 }
 
+.column__code {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 0.75rem;
+}
+
 .column ul {
   list-style: none;
   margin: 0;
@@ -498,8 +556,9 @@ label {
 .timeline {
   list-style: none;
   margin: var(--gap) 0 0;
-  padding: 0 0 0 1rem;
-  border-left: 2px solid var(--border);
+  padding: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--border);
   display: grid;
   gap: 0.6rem;
 }
@@ -515,7 +574,7 @@ label {
 .entry::before {
   content: "";
   position: absolute;
-  left: -1.35rem;
+  inset-inline-start: -1.35rem;
   top: 1rem;
   width: 0.6rem;
   height: 0.6rem;
@@ -569,4 +628,32 @@ label {
   margin-top: 2rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--border);
+}
+
+/* ---------- languages ---------- */
+
+/* Arabic, Devanagari and Thai letters stand taller than Latin ones, with marks
+   above and below the line, so their lines get more room. */
+:lang(ar),
+:lang(hi),
+:lang(th) {
+  line-height: 1.7;
+}
+
+/* A slanted Arabic, Devanagari, Thai or Chinese letter is a distortion, not an
+   emphasis. The page has no capitals and no letter spacing to undo. */
+:lang(ar) .empty,
+:lang(hi) .empty,
+:lang(th) .empty,
+:lang(zh-Hans) .empty {
+  font-style: normal;
+}
+
+/* A badge holds a name in the language. A fixed-pitch face draws these scripts
+   with gaps inside and between the words, so they take the face of the page. */
+:lang(ar) .badge,
+:lang(hi) .badge,
+:lang(th) .badge,
+:lang(zh-Hans) .badge {
+  font-family: inherit;
 }

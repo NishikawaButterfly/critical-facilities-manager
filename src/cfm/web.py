@@ -42,6 +42,14 @@ from .config import Settings
 WEB_DIR = Path(__file__).parent / "web"
 """Directory holding the frontend, shipped as package data."""
 
+WEB_LOCALES_DIR = WEB_DIR / "locales"
+"""Directory of the language files of the page, served at ``/ui/locales``.
+
+``en.json`` holds every sentence that the page writes, and each other language
+has a file with the same keys. The page asks for the file of the language that
+the reader chose; the server takes no part in the choice.
+"""
+
 WEB_PREFIX = "/ui"
 """Mount point of the frontend, kept clear of the API prefix."""
 
