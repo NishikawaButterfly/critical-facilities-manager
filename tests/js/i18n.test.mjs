@@ -45,11 +45,23 @@ function memoryStorage(initial = {}) {
 test("the languages are listed in the order of the selector", () => {
   assert.deepEqual(
     LANGUAGES.map((language) => language.code),
-    ["en", "es", "zh-Hans", "ar", "de", "hi", "th"],
+    ["en", "es", "zh-Hans", "ar", "de", "hi", "th", "pl", "fr", "ru", "ja"],
   );
   assert.deepEqual(
     LANGUAGES.map((language) => language.name),
-    ["English", "Español", "简体中文", "العربية", "Deutsch", "हिन्दी", "ไทย"],
+    [
+      "English",
+      "Español",
+      "简体中文",
+      "العربية",
+      "Deutsch",
+      "हिन्दी",
+      "ไทย",
+      "Polski",
+      "Français",
+      "Русский",
+      "日本語",
+    ],
   );
   assert.deepEqual(
     LANGUAGES.filter((language) => language.dir === "rtl").map((language) => language.code),
@@ -67,6 +79,10 @@ test("a language tag matches the language it belongs to", () => {
   assert.equal(matchLanguage("th"), "th");
   assert.equal(matchLanguage("zh-Hans"), "zh-Hans");
   assert.equal(matchLanguage("zh-hans-CN"), "zh-Hans");
+  assert.equal(matchLanguage("pl-PL"), "pl");
+  assert.equal(matchLanguage("fr-CA"), "fr");
+  assert.equal(matchLanguage("ru-RU"), "ru");
+  assert.equal(matchLanguage("ja-JP"), "ja");
 });
 
 test("any Chinese gives the simplified script", () => {
@@ -76,17 +92,17 @@ test("any Chinese gives the simplified script", () => {
 });
 
 test("a tag of no language of the page matches nothing", () => {
-  for (const tag of ["fr", "pt-BR", "english", "e", "", "  ", null, undefined, 7, {}]) {
+  for (const tag of ["it", "pt-BR", "english", "e", "", "  ", null, undefined, 7, {}]) {
     assert.equal(matchLanguage(tag), null, String(tag));
   }
 });
 
 test("the address wins, then the stored choice, then the browser, then English", () => {
-  const preferred = ["fr-FR", "de-CH", "es"];
+  const preferred = ["pt-PT", "de-CH", "es"];
   assert.equal(chooseLanguage({ query: "ar", stored: "th", preferred }), "ar");
   assert.equal(chooseLanguage({ query: null, stored: "th", preferred }), "th");
   assert.equal(chooseLanguage({ query: null, stored: null, preferred }), "de");
-  assert.equal(chooseLanguage({ query: null, stored: null, preferred: ["fr", "pt"] }), "en");
+  assert.equal(chooseLanguage({ query: null, stored: null, preferred: ["it", "pt"] }), "en");
   assert.equal(chooseLanguage({ query: null, stored: null, preferred: [] }), "en");
   assert.equal(chooseLanguage({}), "en");
 });
@@ -172,6 +188,103 @@ test("a count takes the plural form of the language", () => {
   assert.equal(arabic.plural("x", 3), `few ${apart("3")}`);
   assert.equal(arabic.plural("x", 11, { unit: "kW" }), `many ${apart("11")} ${apart("kW")}`);
   assert.equal(arabic.plural("x", 100), `other ${apart("100")}`);
+});
+
+/* One sentence for each plural form that a language can have, named by its form. */
+const EVERY_FORM = Object.fromEntries(
+  ["zero", "one", "two", "few", "many", "other"].map((form) => [`x.${form}`, form]),
+);
+
+function formsOf(code, forms, counts) {
+  const sentences = Object.fromEntries(forms.map((form) => [`x.${form}`, EVERY_FORM[`x.${form}`]]));
+  const translator = createTranslator(code, sentences, {});
+  assert.equal(translator.code, code);
+  return counts.map((count) => translator.plural("x", count));
+}
+
+test("Polish has four plural forms, and a fraction takes other", () => {
+  assert.deepEqual(
+    formsOf("pl", ["one", "few", "many", "other"], [0, 1, 2, 5, 12, 22, 25, 1.5]),
+    ["many", "one", "few", "many", "many", "few", "many", "other"],
+  );
+});
+
+test("French has three plural forms, and one serves zero and a fraction below two", () => {
+  assert.deepEqual(
+    formsOf("fr", ["one", "many", "other"], [0, 1, 1.5, 2, 5, 21, 1000000]),
+    ["one", "one", "one", "other", "other", "other", "many"],
+  );
+});
+
+test("Russian has four plural forms, and a fraction takes other", () => {
+  assert.deepEqual(
+    formsOf("ru", ["one", "few", "many", "other"], [0, 1, 2, 5, 11, 21, 22, 25, 1.5]),
+    ["many", "one", "few", "many", "many", "one", "few", "many", "other"],
+  );
+});
+
+test("Japanese has one plural form", () => {
+  assert.deepEqual(
+    formsOf("ja", ["other"], [0, 1, 2, 5, 21, 1.5]),
+    ["other", "other", "other", "other", "other", "other"],
+  );
+  // A form that Japanese lacks is never chosen, also when a file holds it.
+  assert.deepEqual(formsOf("ja", ["one", "other"], [1]), ["other"]);
+});
+
+/* The separators of a language, from the standard data and not from a typed character. */
+function separators(code) {
+  const parts = new Intl.NumberFormat(`${code}-u-nu-latn`).formatToParts(1234567.89);
+  const value = (type) => parts.find((part) => part.type === type)?.value;
+  return { group: value("group"), decimal: value("decimal") };
+}
+
+const NO_BREAK_SPACE = /^[\u00a0\u202f]$/;
+
+test("Polish writes a number with no-break spaces and a comma, and no space in four digits", () => {
+  const polish = createTranslator("pl", { "x.other": "{count} x" }, {});
+  const { group, decimal } = separators("pl");
+  assert.equal(polish.code, "pl");
+  assert.match(group, NO_BREAK_SPACE);
+  assert.equal(decimal, ",");
+  assert.equal(polish.number(1234567.89), `1${group}234${group}567,89`);
+  assert.equal(polish.number(94.67), "94,67");
+  assert.equal(polish.number(1234.5), "1234,5");
+  assert.equal(polish.number(12345.5), `12${group}345,5`);
+  assert.equal(polish.plural("x", 1234567), `1${group}234${group}567 x`);
+});
+
+test("French writes a number with narrow no-break spaces and a comma, also in four digits", () => {
+  const french = createTranslator("fr", { "x.other": "{count} x" }, {});
+  const { group, decimal } = separators("fr");
+  assert.equal(french.code, "fr");
+  assert.equal(group, "\u202f");
+  assert.equal(decimal, ",");
+  assert.equal(french.number(1234567.89), `1${group}234${group}567,89`);
+  assert.equal(french.number(94.67), "94,67");
+  assert.equal(french.number(1234.5), `1${group}234,5`);
+  assert.equal(french.plural("x", 1234567), `1${group}234${group}567 x`);
+});
+
+test("Russian writes a number with no-break spaces and a comma, also in four digits", () => {
+  const russian = createTranslator("ru", { "x.other": "{count} x" }, {});
+  const { group, decimal } = separators("ru");
+  assert.equal(russian.code, "ru");
+  assert.match(group, NO_BREAK_SPACE);
+  assert.equal(decimal, ",");
+  assert.equal(russian.number(1234567.89), `1${group}234${group}567,89`);
+  assert.equal(russian.number(94.67), "94,67");
+  assert.equal(russian.number(1234.5), `1${group}234,5`);
+  assert.equal(russian.plural("x", 1234567), `1${group}234${group}567 x`);
+});
+
+test("Japanese writes a number as English does", () => {
+  const japanese = createTranslator("ja", { "x.other": "{count} x" }, {});
+  assert.equal(japanese.code, "ja");
+  assert.equal(japanese.number(1234567.89), "1,234,567.89");
+  assert.equal(japanese.number(94.67), "94.67");
+  assert.equal(japanese.number(1234.5), "1,234.5");
+  assert.equal(japanese.plural("x", 1234567), "1,234,567 x");
 });
 
 test("a count is written with the number format of the language", () => {
