@@ -29,6 +29,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   goes to the next line whole, and breaks at its hyphen only when it is longer
   than a line. A longer one, such as the id of a record, wraps with its sentence
   as before.
+- `HEAD` gets the status and the headers of `GET` without the body, at every
+  address that answers `GET`, after the same checks. 0.4.0, with the packages of
+  its release, answered `HEAD` with `405` at every address of the API and at `/`,
+  and with `404` at `/ui/config.json`, although `GET` answers there. A monitor
+  that asks with `HEAD` therefore reported a working service as broken. The files
+  of the page and the documentation answered `HEAD` already. A failed
+  authentication with `HEAD` now counts toward the lockout, as with `GET`.
 
 ## [0.4.0] - 2027-01-02
 

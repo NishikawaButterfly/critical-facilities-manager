@@ -360,7 +360,9 @@ those grants cover. Anything else answers like a record that does not exist,
 to a read and to a write (see the site-scoped authority bullet above). List
 endpoints return
 `{items, total, limit, offset}` and accept `limit` and `offset` query
-parameters; `total` counts the rows the caller may read.
+parameters; `total` counts the rows the caller may read. `HEAD` on any GET
+address gets the status and the headers of the GET, after the same checks,
+without the body.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
