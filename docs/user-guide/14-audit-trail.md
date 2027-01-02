@@ -11,14 +11,14 @@ anyone, through any route.
 
 ```
 {
-  "id": 157,
-  "occurred_at": "2026-12-27T00:00:21.897320Z",
+  "id": 189,
+  "occurred_at": "2027-01-02T01:50:49.276072Z",
   "actor": "priya-eng",
   "entity_type": "maintenance_order",
-  "entity_id": "5e78f6b9-8ae0-45ab-ba00-a4f5982c1381",
+  "entity_id": "f49f08e5-d574-4629-8501-1fe20efa4c15",
   "action": "status_changed",
   "scope": "installation",
-  "resource_scope": "site:c93a3f77-9529-476e-8c2d-74250e9daf0c",
+  "resource_scope": "site:4e8736b8-1dd7-4852-8fa7-98890c008028",
   "before": {
     "status": "in_progress",
     "completion_notes": null
@@ -81,26 +81,26 @@ has the whole asset as it was on the site it left:
 
 ```
 {
-  "id": 158,
-  "occurred_at": "2026-12-27T00:00:21.960804Z",
+  "id": 190,
+  "occurred_at": "2027-01-02T01:50:49.332512Z",
   "actor": "priya-eng",
   "entity_type": "asset",
-  "entity_id": "1d526e32-bed9-4c1f-91c0-24ca2c3df7d7",
+  "entity_id": "56295b21-b546-4464-a098-6e910fde55ba",
   "action": "transferred_out",
   "scope": "installation",
-  "resource_scope": "site:c93a3f77-9529-476e-8c2d-74250e9daf0c",
+  "resource_scope": "site:4e8736b8-1dd7-4852-8fa7-98890c008028",
   "before": {
-    "id": "1d526e32-bed9-4c1f-91c0-24ca2c3df7d7",
+    "id": "56295b21-b546-4464-a098-6e910fde55ba",
     "tag": "GEN-T-01",
     "name": "Mobile generator",
     "asset_type": "generator",
     "criticality": "high",
     "status": "planned",
-    "location_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c",
-    "site_id": "c93a3f77-9529-476e-8c2d-74250e9daf0c"
+    "location_id": "4e8736b8-1dd7-4852-8fa7-98890c008028",
+    "site_id": "4e8736b8-1dd7-4852-8fa7-98890c008028"
   },
   "after": {
-    "transfer_id": "b1a9b410-852c-47dc-8c50-4969a0b5e263"
+    "transfer_id": "0c7b6836-dd14-4b25-8c74-fe6ab553e831"
   },
   "withheld": []
 }
@@ -121,7 +121,7 @@ site about its own assets. They carry the constraint's id, kind and name.
 `scope` records the authority the write went through:
 
 - `installation` — covered by an installation-wide grant.
-- `site:c93a3f77-…` — covered by a grant on that site.
+- `site:4e8736b8-…` — covered by a grant on that site.
 - `null` — no site check applied. User management, token management, and
   anything done by `cfm seed-demo` or `cfm bootstrap`.
 
@@ -194,7 +194,7 @@ permits, incidents, tests, punch items, and evidence at all — as audit lines.
 
 Its counter states the position plainly:
 
-> Showing the 50 most recent of 133 entries. The trail is append-only: the API
+> Showing the 50 most recent of 157 entries. The trail is append-only: the API
 > never writes to it from these pages and the database refuses updates and
 > deletes on it outright, so every line above is permanent.
 
@@ -202,7 +202,7 @@ Its counter states the position plainly:
 
 ```
 $ curl -H "Authorization: Bearer $TOKEN" \
-    "$API/audit-entries?entity_type=maintenance_order&entity_id=02284d4a-…"
+    "$API/audit-entries?entity_type=maintenance_order&entity_id=b9451976-…"
 ```
 
 | Parameter | Effect |
@@ -239,15 +239,15 @@ The complete history of the UPS battery replacement from
 [Workflow 1](16-common-workflows.md#workflow-1-planned-ups-maintenance-end-to-end):
 
 ```
-#82  2026-12-27T00:00:14.347882Z  priya-eng  status_changed     scope=installation
-#80  2026-12-27T00:00:13.979354Z  priya-eng  evidence_attached  scope=installation
-#76  2026-12-27T00:00:13.415715Z  priya-eng  status_changed     scope=installation
-#73  2026-12-27T00:00:13.094914Z  priya-eng  status_changed     scope=installation
-#72  2026-12-27T00:00:13.011679Z  priya-eng  created            scope=installation
+#87  2027-01-02T01:50:37.242856Z  priya-eng  status_changed     scope=installation
+#85  2027-01-02T01:50:36.922424Z  priya-eng  evidence_attached  scope=installation
+#79  2027-01-02T01:50:36.466603Z  priya-eng  status_changed     scope=installation
+#76  2027-01-02T01:50:36.214327Z  priya-eng  status_changed     scope=installation
+#75  2027-01-02T01:50:36.162320Z  priya-eng  created            scope=installation
 ```
 
 Five lines: created as a draft, scheduled, started, evidenced, completed. The
-gaps in the id sequence — 74, 75, 77 to 79, 81 — are other objects' entries
+gaps in the id sequence — 77, 78, 80 to 84, 86 — are other objects' entries
 interleaved in the same trail, including the permit's own creation and issue.
 Query the permit separately to see those; the trail is one sequence for the
 whole installation, not one per record.
@@ -267,10 +267,10 @@ Three independent facts, in increasing order of strength:
 
 ```
 $ python -m sqlite3 cfm.db
-sqlite> update audit_entries set actor='someone-else' where id=82;
+sqlite> update audit_entries set actor='someone-else' where id=87;
 IntegrityError (SQLITE_CONSTRAINT_TRIGGER): audit_entries is append-only: UPDATE is not allowed
 
-sqlite> delete from audit_entries where id=82;
+sqlite> delete from audit_entries where id=87;
 IntegrityError (SQLITE_CONSTRAINT_TRIGGER): audit_entries is append-only: DELETE is not allowed
 
 sqlite> update evidence_objects set sha256='0000…';
@@ -282,7 +282,7 @@ IntegrityError (SQLITE_CONSTRAINT_TRIGGER): evidence_attachments is append-only:
 sqlite> update commissioning_evidence set note='x';
 IntegrityError (SQLITE_CONSTRAINT_TRIGGER): commissioning_evidence is append-only: UPDATE is not allowed
 
-sqlite> insert or replace into audit_entries select * from audit_entries where id=82;
+sqlite> insert or replace into audit_entries select * from audit_entries where id=87;
 IntegrityError (SQLITE_CONSTRAINT_TRIGGER): audit_entries is append-only: an INSERT colliding with an existing row is not allowed
 ```
 

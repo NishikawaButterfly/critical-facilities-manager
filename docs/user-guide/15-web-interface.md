@@ -17,9 +17,8 @@ moving that permit through its own states.
 The three screenshots are from release 0.2.0, whose number they show. In the one
 of the audit timeline, the entries lack the line that says what they concern. The
 one of the order board shows no permits and no **Request permit** button. The
-text describes release 0.3.2, and the permits on the board and the choice of
-language, which are not released yet. The screenshots show neither the
-**Language** selector nor a page in another language.
+text describes release 0.4.0. The screenshots show neither the **Language** selector
+nor a page in another language.
 
 ## The header
 
@@ -27,7 +26,7 @@ Present on every view.
 
 | Element | What it does |
 |---------|--------------|
-| Title and version | Read from the running service — `version 0.3.2 - API at /api/v1` |
+| Title and version | Read from the running service — `version 0.4.0 - API at /api/v1` |
 | **API token** field | Where you paste your token. Masked as a password field. |
 | **Use token** | Applies it: confirms the identity and reloads the current view |
 | **Forget token** | Removes it from the browser and clears the view |
@@ -111,7 +110,7 @@ and the API is not told.
 - The sentences of the server. Under the heading of a refusal, the detail is in
   English and the error code is as the API sent it. Quote both when you ask for
   help.
-- Dates and times. They read `2026-12-27 00:00:05 UTC` in every language: the
+- Dates and times. They read `2027-01-02 01:50:20 UTC` in every language: the
   Gregorian calendar, year first, in UTC.
 - What you type, and the JSON of an audit entry.
 - This manual, the administrator guide, the API with its documentation, and the
@@ -154,12 +153,12 @@ UPS-C-01 - UPS System 1
 Status          operational
 Criticality     critical
 Type            ups
-Site            c93a3f77-9529-476e-8c2d-74250e9daf0c
+Site            4e8736b8-1dd7-4852-8fa7-98890c008028
 Location        L1-ELEC - Electrical Room 1A
 Location kind   room
-Asset id        5b0ecd1a-d74a-477e-8866-95f35a49b81c
-Created         2026-12-27 00:00:05 UTC
-Updated         2026-12-27 00:00:14 UTC
+Asset id        1cbe74a4-fbc4-4954-a114-efaa90f22e4d
+Created         2027-01-02 01:50:20 UTC
+Updated         2027-01-02 01:50:37 UTC
 ```
 
 This is the fastest way to get an asset's id for an API call: click it and copy.
@@ -263,10 +262,10 @@ The refusal is shown on the card, verbatim, with its error code. Pressing
 
 > **Refused (409): conflicts with the current state**
 >
-> Constraint 'UPS redundancy pair' (ca6f1431-9468-40fb-a5d4-56cd1d576172) allows
+> Constraint 'UPS redundancy pair' (1c9830f9-3217-43a2-a3d2-2ca043e67ede) allows
 > only one of its member assets under maintenance at a time; order
-> 3aec3779-7272-481d-8efc-012c9a762a15 ('Quarterly UPS inspection') is already in
-> progress on asset 5b0ecd1a-d74a-477e-8866-95f35a49b81c.
+> 3b0e2d63-7d6f-42d4-8156-89efa5b65161 ('Quarterly UPS inspection') is already in
+> progress on asset 1cbe74a4-fbc4-4954-a114-efaa90f22e4d.
 >
 > `maintenance_order.mutual_exclusion_conflict`
 
@@ -344,7 +343,7 @@ The audit trail, newest first, fifty entries at a time. Each entry shows:
 
 At the top, the position:
 
-> Showing the 50 most recent of 133 entries. The trail is append-only: the API
+> Showing the 50 most recent of 157 entries. The trail is append-only: the API
 > only adds entries to it and the database refuses updates and deletes on it
 > outright, so every line above is permanent.
 

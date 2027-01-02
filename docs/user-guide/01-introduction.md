@@ -89,7 +89,7 @@ database connection:
 
 ```
 $ python -m sqlite3 cfm.db
-sqlite> update audit_entries set actor='someone-else' where id=82;
+sqlite> update audit_entries set actor='someone-else' where id=87;
 IntegrityError (SQLITE_CONSTRAINT_TRIGGER): audit_entries is append-only: UPDATE is not allowed
 ```
 
@@ -114,7 +114,7 @@ operation has no button, the chapter says so and gives the request.
 ## Time and identity
 
 - **All timestamps are UTC**, in ISO 8601 with a `Z` suffix
-  (`2026-12-27T00:00:14.347882Z`). The web interface labels them `UTC`
+  (`2027-01-02T01:50:37.242856Z`). The web interface labels them `UTC`
   explicitly. There is no local-time display and no time zone setting.
 - **You are your username.** The audit trail records the username behind the
   token that made the request — `priya-eng`, not "Priya Sharma" and not a
