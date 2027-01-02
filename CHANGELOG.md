@@ -29,6 +29,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   goes to the next line whole, and breaks at its hyphen only when it is longer
   than a line. A longer one, such as the id of a record, wraps with its sentence
   as before.
+- A `405` names the methods that the address takes, in its `Allow` header (#128).
+  Before, as in 0.4.0, no `405` had that header, although HTTP asks for it, and a
+  client could not learn from the answer which method to use. `HEAD` is in the
+  list wherever `GET` is. The status and the body of the answer are the same as
+  before.
 - `HEAD` gets the status and the headers of `GET` without the body, at every
   address that answers `GET`, after the same checks. 0.4.0, with the packages of
   its release, answered `HEAD` with `405` at every address of the API and at `/`,
