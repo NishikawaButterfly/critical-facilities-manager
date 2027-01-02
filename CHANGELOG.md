@@ -42,6 +42,27 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the page and the documentation answered `HEAD` already. A failed
   authentication with `HEAD` now counts toward the lockout, as with `GET`.
 
+### Security
+
+- No redirect names a scheme or a host any more (#127). 0.4.0, with the packages
+  of its release, answered an address of the API with one more slash at its end,
+  such as `POST /api/v1/locations/`, with `307` and an absolute `Location`, such
+  as `http://cfm.example/api/v1/locations`, before it checked the token. It took
+  the host from the `Host` header. Behind a proxy that ends TLS it wrote `https`
+  only when the server trusted the `X-Forwarded-Proto` of the proxy, and `http`
+  otherwise. A client that follows a `307` repeats the method and the body, and
+  some clients repeat the `Authorization` header, so an evidence file or a token
+  could leave over plain HTTP.
+  Such an address now gets the `404` of an unknown address, for every method.
+  `/docs/`, `/redoc/` and `/openapi.json/` were redirected in the same way and
+  get `404` too. `/ui`, which got `307` to `http://cfm.example/ui/`, now gets
+  `307` to `/ui/`, as `/` does. Like `/`, it no longer passes a query on, and it
+  answers `405` to a method other than `GET` and `HEAD`.
+  When you upgrade: a client that relied on the redirect must ask for the
+  address without the slash at its end. A server with a root path, such as
+  `/cfm`, put it in the `Location` of `/ui`; now the proxy must put it there, as
+  it already had to for `/`.
+
 ## [0.4.0] - 2027-01-02
 
 ### Added

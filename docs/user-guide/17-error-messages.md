@@ -136,7 +136,9 @@ records it has loaded. If your grants have changed since, the record is no longe
 yours to read or to write. Reload the page.
 
 `api.http_error` at 404 means the address itself is wrong. Check the method and
-the path; a `PATCH` where only `POST` exists gives 405 with the same code.
+the path; a `PATCH` where only `POST` exists gives 405 with the same code. A
+slash at the end of the path is enough to make it wrong: `/api/v1/locations/`
+is not `/api/v1/locations`.
 
 Every 405 lists the methods that the address takes, in its `Allow` header.
 

@@ -15,7 +15,7 @@ With the defaults, verified on a running instance:
 
 | Path | Response |
 |------|----------|
-| `/` | `200` — redirects to `/ui/` |
+| `/`, `/ui` | `307` with `location: /ui/` |
 | `/ui/` | `200 text/html` |
 | `/ui/config.json` | `200 application/json` |
 | `/ui/app.js` | `200 text/javascript; charset=utf-8`, with `x-content-type-options: nosniff` |
@@ -27,6 +27,11 @@ With the defaults, verified on a running instance:
 `curl -I` and a link checker see what a browser gets. 0.4.0, with the packages
 of its release, answered `HEAD` with `404` at `/ui/config.json`, and with `405`
 at `/` and in the API.
+
+The redirect to `/ui/` names no scheme and no host, so a browser stays on the
+ones it used, whatever the server knows of the proxy in front of it. It does not
+pass a query on: a link that chooses the language is `/ui/?lang=de`, with the
+slash.
 
 `/ui/config.json` is not a file on disk; it is a route, and it is how the page
 learns three things it cannot guess:
@@ -48,7 +53,7 @@ started with it:
 
 | Path | With the default | With `CFM_WEB_ENABLED=false` |
 |------|------------------|------------------------------|
-| `/` | `200` | `404` |
+| `/`, `/ui` | `307` to `/ui/` | `404` |
 | `/ui/` | `200` | `404` |
 | `/ui/config.json` | `200` | `404` |
 | `/docs` | `200` | `200` |
@@ -165,6 +170,11 @@ The consequence is a rule, not a prohibition: if you serve the application under
 a path, the proxy must also expose the API at the origin root under its
 unchanged prefix. Serving the application at a host root, or on its own
 subdomain, avoids the question entirely and is what this guide assumes.
+
+The redirect to the page does not follow a prefix either. `/` and `/ui` answer
+`location: /ui/`, which leads a browser to `https://ops.example.com/ui/`, outside
+the prefix. The proxy must make it `/cfm/ui/`, or people must open `/cfm/ui/`
+themselves.
 
 ## Confirming it after a deployment
 
