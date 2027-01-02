@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import logging
+from http import HTTPMethod
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Match, Mount
 
 from .errors import DomainError, RateLimitedError, RequestBodyTooLargeError
 from .evidence import EvidenceStoreError
@@ -18,6 +21,7 @@ logger = logging.getLogger(__name__)
 PROBLEM_TYPE = "https://github.com/NishikawaButterfly/critical-facilities-manager#problem-details"
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 UNAUTHORIZED_STATUS = 401
+METHOD_NOT_ALLOWED_STATUS = 405
 
 
 def problem_response(
@@ -87,6 +91,45 @@ async def _handle_validation_error(request: Request, exc: Exception) -> JSONResp
     )
 
 
+def _methods_taken(request: Request, named: str) -> str:
+    """The methods that the address of a 405 takes, as its ``Allow`` header lists them.
+
+    ``named`` is the list of whoever refused the method. The router names the
+    methods of the first route that matches the path, and several routes can
+    share one path, so every route is asked. A mount matches with any method and
+    leaves the refusal to what is mounted: when that refuses, ``named`` is its list.
+    """
+    methods = {method.strip() for method in named.split(",") if method.strip()}
+    # Not the scope of the request: in a mount, its root path is that of the mount.
+    asked = {
+        "type": "http",
+        "path": request.scope["path"],
+        "root_path": request.scope.get("app_root_path", request.scope.get("root_path", "")),
+        "headers": request.scope["headers"],
+    }
+    routes = [route for route in request.app.routes if not isinstance(route, Mount)]
+    for method in HTTPMethod:
+        scope = {**asked, "method": method.value}
+        if any(route.matches(scope)[0] is Match.FULL for route in routes):
+            methods.add(method.value)
+    if "GET" in methods:
+        # See cfm.head: HEAD is taken wherever GET is, whatever the route says.
+        methods.add("HEAD")
+    return ", ".join(sorted(methods))
+
+
+def _carried_headers(request: Request, exc: StarletteHTTPException) -> dict[str, str]:
+    """The headers of an HTTP error, without those that the problem response sets itself."""
+    headers = dict(Headers(exc.headers or {}))
+    for name in ("content-length", "content-type"):
+        headers.pop(name, None)
+    if exc.status_code == UNAUTHORIZED_STATUS:
+        headers.pop("www-authenticate", None)
+    if exc.status_code == METHOD_NOT_ALLOWED_STATUS:
+        headers["allow"] = _methods_taken(request, headers.get("allow", ""))
+    return headers
+
+
 async def _handle_http_exception(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, StarletteHTTPException):  # pragma: no cover
         raise exc
@@ -96,6 +139,7 @@ async def _handle_http_exception(request: Request, exc: Exception) -> JSONRespon
         title="HTTP error",
         detail=str(exc.detail),
         error_code="api.http_error",
+        headers=_carried_headers(request, exc),
     )
 
 
